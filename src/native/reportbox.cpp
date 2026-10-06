@@ -4,8 +4,8 @@
  *
  * The Alchemy report box is the engine's modal error dialog. It is replaced
  * rather than implemented as a USER32 dialog manager, because the question
- * the engine is asking is "[quote removed]"
--- not "[quote removed]". Registered
+ * the engine is asking is "what did it want to tell the player, and what did
+ * the player answer" -- not "can this host draw a Win32 dialog". Registered
  * below against the module that owns the entry point; the retail guest body
  * remains callable through the JIT, so the two stay diffable.
  */
@@ -25,8 +25,8 @@
  *
  * The engine's error dialog. igReportHandler::defaultReportHandler formats
  * "<SEVERITY>:\n<message>" and calls this; the original builds a DLGTEMPLATE by
- * hand -- title "[quote removed]", buttons "&Exit", "&Debug", "&Ignore"
- * and a "[quote removed]" checkbox -- and runs it through
+ * hand -- title "Alchemy Report Handler", buttons "&Exit", "&Debug", "&Ignore"
+ * and a "Do&n't tell me again" checkbox -- and runs it through
  * DialogBoxIndirectParamA, measuring the text with DrawTextA to size it.
  *
  * Reproducing that means a dialog manager and a text renderer for a template
@@ -54,7 +54,7 @@ void x2_override_10069c70(CPU *C) {
   static const char *const labels[] = {"Exit", "Debug", "Ignore",
                                        "Ignore, don't tell me again"};
   static const int ids[] = {3, 4, 5, 6};
-  const char *text = guest_memory_const_pointer(RD32(C->reg[kX86pEsp] + 4u));
+  const char *text = guest_memory_as<const char>(RD32(C->reg[kX86pEsp] + 4u));
   static int said;
   int answer;
 
