@@ -95,7 +95,7 @@ int dinput_pad_button(int pad, int button); /* 0 or 1 */
 /*
  * The same two reads, NOT counted.
  *
- * "[quote removed]" has to mean the game. A diagnostic that
+ * "The game read a button N time(s)" has to mean the game. A diagnostic that
  * reads the pad to print what is held moves that counter too, and the
  * deferred release keys on it: the virtual pad holds a press until a reader
  * has seen it, and the probe's own read made the press look already seen, so
@@ -122,6 +122,10 @@ int dinput_pad_uses_xbox_glyphs(int pad);
 /* The d-pad as a DirectInput POV: hundredths of a degree clockwise from north,
    or 0xFFFFFFFF for centred, which is what DIJOYSTATE2's rgdwPOV holds. */
 uint32_t dinput_pad_pov(int pad);
+/* The same read, not counted, for diagnostics. */
+uint32_t dinput_pad_pov_uncounted(int pad);
+/* How many times the game has read the d-pad. */
+unsigned long dinput_pad_pov_read_count(void);
 
 /* X2_VIRTUAL_PAD: attach a synthetic gamepad so a headless run can exercise
    the whole controller path. Announced loudly -- a run with a synthetic pad
