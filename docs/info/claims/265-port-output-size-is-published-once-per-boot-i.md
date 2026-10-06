@@ -4,7 +4,7 @@ kind: claim
 status: falsified
 created: 2026-08-25
 tags: native,presentation,resolution,registry,d3d8,rmlui,settings
-depends: src/presentation/display_mode_seed.c#x2_display_mode_seed_boot, src/native/advapi32_host_store.c#advapi32_host_set_string, src/d3d8/d3d8_d3d8.c#d3d8_GetAdapterDisplayMode
+depends: src/presentation/display_mode_seed.cpp#x2_display_mode_seed_boot, src/native/advapi32_host_store.cpp#advapi32_host_set_string, src/d3d8/d3d8_d3d8.cpp#d3d8_GetAdapterDisplayMode
 falsified_on: 2026-08-27
 ---
 
@@ -27,12 +27,12 @@ formats the value with the "%dx%d" at 0x006a4b80 (pushed at 0x00619ba7, inside
 FUN_00619ac0's mode-list builder) and registers the "800x600" default at
 0x00619857 (FUN_00619770). Live proof on this tree: an isolated profile whose
 store said "800x600" and whose x2native.conf said 1920x1080 printed
-"[quote removed]" during host init, then the
+"DISPLAY SEED: published video 1920x1080 ..." during host init, then the
 ENGINE logged `d3d8: CreateDevice adapter=0 hardware-vertex 1920x1080`, with no
-"Display failed!"[quote removed]"1920x1080". A
-second boot over the same profile printed "[quote removed]" and created the
+"Display failed!" revert, and the store file ended holding "1920x1080". A
+second boot over the same profile printed "no change needed" and created the
 device at 1920x1080 again. Before the desktop-size fix the same run produced
-the issue #22 revert path ("[quote removed]",
+the issue #22 revert path ("*** Display failed! ... reverted to default",
 CreateDevice 1920x1080 followed by a stored 800x600), which is what pinned the
 hardcoded 1280x1024 desktop as the cause.
 

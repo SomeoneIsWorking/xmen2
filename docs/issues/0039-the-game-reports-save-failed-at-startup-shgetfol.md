@@ -36,7 +36,7 @@ blocker, it is the first thing a player sees.
 
 ## Done: the save folder exists, and the game writes to it
 
-`src/native/shell32.c` implements `SHGetFolderPathA` for the four per-user data
+`src/native/shell32.cpp` implements `SHGetFolderPathA` for the four per-user data
 CSIDLs and refuses every other one BY NUMBER -- each of those means something
 specific, and a program that asked for the Windows directory and got a save
 folder would write into it.
@@ -52,7 +52,7 @@ Two more defects fell out of testing it, both real:
 
 * **`CreateFileA` handled ONE of the five dispositions.** Only `CREATE_ALWAYS`
   created a file; `OPEN_ALWAYS` and `CREATE_NEW` -- which is how a first save is
-  written -- fell through to "[quote removed]" and returned
+  written -- fell through to "open, do not create" and returned
   ERROR_FILE_NOT_FOUND. All five are handled now, and an unknown one is
   refused rather than guessed: they differ in whether they CREATE and whether
   they TRUNCATE, and picking wrong either loses a file or invents one.
@@ -94,8 +94,8 @@ was independent of this file-error mapping defect.
 
 `X2_FILES=1` traces every file operation the guest asks for, with the guest
 path, the host path it became and the outcome. There is no `strace` on this
-machine, and the question here was not "[quote removed]" -- every open
-SUCCEEDED -- but "[quote removed]", which only a trace of the successful
+machine, and the question here was not "which open failed" -- every open
+SUCCEEDED -- but "what did the game try", which only a trace of the successful
 calls can answer.
 
 ## Superseded: the wrong anchor

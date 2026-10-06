@@ -13,8 +13,8 @@ updated: 2026-08-11
 The first movie played to completion. The next one created its three decoder
 threads and they were never started: the main thread waited on a manual-reset
 event for a frame that could not arrive, at a steady 60 Hz tick, forever. Every
-surface reading said "[quote removed]"
-(issue #49).
+surface reading said "the movie player's rendezvous does not work under one
+global lock" (issue #49).
 
 The per-thread accounting is what broke it open, and only because the TOTALS
 were nonsense:
@@ -31,7 +31,7 @@ the live one that needed them.
 ## Root cause
 
 kernel32 hands out small table indices as handles and `CloseHandle` frees the
-slot, so the NEXT `_beginthreadex` is given the same number. `threads.c` kept
+slot, so the NEXT `_beginthreadex` is given the same number. `threads.cpp` kept
 `t->handle` for ever, and `by_handle()` scans in creation order -- so it
 matched the DEAD thread first. `ResumeThread` woke a corpse (returning "was not
 suspended", which is true and useless), and the new decoder stayed suspended
@@ -57,11 +57,11 @@ nothing; after it, 27,000,000 crossings per 5 s.
 
 Three separate wrong diagnoses, each of which looked well-evidenced:
 
-* "[quote removed]" (issue #49) -- the
+* "the rendezvous is serialised away by the global lock" (issue #49) -- the
   threading model's own stated caveat, which fitted perfectly and was wrong.
-* "[quote removed]" -- plausible, and disproved by its own report:
-  the "[quote removed]" line never fired.
-* "[quote removed]" -- from an entry trace printing an entry
+* "PulseEvent loses a wakeup" -- plausible, and disproved by its own report:
+  the "nobody was waiting" line never fired.
+* "FUN_10002a70 never returns" -- from an entry trace printing an entry
   with no matching exit. It DID return: these functions end in a TAIL CALL, so
   the exit is attributed to the callee. Silence from the watch was read as
   "still inside"; a tail call invalidates that inference.

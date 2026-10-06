@@ -68,8 +68,8 @@ instruction, step 83 of 608/110:
       pass 1 (0020, works)  -> taken, the line plays
       pass 2 (0020b, fails) -> not taken, the line is skipped
 
-`+0x21b48` on the conversation singleton is a 160-bit "[quote removed]"
-bitmap. FUN_0045c460 tests one bit per entry and sets it after
+`+0x21b48` on the conversation singleton is a 160-bit "this entry has already
+been said" bitmap. FUN_0045c460 tests one bit per entry and sets it after
 playing (0x0045c6a0), and the index is `[ESP+0x14] + arg1*4` -- a counter that
 restarts at 0 inside each conversation, plus a base the caller supplies.
 
@@ -118,7 +118,7 @@ conversation -- that would be a bandaid over an unidentified cause.
 
 ## Tools this produced
 
-* `src/native/script_trace.c` -- every script launch by name, plus
+* `src/native/script_trace.cpp` -- every script launch by name, plus
   startConversation/lockControls/conversation-start/reset with their results.
 * `tools/script_commands.py` -- the 289-entry BehavEd command table.
 
@@ -160,7 +160,7 @@ confirmation of #82's fix on paths it had never been tested on.
 The fix is at the missing initialization boundary, not in conversation code.
 The retail BehavEd command `startFirstMission` (FUN_004a7b10) resets the
 relevant managers and assigns Magneto, Cyclops, Wolverine and Storm before it
-launches `menus/new_game`. `src/native/startup.c` now calls that exact function
+launches `menus/new_game`. `src/native/startup.cpp` now calls that exact function
 and replaces only its later movie/hardcoded-map script.
 
 Live regression after the fix:

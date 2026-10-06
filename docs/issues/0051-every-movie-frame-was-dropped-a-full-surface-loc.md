@@ -26,15 +26,15 @@ surface, i.e. the whole thing. The refusal returned `D3DERR_INVALIDCALL`, so
 the decoder never got a pointer, never wrote a frame, and the handshake it
 drives stalled.
 
-The refusal was written as caution ("[quote removed]"
-). The engine HAD asked for
+The refusal was written as caution ("a sub-rectangle lock needs the offset
+arithmetic and the engine has not asked for one"). The engine HAD asked for
 one, from the first movie onward; the comment was a guess that was never
 re-checked against a run.
 
 ## Fix
 
-The offset arithmetic, in `src/d3d8/d3d8_surface.c` and the same shape in
-`d3d8_resource.c`'s texture LockRect: the pointer is the first pixel inside
+The offset arithmetic, in `src/d3d8/d3d8_surface.cpp` and the same shape in
+`d3d8_resource.cpp`'s texture LockRect: the pointer is the first pixel inside
 the rectangle, the pitch is unchanged. Block-compressed formats require a
 4x4-aligned origin and recover the block size from the pitch. A rectangle
 that is empty or outside the surface is still refused, by name.

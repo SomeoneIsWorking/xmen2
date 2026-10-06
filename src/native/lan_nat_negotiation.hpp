@@ -10,7 +10,7 @@
  * NNBeginNegotiationWithSocket (0x0063b970) so natneg*.gamespy.com can tell
  * each the other's address. Those names no longer resolve, so Begin fails at
  * once, the game ignores the failure, and the host gives up on the player
- * after 15 s ("[quote removed]").
+ * after 15 s ("Unable to add player 3").
  *
  * The port answers Begin itself. Both sides broadcast their game socket's
  * endpoint under the cookie on the presence channel (RendezvousTable), and
@@ -23,9 +23,7 @@
 #include "lan_presence.hpp"
 #include "lan_rendezvous.hpp"
 
-extern "C" {
 #include "x86rt.h"
-}
 
 #include <cstdint>
 #include <map>

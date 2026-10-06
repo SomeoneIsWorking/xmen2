@@ -52,7 +52,7 @@ whether this still reproduces.
 ### Note (2026-08-06)
 THE DECIDING FUNCTION IS NAMED, and the trail is three hops with no guessing left in it.
 
-MessageBoxA now reports its caller (src/native/win32_sdl.c) -- the text alone said what the game concluded, never which check concluded it:
+MessageBoxA now reports its caller (src/native/win32_sdl.cpp) -- the text alone said what the game concluded, never which check concluded it:
 
     *** MessageBox [Display failed!]
         raised from 0x004035a7
@@ -161,7 +161,7 @@ That is the WINDOW TITLE. So the slot-23 virtual is the display object's open --
 
 **This is a WINDOW failure, not a renderer one.** It is consistent with the renderer evidence throughout: no slot we owe was ever dispatched, and the Vulkan device is created successfully every run.
 
-**WHAT I COULD NOT SETTLE, and why** -- this matters before anyone spends time on it. Every run in this session was headless: the log says "[quote removed]". Running WITHOUT --no-window still failed, but that proves nothing here, because there is no display for SDL to create a window on either way.
+**WHAT I COULD NOT SETTLE, and why** -- this matters before anyone spends time on it. Every run in this session was headless: the log says "GDI32: GetDeviceCaps answering from BUILT-IN DEFAULTS -- SDL could not report a display mode". Running WITHOUT --no-window still failed, but that proves nothing here, because there is no display for SDL to create a window on either way.
 
 **So the first thing to do is re-run it on a real screen**: `./run.sh` (which is the native build, on your display, with sound). If "Display failed!" disappears, the whole chain above was the headless environment and the renderer's next demand is whatever comes after. If it persists WITH a display, then igWin32Window::open is genuinely failing and its own body is the thing to read.
 

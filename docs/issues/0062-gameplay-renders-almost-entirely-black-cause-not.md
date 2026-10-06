@@ -28,7 +28,7 @@ was wrong here the stored explanation was wrong twice over.
 * NOT a missing combiner stage: 0 draws enable a texture stage beyond stage 0.
 * NOT dropped draws: 0 refused, of 134,906 submitted.
 * NOT the 8-light limit. The state report says 16 lights SET, but the
-  more-than-8-enabled message in d3d8_drawcall.c never fires, so no draw ever
+  more-than-8-enabled message in d3d8_drawcall.cpp never fires, so no draw ever
   had a ninth enabled.
 * NOT missing vertex colour. The level draws are stride 32 with col -1, and
   12+12+8 is exactly position, normal and one UV set -- the format HAS no
@@ -56,7 +56,7 @@ If the control is equally dark there is nothing here.
 tools/run_shim.py gained X2_KEYS="<seconds>:<key>,..." -- scripted input for the
 WINE path, in wall-clock seconds, delivered with xdotool. Until now the stock
 control could only photograph whatever the intro reached on its own, which made
-it useless for anything past the menu, and "[quote removed]" is this
+it useless for anything past the menu, and "settle it against stock" is this
 project's rule for every rendering question. Every press is reported, and so is
 pressing NOTHING, because a control run that silently failed to drive the game
 looks exactly like one that did -- which is how the first attempt was caught:
@@ -476,7 +476,7 @@ conversation fires, the geometry and camera are right. What is wrong is
 narrower and now has a control frame to be measured against: WORLD GEOMETRY IS
 LIT THE WRONG COLOUR AND CHARACTERS RECEIVE NO LIGHT AT ALL.
 
-The red is not obviously the "[quote removed]" the light dump reported, so
+The red is not obviously the "dim teal directional" the light dump reported, so
 the next measurement is the light state AT THIS FRAME -- which is finally
 possible, because the scene gate can hold the dump until the room is on screen.
 The instruction not to touch the lighting maths still stands: the maths was

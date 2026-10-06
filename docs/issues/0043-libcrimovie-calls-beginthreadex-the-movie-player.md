@@ -43,7 +43,7 @@ The intro FMV is not the game. Declining CriMovie where the movie is REQUESTED
 menu, which is where the port's remaining questions are.
 
 The engine has a path for a movie it cannot play (a title without FMV data
-still boots), so the honest form of this is to answer "[quote removed]" at the
+still boots), so the honest form of this is to answer "no movie player" at the
 point the engine asks for one, and say so once.
 
 **Recommended: B first, A when a subsystem that MATTERS needs it.** Getting to
@@ -63,7 +63,7 @@ the fake timer id would have been (issue #42).
 
 Option A, because every subsystem after the movie will want it.
 
-`src/native/threads.c`. The register file is a plain struct on the C stack, so
+`src/native/threads.cpp`. The register file is a plain struct on the C stack, so
 it is already per-thread and costs nothing. Everything ELSE this host owns is
 single-threaded by an assumption nobody wrote down -- the kernel32 handle
 table, the guest heap's free lists, the VirtualAlloc reservation table, the

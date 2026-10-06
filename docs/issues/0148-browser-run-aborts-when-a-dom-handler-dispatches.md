@@ -53,7 +53,7 @@ proxy to the browser main thread and each one records a pthread as its dispatch
 target. SDL's Emscripten joystick backend registers
 `gamepadconnected`/`gamepaddisconnected` in `EMSCRIPTEN_JoystickInit`, which the
 port reaches lazily from guest device enumeration
-(`dinput8.c::m_EnumDevices` -> `dinput_pad_refresh` ->
+(`dinput8.cpp::m_EnumDevices` -> `dinput_pad_refresh` ->
 `SDL_InitSubSystem(SDL_INIT_GAMEPAD)`), and its video path registers the whole
 key/mouse/focus/resize/visibility/pressure set. Once that thread exits, the next
 matching DOM event dispatches into a closed mailbox and aborts the page.
@@ -76,14 +76,14 @@ thread's mailbox was closed in the failing run is not yet identified.
    `The game stopped: native code called abort()` (a plain `abort()`, this time
    reported by `Pthread 0x01b722c8 sent an error!`), the guest having executed
    37.4M blocks / 501,717 translated with 0 refusals, presenting 1 frame in 75 s
-   and then spinning: "[quote removed]".
+   and then spinning: "the guest is running, but not reaching Present".
 2. So the browser run is not merely being killed by the assert: it also ends in
    a native abort with the guest stalled after a single presented frame.
 
 ## Correction
 
 The missing piece was which thread owns a registration. In the browser every
-guest thread has a pthread of its own (`src/native/threads.c`), and SDL's
+guest thread has a pthread of its own (`src/native/threads.cpp`), and SDL's
 video, joystick and sensor backends bind their DOM listeners to whichever
 thread first starts the subsystem. Those starts were lazy:
 - pads from the thread that first enumerates devices, and sensors when a pad
