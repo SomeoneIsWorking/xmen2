@@ -3,8 +3,8 @@
  * Every string entering FUN_005ee780 is counted, and every DISTINCT string is
  * dumped once as raw codepoints. prompt_glyph_draw.cpp owns what happens to a
  * string; this owns only the evidence of what arrived, so that "no prompt
- * reached the renderer"[quote removed]"nothing was drawn" and from
- * "[quote removed]".
+ * reached the renderer" can be told apart from "nothing was drawn" and from
+ * "prompts arrived remapped".
  */
 #include "prompt_string_census.h"
 
@@ -135,7 +135,7 @@ void prompt_string_census(uint32_t s_guest) {
   if (!s_guest) {
     return;
   }
-  if (x2_prompt_glyphs_enabled() &&
+  if (prompt_glyphs_enabled() &&
       string_has_prompt_glyph(s_guest, kPromptWalkMax)) {
     g_with_prompts++;
     for (i = 0; i < kPromptWalkMax; i++) {
@@ -188,7 +188,7 @@ void prompt_string_census_report(void) {
   if (!g_strings) {
     x2_log_error("PROMPT DRAW: ZERO strings seen -- either nothing "
                  "drew text in this run or the override never armed.\n");
-  } else if (!x2_prompt_glyphs_enabled()) {
+  } else if (!prompt_glyphs_enabled()) {
     x2_log_error("PROMPT DRAW: native prompt glyphs were DISABLED for this "
                  "run (X2_PROMPT_GLYPHS=0), so no string could "
                  "have carried a prompt codepoint. This is not "
