@@ -75,10 +75,10 @@ static int desktop(int *w, int *h, int *bpp, int *hz) {
     unsigned pw = 0, ph = 0;
     SDL_DisplayID d = SDL_GetPrimaryDisplay();
     const SDL_DisplayMode *m = d ? SDL_GetDesktopDisplayMode(d) : NULL;
-    /* HORZRES/VERTRES mean pixels; x2_display_pixel_size owns that
-       conversion. Colour depth and refresh come from the same mode but have
-       no such subtlety, so they stay here. */
-    if (m && x2_display_pixel_size(&pw, &ph)) {
+    /* HORZRES/VERTRES mean pixels; x2::presentation::display_pixel_size owns
+       that conversion. Colour depth and refresh come from the same mode but
+       have no such subtlety, so they stay here. */
+    if (m && x2::presentation::display_pixel_size(&pw, &ph)) {
       const SDL_PixelFormatDetails *pf = SDL_GetPixelFormatDetails(m->format);
       *w = (int)pw;
       *h = (int)ph;
@@ -383,7 +383,7 @@ void imp_GDI32_SetTextColor(CPU *C) {
  * Ignored rather than aborted because it is what the engine uses to BUILD a
  * texture, not to draw the frame: stopping the run over it would trade a blank
  * texture for no run at all. The consequence is stated here and counted in the
- * report, so "[quote removed]" is a fact on the record
+ * report, so "the text this was making is blank" is a fact on the record
  * rather than something to be rediscovered from a screenshot.
  */
 void imp_GDI32_ExtTextOutA(CPU *C) {

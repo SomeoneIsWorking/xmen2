@@ -43,7 +43,7 @@ reached the port. SDL is pumped only from `imp_USER32_PeekMessageA` /
 calls from its message loop. A guest that never leaves a spin never calls
 either, so every finger event stays in SDL's queue.
 
-Touch activation is already platform-neutral: `x2_touch_source_note`
+Touch activation is already platform-neutral: `x2::input::touch_source_note`
 (`src/input/touch_source.cpp`) sets the source to touch on the first
 `SDL_EVENT_FINGER_*` and there is no `__ANDROID__` or `__EMSCRIPTEN__`
 conditional anywhere in `src/input/`. The same code publishes to the pad in a
@@ -71,7 +71,7 @@ the synthetic address of `memmove` **itself**, which is what an import crossing
 records. The ring's address field for an import crossing is the import, not
 the code that called it.
 
-The dump said "[quote removed]", which is true and useless, and it is
+The dump said "(no registered module)", which is true and useless, and it is
 what sent the previous step looking for a caller in copied or corrupted code.
 It now names the thunk instead:
 
