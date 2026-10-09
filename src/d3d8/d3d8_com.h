@@ -54,7 +54,7 @@ typedef void (*D3D8MethodFn)(D3D8Object *self, struct X86pCpu *C);
  * `impl` is indexed by slot and may be sparse: a NULL entry keeps the
  * reporting stub. `n` must equal the interface's method count -- passing a
  * shorter array is refused rather than accepted with the tail defaulted,
- * because "[quote removed]" is exactly the failure this
+ * because "the last few methods quietly report" is exactly the failure this
  * whole file exists to make impossible.
  */
 void d3d8_iface_implement(D3D8IfaceId id, const D3D8MethodFn *impl, int n);
@@ -130,6 +130,10 @@ void d3d8_ret(struct X86pCpu *C, uint32_t hr);
 
 /* The interface and method currently executing, for diagnostics. */
 const char *d3d8_current_method(void);
+
+/* A guest address as a host pointer, or NULL with the offending METHOD named
+   so the call that passed the NULL can be traced. */
+void *d3d8_guest_ptr(uint32_t a, const char *what);
 
 /* ---- staging ----------------------------------------------------------- */
 

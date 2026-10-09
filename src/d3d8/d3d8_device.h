@@ -49,7 +49,7 @@ void d3d8_device_trace_texture_factor(int enabled);
  * The same counters, live, for the heartbeat (src/native/heartbeat.cpp).
  *
  * Returns 0 and leaves the outputs at zero when no device has ever been
- * created -- "no device" and "[quote removed]" are different
+ * created -- "no device" and "a device that has drawn nothing" are different
  * findings and the caller says which.
  */
 int d3d8_device_counts(unsigned long *scenes, unsigned long *presents,
@@ -68,13 +68,5 @@ void d3d8_vsconst_caller_report(void);
  * this same mirror -- an accessor rather than a second copy of the state.
  */
 D3D8State *d3d8_device_state(void);
-
-/*
- * A guest address as a host pointer, or NULL with the offending METHOD named.
- *
- * The name matters: a NULL that only says "NULL pointer" cannot be traced
- * back to the call that passed it.
- */
-void *d3d8_guest_ptr(uint32_t a, const char *what);
 
 #endif /* D3D8_DEVICE_H */

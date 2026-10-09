@@ -51,8 +51,8 @@
  * The pair is what tools/lightlog_diff.py compares.
  *
  * Why a second logger rather than reusing the existing counters: those answer
- * "[quote removed]", one question at a time, in our own wording. The
- * question left open by C199 is "[quote removed]", and
+ * "what did the engine do", one question at a time, in our own wording. The
+ * question left open by C199 is "does the ORIGINAL engine do the same", and
  * only a byte-comparable format makes that a diff instead of an argument.
  *
  * `t` is milliseconds since the first line, matching the control's tick
@@ -121,14 +121,6 @@ static Device g_dev;
 D3D8State *d3d8_device_state(void) { return &g_dev.state; }
 static D3D8Object *g_dev_obj;
 static void up_vertices_destroy(void);
-
-void *d3d8_guest_ptr(uint32_t a, const char *what) {
-  if (!a) {
-    x2_log_error("d3d8: %s was given a NULL %s\n", d3d8_current_method(), what);
-    return NULL;
-  }
-  return guest_memory_pointer(a);
-}
 
 /* ---- IUnknown ---------------------------------------------------------- */
 
@@ -266,7 +258,7 @@ static void dev_GetDirect3D(D3D8Object *self, CPU *C) {
 
 /*
  * NO-OP, and each says why -- the distinction this project draws between "not
- * implemented" and "[quote removed]".
+ * implemented" and "doing nothing IS the implementation".
  *
  * The host owns its window and its cursor through SDL. A D3D8 hardware cursor
  * is a thing the game may set and never look at again; ignoring it costs the
@@ -392,7 +384,7 @@ static void dev_SetRenderTarget(D3D8Object *self, CPU *C) {
      * src/gpu has exactly one destination, the swapchain. Anything else is
      * an off-screen target it does not have, and drawing would silently go
      * to the wrong place -- so it is reported rather than ignored. This is
-     * the same gap the --vk path reported as "[quote removed]".
+     * the same gap the --vk path reported as "render destination 3".
      */
     gpu_frame_bind_target(s->kind == x2::d3d8::D3D8_SURF_BACKBUFFER ? 0u : 1u);
   }
@@ -752,7 +744,7 @@ static void dev_CreateIndexBuffer(D3D8Object *self, CPU *C) {
  * the same two draws and created no shader at all in the whole run.
  *
  * That divergence was invisible because nothing recorded what this call
- * RECEIVED: "[quote removed]" is equally consistent with an engine
+ * RECEIVED: "0 vertex shaders created" is equally consistent with an engine
  * that wanted none and an engine that asked and was turned away somewhere
  * upstream. The census makes the two distinguishable, and prints AT ZERO.
  */
@@ -1609,7 +1601,7 @@ void d3d8_device_report(void) {
   /*
    * Printed at ZERO too, because zero is the interesting value.
    *
-   * The stage report counts draws with "[quote removed]", and on its own
+   * The stage report counts draws with "no texture bound", and on its own
    * that number cannot distinguish an engine that bound none from a host
    * that failed to resolve what was bound -- the second is a silently
    * untextured surface. This is the second half of that number, and stating
