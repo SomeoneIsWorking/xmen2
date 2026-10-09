@@ -27,10 +27,12 @@
 #include <SDL3/SDL.h>
 #endif
 
+namespace x2::native {
+
 /*
  * X2_INPUT_FIFO=<path> -- LIVE key injection, for driving a run by hand.
  *
- * The scripted path above cannot answer "[quote removed]":
+ * The scripted path above cannot answer "press Return when the dialog opens":
  * its presses are fixed at launch, and a run parked in a conversation has no
  * way forward once they are spent (a windowless run takes no keyboard focus,
  * so a human at the machine cannot drive it either). With this set, each poll
@@ -90,8 +92,8 @@ static void fifo_open_if_due(double now) {
  *
  * Returns 0 and says why on a name with no DirectInput mapping, or when every
  * slot is currently held. Never silently does nothing: a caller that pressed a
- * key and saw no effect must be able to tell "[quote removed]" from "[quote removed]"
-, and that distinction is the whole value of a live channel.
+ * key and saw no effect must be able to tell "the game ignored it" from "it was
+ * never pressed", and that distinction is the whole value of a live channel.
  */
 static int inject_code(unsigned char dik, double now, double hold,
                        const char *via, char *why, int whyn) {
@@ -214,3 +216,5 @@ void dinput_fifo_apply(CPU *cpu, uint32_t out, uint32_t size, double now) {
     g_fifo[i].down = down;
   }
 }
+
+} // namespace x2::native

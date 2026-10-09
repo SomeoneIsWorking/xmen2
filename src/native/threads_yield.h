@@ -2,8 +2,9 @@
  * The guest lock's voluntary release. See threads_yield.cpp for what a turn
  * guarantees and why the old unlock/yield/lock could not deliver one.
  */
-#ifndef X2_THREADS_YIELD_H
-#define X2_THREADS_YIELD_H
+#pragma once
+
+namespace x2::native {
 
 /* Give up the calling thread's turn: unlock, wait for another guest thread to
  * take it, relock. The caller must hold the guest lock at depth 1 and should
@@ -27,10 +28,10 @@ void guest_yield_counts(unsigned long *handoffs, unsigned long *worst_ms,
  * own deadline, or by a signal (a spurious wake counts as signalled).
  * pthread_cond_timedwait's answer used to be discarded, so a park that slept
  * past its deadline could not be told from one that was woken late -- the
- * fork in issue #149 between "[quote removed]" and "[quote removed]"
-. The waiter's own asked/slept pair is counted in
+ * fork in issue #149 between "the lock never came to me" and "the wake-up
+ * itself was slow". The waiter's own asked/slept pair is counted in
  * kernel32_wait.cpp; only the two columns together name it.
  */
 void guest_yield_note_park(int timed_out);
 
-#endif /* X2_THREADS_YIELD_H */
+} // namespace x2::native

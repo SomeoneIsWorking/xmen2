@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+namespace x2::d3d8 {
+
 /*
  * Does this draw read OUTSIDE the vertex buffer it is bound to?
  *
@@ -28,7 +30,7 @@
  *
  * Every outcome is counted, INCLUDING the one where the check could not run --
  * an indexed draw whose index buffer has no guest storage cannot be verified,
- * and "not verified"[quote removed]"fine".
+ * and "not verified" must never be filed under "fine".
  */
 static unsigned long g_rng_checked, g_rng_unverifiable, g_rng_bad;
 static uint32_t g_rng_worst_need, g_rng_worst_have;
@@ -149,7 +151,7 @@ int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride) {
 }
 
 void d3d8_draw_range_report(void) {
-  /* ALWAYS, including the all-clear: "[quote removed]"
+  /* ALWAYS, including the all-clear: "0 of 290002 draws read outside their
      stream" is a measurement, and a line that only appears when something is
      wrong cannot be told apart from a check that never ran. */
   x2_log_info(
@@ -164,3 +166,5 @@ void d3d8_draw_range_report(void) {
               "of the same upload, %lu scanned\n",
               g_index_max_hits, g_index_max_scans);
 }
+
+} // namespace x2::d3d8

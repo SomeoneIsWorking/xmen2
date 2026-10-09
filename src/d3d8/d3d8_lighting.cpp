@@ -29,6 +29,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+namespace x2::d3d8 {
+
 /* Render state with its D3D default, as d3d8_drawcall.cpp reads it. */
 static uint32_t rs(const D3D8State *s, uint32_t which, uint32_t dflt) {
   return s->render[which].set ? s->render[which].value : dflt;
@@ -133,8 +135,8 @@ void d3d8_fill_lighting(const D3D8State *s, GpuDraw *out) {
      * Does this draw see what SetLight last wrote for this index?
      *
      * Counted for every enabled light of every draw, and reported with its
-     * denominator, because "[quote removed]" and "[quote removed]"
-look identical in the picture
+     * denominator, because "the engine set it black" and "we lost the
+     * colour between SetLight and the draw" look identical in the picture
      * and are completely different defects.
      */
     {
@@ -197,3 +199,5 @@ void d3d8_lighting_report(void) {
   light_table_report();
   x2::d3d8::d3d8_light_survey_report();
 }
+
+} // namespace x2::d3d8
