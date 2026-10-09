@@ -2,7 +2,7 @@
  * The port installs its own sink for x86port's diagnostics because the
  * library's default writes to standard error, and no host of this port reads
  * standard error: in the browser a worker's never reaches the page at all.
- * A stop reported that way says "[quote removed]" and nothing
+ * A stop reported that way says "native code called abort()" and nothing
  * about why. So the whole contract under test is that the message ARRIVES,
  * with the component and the text the library passed.
  *
@@ -49,7 +49,7 @@ int main() {
   lucent::set_sink([](lucent::Level, std::string_view line) {
     g_lines.push_back(std::string(line));
   });
-  x86_engine_diagnostic_install();
+  x2::native::x86_engine_diagnostic_install();
 
   {
     const X86pDiagnostic diagnostic = {kX86pDiagnosticError, "unit",
@@ -101,7 +101,7 @@ int main() {
                 g_lines.size());
   }
 
-  x86_engine_diagnostic_install();
+  x2::native::x86_engine_diagnostic_install();
   {
     const X86pDiagnostic diagnostic = {kX86pDiagnosticError, "unit",
                                        "installed a second time"};

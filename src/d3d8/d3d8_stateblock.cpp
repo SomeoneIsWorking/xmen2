@@ -73,6 +73,8 @@ static Block *sb_of(uint32_t token, const char *what) {
   return &g_sb[i];
 }
 
+namespace x2::d3d8 {
+
 int d3d8_sb_create(uint32_t type, const D3D8State *now, uint32_t *token_out) {
   unsigned i;
 
@@ -186,7 +188,7 @@ int d3d8_sb_apply(uint32_t token, D3D8State *dst) {
   /*
    * OVER THE WHOLE RUN, not the first n.
    *
-   * The dump above answers "[quote removed]", and the first
+   * The dump above answers "what did apply number three do", and the first
    * applies of a run are the MENU -- the scene that is known correct. The
    * question is whether Apply is what blacks out a LEVEL's lights, and that
    * needs every apply counted, with the denominator, so a zero is a
@@ -270,3 +272,5 @@ void d3d8_sb_report(void) {
       g_applied, g_apply_light_changed, g_apply_light_darkened,
       g_apply_material_changed);
 }
+
+} // namespace x2::d3d8

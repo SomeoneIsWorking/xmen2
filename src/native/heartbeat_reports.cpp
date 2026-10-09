@@ -16,6 +16,8 @@
 
 #include "x2_log.h"
 
+namespace x2::native {
+
 void heartbeat_subsystem_reports(void) {
   /* Whatever `peek` names, on EVERY beat -- a spin is a loop over
      state the ring cannot show, and one dump at the stall shows the
@@ -65,8 +67,8 @@ void heartbeat_winmm_report(void) {
 }
 
 /*
- * The waits, next to the timers they pump: "[quote removed]"
-and "[quote removed]" are the same statement,
+ * The waits, next to the timers they pump: "the sleep asked for 16 ms and
+ * returned after 178" and "the game ran at 2 fps" are the same statement,
  * and only these two numbers can tell them apart. HOW each park ended rides
  * with them: timed-out next to slept >> asked indicts the lock's
  * re-acquisition, signalled indicts the browser's wake path; the parks print
@@ -98,3 +100,5 @@ void heartbeat_wait_report(void) {
   p_tmo = tmo;
   p_handoff = handoffs;
 }
+
+} // namespace x2::native

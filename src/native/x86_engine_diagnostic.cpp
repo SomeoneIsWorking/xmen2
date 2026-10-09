@@ -5,8 +5,8 @@
  * a JIT invariant that does not hold, a malformed decode -- through one sink
  * and then aborts. Its default sink writes to standard error, which no host of
  * this port reads: in the browser a worker's standard error never reaches the
- * page at all. A run that stops this way therefore says "[quote removed]"
-and nothing about why, which is exactly what it did until this sink
+ * page at all. A run that stops this way therefore says "native code called
+ * abort()" and nothing about why, which is exactly what it did until this sink
  * was installed.
  *
  * The sink is one process-wide value the library never writes itself, so it is
@@ -19,8 +19,11 @@ and nothing about why, which is exactly what it did until this sink
 
 #include "diagnostic.h"
 
-static void engine_diagnostic_sink(const X86pDiagnostic *diagnostic,
-                                   void *user) {
+namespace x2::native {
+
+namespace {
+
+void engine_diagnostic_sink(const X86pDiagnostic *diagnostic, void *user) {
   const char *component = "library";
   const char *message = "unspecified diagnostic";
   (void)user;
@@ -40,6 +43,10 @@ static void engine_diagnostic_sink(const X86pDiagnostic *diagnostic,
   x2_log_error("x86port[%s]: %s\n", component, message);
 }
 
+} // namespace
+
 void x86_engine_diagnostic_install(void) {
   x86p_diagnostic_set_sink(engine_diagnostic_sink, NULL);
 }
+
+} // namespace x2::native
