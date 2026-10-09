@@ -193,8 +193,8 @@ void d3d8_dev_SetLight(D3D8Object *self, CPU *C) {
    *
    * Kept as a histogram rather than a line per call: this is called several
    * times a frame for the life of the run. Reported at exit ALWAYS, at zero
-   * and with its denominator, so "[quote removed]" and "[quote removed]"
-cannot look the same.
+   * and with its denominator, so "no black light was ever set" and "the
+   * counter never ran" cannot look the same.
    */
   {
     uint32_t ra = RD32(C->reg[kX86pEsp]);
@@ -222,8 +222,8 @@ cannot look the same.
    * The run-wide total says 159 of 153,907 SetLights were black, and a draw
    * that finds four black point lights is not explained by that: what
    * matters is what the LAST call to each index left behind. Counting per
-   * index turns "[quote removed]" into "[quote removed]"
-.
+   * index turns "black lights come from somewhere" into "index 5 was set
+   * 2,000 times and the last one was black".
    */
   /*
    * DID THE ENGINE'S OWN TRANSFORM RUN?
@@ -234,7 +234,7 @@ cannot look the same.
    * further on in the same record. Those two being EQUAL means the transform
    * was a no-op -- an identity or empty stack -- which would leave every
    * light in the wrong space while the geometry's world matrix is in
-   * another, and that is exactly the shape of "[quote removed]".
+   * another, and that is exactly the shape of "everything lit is black".
    *
    * The record is the engine's, not ours, so the tail is validated as guest
    * memory in its own right before it is read; a light whose tail is not
@@ -313,7 +313,7 @@ int d3d8_last_setlight_diffuse(unsigned idx, float out[3]) {
   return 1;
 }
 
-void d3d8_setlight_report(void) {
+void x2::d3d8::d3d8_setlight_report(void) {
   int i;
   x2_log_info("  d3d8 SetLight: %lu call(s), %lu of them with a BLACK diffuse, "
               "from %d distinct call site(s)%s\n",

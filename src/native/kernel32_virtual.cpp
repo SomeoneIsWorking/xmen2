@@ -102,7 +102,7 @@ static int guest_reserved(uint32_t base, uint32_t len) {
  * VirtualFree(MEM_DECOMMIT) mprotects them PROT_NONE so a use-after-decommit
  * faults instead of reading stale data. That was right, and it made
  * VirtualQuery a liar: it reported the whole reservation as MEM_COMMIT on the
- * grounds that "[quote removed]", which stopped
+ * grounds that "the reservation is mapped PROT_READ|PROT_WRITE", which stopped
  * being true the moment the first decommit ran. The guest asked, was told the
  * range was committed, used it, and faulted -- issue #41.
  *
@@ -219,7 +219,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
         x2_log_error("kernel32: VirtualAlloc could not place %u "
                      "bytes at 0x%08x: %s\n",
                      size, base, strerror(errno));
-      k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
+      x2::native::k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
       ret_std(C, 0, 4);
       return;
     }
@@ -246,7 +246,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
                      "physical memory\n",
                      g_reserved_bytes / 1048576.0, X2_PHYS_BYTES / 1048576.0);
       guest_memory_release(base, len);
-      k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
+      x2::native::k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
       ret_std(C, 0, 4);
       return;
     }
@@ -257,7 +257,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
     /*
      * MEM_RESERVE with no address: reserve address space, commit nothing.
      *
-     * This used to abort as "[quote removed]". It does, and the
+     * This used to abort as "needs real page semantics". It does, and the
      * pieces now exist: the reservation table below, the decommit table,
      * and the MEM_COMMIT-over-a-reservation path above that mprotects
      * access back. What was missing was only somewhere to PUT a
@@ -280,7 +280,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
     uint32_t len = (size + 0xFFFu) & ~0xFFFu;
     int tries;
     if (!len) {
-      k32_set_last_error(87u);
+      x2::native::k32_set_last_error(87u);
       ret_std(C, 0, 4);
       return;
     }
@@ -317,7 +317,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
                  "window is the only 32-bit space not already holding a "
                  "module or the runtime arena.\n",
                  len, RES_LO, RES_HI);
-    k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
+    x2::native::k32_set_last_error(8u); /* ERROR_NOT_ENOUGH_MEMORY */
     ret_std(C, 0, 4);
     return;
   }
@@ -334,8 +334,8 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
  * It used to call guest_free(), which is wrong in a way that only showed up
  * once the game ran far enough to release memory: VirtualAlloc never allocates
  * from the guest heap, it mmaps, so every VirtualFree handed guest_free a
- * pointer it had never issued. guest_free caught it -- "[quote removed]"
--- and that refusal is the only reason this was
+ * pointer it had never issued. guest_free caught it -- "free of a pointer
+ * outside the guest heap" -- and that refusal is the only reason this was
  * found rather than corrupting the heap's free list.
  */
 void imp_KERNEL32_VirtualFree(CPU *C) {
@@ -350,7 +350,7 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
     /* Win32 fails this too, but quietly: freeing NULL is an ordinary no-op
        in cleanup code and does not deserve a report that reads like a
        defect. */
-    k32_set_last_error(487u);
+    x2::native::k32_set_last_error(487u);
     ret_std(C, 0, 3);
     return;
   }
@@ -362,7 +362,7 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
                    "Win32 requires 0 and releases the whole "
                    "reservation\n",
                    size);
-      k32_set_last_error(87u);
+      x2::native::k32_set_last_error(87u);
       ret_std(C, 0, 3);
       return;
     }
@@ -378,7 +378,7 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
                  "this host never reserved -- refusing rather than "
                  "unmapping something it does not own\n",
                  addr);
-    k32_set_last_error(487u); /* ERROR_INVALID_ADDRESS */
+    x2::native::k32_set_last_error(487u); /* ERROR_INVALID_ADDRESS */
     ret_std(C, 0, 3);
     return;
   }
@@ -400,7 +400,7 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
   x2_log_error("kernel32: VirtualFree(0x%08x) with type 0x%x, which is "
                "neither MEM_DECOMMIT nor MEM_RELEASE\n",
                addr, type);
-  k32_set_last_error(87u);
+  x2::native::k32_set_last_error(87u);
   ret_std(C, 0, 3);
 }
 
