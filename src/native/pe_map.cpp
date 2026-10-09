@@ -257,7 +257,7 @@ uint32_t pe_export_rva(uint32_t base, const char *name) {
   funcs = RD32_(p, dir + 0x1C);
   names = RD32_(p, dir + 0x20);
   ords = RD32_(p, dir + 0x24);
-  found = pe_export_name_index(p, names, n, name);
+  found = x2::native::pe_export_name_index(p, names, n, name);
   if (found < 0)
     return 0;
   i = (uint32_t)found;
@@ -270,7 +270,7 @@ uint32_t pe_export_rva(uint32_t base, const char *name) {
  * Linear over the name table because it is a DIAGNOSTIC lookup -- fault
  * reports, dispatch reports, the DirectInput caller check -- asked thousands
  * of times in a run and not per instruction. A miss is reported as 0 rather
- * than as the first export, so "[quote removed]" is an answer.
+ * than as the first export, so "no export at or below this" is an answer.
  */
 uint32_t pe_export_containing(uint32_t base, uint32_t rva,
                               const char **name_out) {

@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "../native/win_path.h"
 #include "../native/x2_log.h"
 /*
  * X2_LIGHT_DUMP: the lighting INPUTS of the first n lit draws, printed.
@@ -21,17 +22,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+namespace x2::d3d8 {
+
 /*
  * X2_LIGHT_DUMP=<n> -- the lighting INPUTS of the first n lit draws.
  *
- * "[quote removed]" is a statement about numbers this
+ * "The level is black and the menu is not" is a statement about numbers this
  * layer computes and never shows. A draw dump says a draw is LIT; it does not
  * say lit BY WHAT. This prints the material, the global ambient and every
  * enabled light, once per draw for the first n, so an all-black scene can be
  * traced to zero lights, a black material, or lights that are real and simply
  * do not reach.
  *
- * It prints the case with NO lights too, loudly, because "[quote removed]"
+ * It prints the case with NO lights too, loudly, because "lit with zero lights"
  * is the answer that looks most like no output at all.
  */
 /* Where the draw sits in CAMERA space, for the dump. D3D8 defines light
@@ -73,7 +76,7 @@ static long g_ld_want = -2, g_ld_done, g_ld_skip = -1, g_ld_skipped,
  *
  * The REPORT asks too, not only the dump: a run with no lit draw at all never
  * enters the dump, and if the request were read there alone the report would
- * fall silent -- which is precisely the "[quote removed]"
+ * fall silent -- which is precisely the "asked for a dump and got nothing"
  * case it exists to name.
  */
 static long dump_requested(void) {
@@ -97,26 +100,23 @@ void d3d8_light_dump(const GpuDraw *d) {
    * dumped and three readings had to be retracted. X2_SHOT_AFTER_FILE names
    * the scene by the file the game opens, so the two instruments aim at the
    * same frame and a dump can be held until the level is on screen. */
-  {
-    extern int k32_file_gate_open(void);
-    if (!k32_file_gate_open())
-      return;
-  }
+  if (!k32_file_gate_open())
+    return;
   /*
    * ONLY IN A FRAME THAT IS ALREADY DRAWING A LOT.
    *
    * This gated on a process-lifetime counter alone, and the MENU is lit and
    * submits thousands of lit draws before a level ever loads -- so every
    * dump described the scene that is KNOWN CORRECT, and the conclusions
-   * drawn from it ("[quote removed]", "[quote removed]") were
-   * about the menu. That is the project's own "[quote removed]"
-trap, in its own code.
+   * drawn from it ("the material is white", "the world matrix is sane") were
+   * about the menu. That is the project's own "cap the boring case, not the
+   * interesting one" trap, in its own code.
    *
    * X2_LIGHT_DUMP_MIN=<m> (default 100) requires the CURRENT frame to have
    * already submitted m draws.
    *
-   * The default was 300 on the reading that "[quote removed]"
-. The second half is FALSE for the frames that matter:
+   * The default was 300 on the reading that "a menu frame submits ~230 and a
+   * level frame ~600". The second half is FALSE for the frames that matter:
    * the tutorial's gameplay frames -- the ones photographed with black
    * characters -- submit 138 to 153 draws (measured, and each kept screenshot
    * now prints its own frame number and draw count next to it). At 300 the
@@ -135,7 +135,7 @@ trap, in its own code.
     }
     if ((long)gpu_frame_draws_so_far() < minimum)
       return;
-    /* ONCE. This was gated on "[quote removed]", which is true for
+    /* ONCE. This was gated on "nothing dumped yet", which is true for
        every skipped draw as well, so with X2_LIGHT_DUMP_SKIP it printed
        the same line thousands of times. */
     if (!told++)
@@ -151,7 +151,7 @@ trap, in its own code.
    * Without it a dump describes the FIRST lit level frames, which are the
    * ones still loading: the scene gate opens when the game OPENS the level
    * package, not when it finishes building the scene. A reading taken there
-   * was written up as "[quote removed]" and had to be
+   * was written up as "the lights are black in gameplay" and had to be
    * corrected -- the same cap-the-boring-case trap this project keeps
    * finding, one layer along. The number skipped is printed with the first
    * dump so a reading can say which part of the level it describes.
@@ -273,3 +273,5 @@ void d3d8_light_dump_report(void) {
         g_ld_done ? "."
                   : " -- so this run's dump says NOTHING about the lighting.");
 }
+
+} // namespace x2::d3d8

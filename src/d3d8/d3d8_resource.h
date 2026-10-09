@@ -37,14 +37,14 @@ uint32_t d3d8_resource_bytes(D3D8Object *o);
 uint32_t d3d8_resource_guest_bytes(D3D8Object *o);
 int d3d8_resource_index_is_32bit(D3D8Object *o);
 int d3d8_resource_texture_provenance(const D3D8Object *o,
-                                     D3D8TextureProvenance *out);
+                                     x2::d3d8::D3D8TextureProvenance *out);
 
 /*
  * One SUB-RESOURCE of a texture has been unlocked -- upload it.
  *
  * The sub-resource index is `face * levels + level`; for a 2D texture, where
  * there is one face, it is just the level. It is what a level surface carries
- * (a surface knows only "[quote removed]"), so a cube face's surface
+ * (a surface knows only "the level it was made for"), so a cube face's surface
  * and its texture's own UnlockRect name the same bytes the same way.
  *
  * Called both by UnlockRect and by the UnlockRect of a surface handed out by
