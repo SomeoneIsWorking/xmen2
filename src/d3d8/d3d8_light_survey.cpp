@@ -10,6 +10,7 @@
  */
 #include "d3d8_light_survey.h"
 
+#include "../native/win_path.h"
 #include "d3d8_lighting.h"
 #include "d3d8_render_states.h"
 #include "d3d8_state.h"
@@ -25,8 +26,8 @@
  * X2_LIGHT_SURVEY=1 -- WHICH draws of a gameplay frame cannot come out lit,
  * and what those draws have in common.
  *
- * The dump above prints six draws in full and leaves "[quote removed]"
-unanswered, which is how a reading taken from one background
+ * The dump above prints six draws in full and leaves "and the other hundred
+ * and forty?" unanswered, which is how a reading taken from one background
  * object came to be written up as a statement about the characters. This
  * classifies EVERY draw of a qualifying frame instead, by an upper bound on
  * what the vertex shader can produce for it:
@@ -44,8 +45,8 @@ unanswered, which is how a reading taken from one background
  * the fault is global (a dead material, a dead light set); if a minority is,
  * those draws are a thing on the screen -- and their common stride, texgen and
  * light set says which thing. The same bound is computed a second time with
- * attenuation forced to 1, which separates "[quote removed]" from
- * "[quote removed]", the two candidate causes that the colours
+ * attenuation forced to 1, which separates "the light colours are zero" from
+ * "the lights are too far away", the two candidate causes that the colours
  * alone cannot tell apart.
  */
 #define SURVEY_SIGS 8
@@ -103,6 +104,8 @@ static float survey_bound(const GpuDraw *d, int ignore_atten) {
   return 0.299f * acc[0] + 0.587f * acc[1] + 0.114f * acc[2];
 }
 
+namespace x2::d3d8 {
+
 void d3d8_light_survey(const GpuDraw *d) {
   float bound, bound_noatten;
   int black, only_atten, i;
@@ -120,8 +123,8 @@ void d3d8_light_survey(const GpuDraw *d) {
      * gate the dump uses, and the difference invalidated this survey's
      * first reading.
      *
-     * The dump's threshold is a property of the DRAW ("[quote removed]"
-), which is right for picking a specimen and
+     * The dump's threshold is a property of the DRAW ("this frame has
+     * already submitted 100"), which is right for picking a specimen and
      * wrong for a census: it silently drops the first 100 draws of every
      * frame, so a survey gated that way described the last 20 draws of a
      * 140-draw frame and printed 421 as though it were the denominator.
@@ -134,7 +137,6 @@ void d3d8_light_survey(const GpuDraw *d) {
      * the frames before that point -- rather than an unstated slice of
      * every frame.
      */
-    extern int k32_file_gate_open(void);
     static long minimum = -1;
     if (!k32_file_gate_open()) {
       g_sv_ungated++;
@@ -277,3 +279,5 @@ void d3d8_light_survey_report(void) {
                 "are counted above but not described.\n",
                 g_sv_sig_lost, SURVEY_SIGS + 1);
 }
+
+} // namespace x2::d3d8
