@@ -26,6 +26,7 @@
 #include "d3d8_types.h"
 #include "d3d8_vertex_shader.h"
 #include "d3d8_vs_draw.h"
+#include "d3d8_vs_frame_row.h"
 
 #include "gpu_device.h"
 #include "gpu_draw.h"
@@ -117,7 +118,7 @@ static void d3d8_untextured_report(void) {
   unsigned long tot = 0;
   for (i = 0; i < g_untex_n; i++)
     tot += g_untex[i].n;
-  /* Printed even at zero, with its denominator: "[quote removed]"
+  /* Printed even at zero, with its denominator: "no untextured draw wanted
      anything from its stage" and "this was never measured" must differ. */
   x2_log_info("        untextured draws, by what their texture stage ASKED for "
               "(%lu draw(s), %d distinct combination(s)%s):\n",
@@ -342,7 +343,7 @@ static int g_probe_rigid; /* best rigid-bone count across the layouts */
  *
  * X2_FRAME_TABLE picks its frame by a rule fixed at launch -- the first frame
  * past the gameplay gate with enough draws in it. That is right for a headless
- * measurement and useless for "[quote removed]", which
+ * measurement and useless for "the frame where his head looks wrong", which
  * only a person watching can identify. F9 is that person saying WHEN.
  *
  * Re-armable: each press lists another frame, so a defect that comes and goes
@@ -399,7 +400,7 @@ void d3d8_frame_table_arm(void) {
  * The frame's GEOMETRY, not just its bounding boxes.
  *
  * A per-draw extent cannot see inside a draw, and the reported defect is
- * inside one: "[quote removed]" lives in a single 1582
+ * inside one: "his head is collapsed to a plane" lives in a single 1582
  * primitive draw whose overall box is a perfectly healthy 37 x 38 x 51. The
  * only way to answer that is to look at the vertices.
  *
@@ -659,9 +660,9 @@ int d3d8_constants_probe_selftest(void) {
   return fails;
 }
 
-static void frame_table_note(const D3D8DrawRequest *req, const GpuDraw *out,
-                             uint32_t stride, int pos_offset, int normal_offset,
-                             uint32_t fvf) {
+static void frame_table_note(const D3D8State *s, const D3D8DrawRequest *req,
+                             const GpuDraw *out, uint32_t stride,
+                             int pos_offset, int normal_offset, uint32_t fvf) {
   float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
   float minz = 1e30f, maxz = -1e30f;
   float uvmin[2] = {1e30f, 1e30f}, uvmax[2] = {-1e30f, -1e30f};
@@ -685,9 +686,6 @@ static void frame_table_note(const D3D8DrawRequest *req, const GpuDraw *out,
    */
   double nsum = 0.0;
   uint32_t nzero = 0, ncount = 0;
-  /* 240, not 80: at 80 this line truncated mid-word ("[quote removed]") and
-     the three numbers the measurement existed to show were silently cut
-     off. snprintf does not complain, so the buffer has to be right. */
   char nphrase[400];
   /* WHICH D3D light indices this draw has, and how bright each is. The
      engine sets a white directional light at index 0; if that light is not
@@ -772,6 +770,10 @@ static void frame_table_note(const D3D8DrawRequest *req, const GpuDraw *out,
                 (double)out->world[1] * out->world[1] +
                 (double)out->world[2] * out->world[2]);
 
+  if (out->programmable) {
+    x2::d3d8::d3d8_vs_frame_row(g_ft_draw, s, req, out);
+    return;
+  }
   if (!stride || pos_offset < 0 || !req->vertex_guest_bytes) {
     x2_log_error("  draw %-4lu NO host-readable vertices (guest 0x%08x "
                  "stride %u) -- position unknown\n",
@@ -1009,7 +1011,7 @@ static void frame_table_note(const D3D8DrawRequest *req, const GpuDraw *out,
       snprintf(lphrase, sizeof lphrase, "NONE");
   }
   /*
-   * "[quote removed]" and "[quote removed]" must not
+   * "This format HAS no normal" and "its normals measure zero" must not
    * print the same. They did -- every FVF without a normal bit reported
    * `|N| 0.000`, which read as 31 draws with dead normals and was nothing of
    * the kind. The phrase says which case it is.
@@ -1185,7 +1187,7 @@ int d3d8_build_draw_impl(const D3D8State *s, const D3D8DrawRequest *req,
   /*
    * How many stages the draw actually ASKED for.
    *
-   * "[quote removed]" has been this backend's limit from the start, and the
+   * "Stage 0 only" has been this backend's limit from the start, and the
    * report has never said what that costs: a draw with a second stage
    * enabled is drawn with the second stage MISSING, which for a lightmap or
    * a detail texture is a picture that is merely wrong rather than absent.
@@ -1217,8 +1219,8 @@ int d3d8_build_draw_impl(const D3D8State *s, const D3D8DrawRequest *req,
     /*
      * NO TEXTURE IS NOT NO COMBINER.
      *
-     * This used to bail to GPU_TEXOP_NONE -- "[quote removed]"
--- the moment nothing was bound, and that is wrong for any
+     * This used to bail to GPU_TEXOP_NONE -- "the vertex colour is the
+     * result" -- the moment nothing was bound, and that is wrong for any
      * stage whose selected arguments do not include the texture. D3D8
      * computes COLOROP over its arguments regardless of what is bound, so
      * SELECTARG2 with D3DTA_TFACTOR produces the texture-factor colour and
@@ -1405,7 +1407,7 @@ int d3d8_build_draw_impl(const D3D8State *s, const D3D8DrawRequest *req,
      * _CAMERASPACEREFLECTIONVECTOR (0x30000) -- because an FVF with two
      * texture floats cannot carry one. Implementing the sampler without
      * the generator would draw the reflection from whatever the UVs
-     * happened to hold, which is the "[quote removed]"
+     * happened to hold, which is the "plausible-looking wrong reflection"
      * the refusal exists to avoid. So the state is READ and printed rather
      * than assumed, once, with everything needed to decide the work.
      */
@@ -1504,11 +1506,8 @@ int d3d8_build_draw_impl(const D3D8State *s, const D3D8DrawRequest *req,
   out->alpha_test = rs(s, D3DRS_ALPHATESTENABLE, 0) != 0;
   out->alpha_ref = (float)(rs(s, D3DRS_ALPHAREF, 0) & 0xFFu) / 255.0f;
 
-  /* LAST, so the table reports the texture this draw ended up with. Called
-     earlier it printed `tex 0` for all 434 draws of a frame whose walls are
-     plainly textured -- a column that said "untextured" about everything
-     because it ran before the texture was resolved. */
-  frame_table_note(req, out, out->vertex_stride,
+  /* Last, so the table reports the texture this draw ended up with. */
+  frame_table_note(s, req, out, out->vertex_stride,
                    programmable ? -1 : vl.pos_offset,
                    programmable ? -1 : vl.normal_offset, fvf);
   return 1;
@@ -1543,10 +1542,10 @@ void d3d8_drawcall_combiner_args(unsigned long *dflt, unsigned long *other,
  * The render states this file actually READS.
  *
  * It exists so the report cannot drift from the code. The list of
- * "[quote removed]" used to be a second, independent table in
+ * "set and not implemented" used to be a second, independent table in
  * d3d8_state.cpp, and it went stale exactly as one would expect: lighting was
  * implemented and the report went on announcing D3DRS_LIGHTING, D3DRS_AMBIENT
- * and D3DRS_COLORVERTEX as "[quote removed]" for every run after.
+ * and D3DRS_COLORVERTEX as "missing from the picture" for every run after.
  * A reader who believed it would have gone looking for lighting that was
  * already there.
  *

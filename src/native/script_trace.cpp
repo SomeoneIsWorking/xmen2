@@ -13,13 +13,12 @@
  * This is an instrument and it is written to be readable when the answer is
  * NOTHING: it reports its total with the distinct-name count beside it, names
  * the last script launched, and says so explicitly when no script ran at all.
- * "[quote removed]" and "[quote removed]" have
+ * "The level's opening act never ran" and "the trace was not compiled in" have
  * to look different, because the whole of the tutorial soft lock is one script
  * in a chain of five that never started.
  */
 #include "script_trace.h"
 
-#include "entity_spawn_probe.h"
 #include "gpu_device.h"
 #include "guest_modules.h"
 #include "x86rt.h"
@@ -104,8 +103,6 @@ void x2_override_004a1320(CPU *C) {
   snprintf(g_last, sizeof g_last, "%s", name);
   g_last_caller = caller;
   record(name, ok);
-  if (ok)
-    x2::native::entity_spawn_probe_after_script_launch(C, name);
   if (live())
     x2_log_error("SCRIPT: %-6s \"%s\" at frame %lu, caller 0x%08x\n",
                  ok ? "launch" : "FAILED", name, gpu_frames_presented(),
@@ -187,7 +184,7 @@ void x2_override_004a5660(CPU *C) {
  * demonstrably locked afterwards, so this override MUST fire. If it does not,
  * the handler addresses read out of the command table are wrong and the
  * startConversation silence above says nothing about the game. An instrument
- * whose negative could equally mean "[quote removed]" is not evidence, and this is
+ * whose negative could equally mean "I am broken" is not evidence, and this is
  * what tells the two apart.
  */
 
@@ -221,7 +218,7 @@ void x2_trace_0048a7d0(CPU *C) {
  * The script command above always forwards to this, so tracing the command
  * alone cannot say whether the conversation was refused or never asked for.
  * This function has four exits and three of them are silent refusals: a time
- * gate at +0x21b2c, "[quote removed]", and the name not
+ * gate at +0x21b2c, "a conversation is already visible", and the name not
  * being in the level's table. Only the fourth returns true. Recording the name
  * with the result is what separates them.
  */
@@ -229,7 +226,7 @@ void x2_trace_0048a7d0(CPU *C) {
 static unsigned long g_convstart, g_convstart_ok, g_reset;
 
 /*
- * The 160-bit "[quote removed]" bitmap at +0x21b48.
+ * The 160-bit "this line has already been said" bitmap at +0x21b48.
  * FUN_0045c460 tests one bit per line and sets it after playing. The index
  * starts at 0 WITHIN a conversation, so two conversations use the same bits
  * unless something clears the bitmap between them -- convmgr vt+0x50
