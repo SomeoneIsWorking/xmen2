@@ -49,7 +49,7 @@ static x2::native::ModuleNameMemo g_module_names;
    answers for whichever unrelated module happened to keep the preferred base.
    That is the same collision this file's header describes for the function
    tables, and it is why registration is resolved against a named module. */
-#define X2_MAX_OVERRIDES 128
+#define X2_MAX_OVERRIDES 256
 static struct {
   const char *module; /* module name as pe_map/x86_module_register knows it */
   uint32_t linked_ep; /* entry point at that module's PREFERRED base */
@@ -63,7 +63,7 @@ static int g_overrides_resolved;
  * The set of mapped addresses this dispatcher owns, as a hash map from an
  * override's entry point to its g_override index.
  *
- * The execution engine asks "[quote removed]" at EVERY guest
+ * The execution engine asks "is there host code here?" at EVERY guest
  * instruction, and every override call asks which override it is, so both
  * answers have to be a probe rather than a walk. The thunk range answers
  * itself (it is contiguous); this holds the override entry points, which are
@@ -567,7 +567,7 @@ static struct {
   /* Distinct RETURN ADDRESSES: which code calls this. The word at ESP on
    * entry is the return address every guest CALL pushes, so reading
    * it is as passive as reading an argument -- and it is what turns "35
-   * launches" into "[quote removed]". */
+   * launches" into "launched from here". */
   int nrets, retlost;
   uint32_t ret[EPCOUNT_WORDS];
 } g_epc[EPCOUNT_MAX];
@@ -754,8 +754,8 @@ int x86_native_call_at(uint32_t addr, CPU *C) {
  * so the pointer recorded at the last boundary crossing is still the live
  * register file however deep the guest has gone since. Without it a fault
  * report can name the instruction and not one operand -- which is how
- * "[quote removed]" and "[quote removed]"
-sat as a contradiction with no way to settle it.
+ * "MOV EDI,[EAX] faulted at 0" and "but EAX was dereferenced fine two
+ * instructions earlier" sat as a contradiction with no way to settle it.
  */
 const CPU *g_cpu_current;
 
@@ -791,7 +791,7 @@ void x86_regs_dump(void) {
  * Exists so that host code can identify its own caller by ROUTINE rather than
  * by a hardcoded address. The DirectInput layer uses it to find the game's
  * gamepad re-enumeration routine: it is called from inside that routine, and
- * asking "[quote removed]" is self-identifying in a way that a constant
+ * asking "which function am I in" is self-identifying in a way that a constant
  * in this repository would not be.
  *
  * It is an APPROXIMATION and says so: the export table carries entry points,
@@ -943,7 +943,7 @@ void *x86_callback_ctx(void) { return g_cb_ctx; }
  * nothing for GetProcAddress to find and input was disabled wholesale
  * (issue #32).
  *
- * Registering here is also what makes "[quote removed]"
+ * Registering here is also what makes "does this host implement that module"
  * answerable from ONE place: LoadLibraryA used to consult a hand-written list
  * of module names, which is a second source of truth that drifts from the set
  * of functions actually implemented.
@@ -1104,7 +1104,7 @@ static struct {
    *
    * Without it the ring can show a two-body loop and say nothing about who
    * is running it, because the loop itself never crosses a boundary: issue
-   * #35 sat on "[quote removed]" for a session
+   * #35 sat on "something calls the frame timer forever" for a session
    * because the only thing the ring named was the timer. The guest-call
    * boundary already has this return word, so recording it costs one store.
    */
@@ -1139,7 +1139,7 @@ unsigned int x86_thunk_capacity(void) { return (unsigned int)THUNK_MAX; }
  * guest body every few ms and histograms the SAMPLES, so a body that runs a
  * lot is sampled a lot, whatever else ever ran.
  *
- * "[quote removed]" is g_sample_ep, one store on every dispatch (both
+ * "Current guest body" is g_sample_ep, one store on every dispatch (both
  * guest bodies and import stubs), written by the thread running guest code
  * and read by the sampler thread. A 32-bit aligned store/load on x86 is
  * atomic, so a sample is never torn; it can only be stale by one dispatch,
@@ -1148,7 +1148,7 @@ unsigned int x86_thunk_capacity(void) { return (unsigned int)THUNK_MAX; }
  * Armed by X2_PROFILE=<period-ms>; reports at the end of the run through
  * interrupt_reports (never only at a crash). The histogram prints
  * its sample total as the denominator, so "0 samples" is distinguishable from
- * "[quote removed]".
+ * "the probe never ran".
  */
 #define PROFILE_MAX 1024
 #define PROFILE_TOP 14
@@ -1264,8 +1264,8 @@ void x86_profiler_start(const char *arg) {
  * read -- the number the crossing COUNTS cannot give. Armed with X2_HOTEP;
  * unarmed, zeroes are returned and the heartbeat prints nothing.
  *
- * The split answers the load-window question in one line: "[quote removed]"
-says the boundary is busy but not who paid for the 250ms. If the
+ * The split answers the load-window question in one line: "500k crossings per
+ * frame" says the boundary is busy but not who paid for the 250ms. If the
  * host-import share is small, the cost is inside JIT-compiled guest blocks (a
  * translation/algorithm issue); if it is large, the cost is in the stubs
  * this host wrote (ReadFile, the heap, threads) and is ours to fix directly.
@@ -1342,7 +1342,7 @@ static void ring_note(const char *what, uint32_t addr, uint32_t base,
  *
  * Most of the arguments worth watching are char* -- a library name, a format
  * string, a class name -- and the watch printed them as hex, so answering
- * "[quote removed]" meant reading guest memory by hand after the
+ * "which library failed to load" meant reading guest memory by hand after the
  * process was already gone. So the watch decodes them.
  *
  * A wild word dereferenced would take the process down inside the diagnostic,
@@ -1409,7 +1409,7 @@ static int args_string_at(uint32_t a, char *out, size_t cap) {
 
 /* ---- guest-memory peek ------------------------------------------------
  *
- * "[quote removed]" -- the question every
+ * "What was actually in that slot when it died?" -- the question every
  * cross-module data bug reduces to, and one the boundary ring cannot answer
  * because it records control flow, not state.
  *
@@ -1652,7 +1652,7 @@ void x86_ring_dump(void) {
        * An address in the host-import thunk range is not a missing module: it
        * is the synthetic address of the import ITSELF, which is what an import
        * crossing records. Said plainly because it was not: a run investigating
-       * an Android wedge (issue #172) read "[quote removed]"
+       * an Android wedge (issue #172) read "0x000c1060 (no registered module)"
        * as an unidentified CALLER in copied or corrupted code, and spent the
        * next step trying to resolve a caller that was never there.
        */
@@ -1692,7 +1692,7 @@ void x86_ring_dump(void) {
  * An address may be a poisoned import slot rather than code. The host owns
  * that table, so it supplies this; the weak default keeps the runtime usable
  * on its own. Without it, a poisoned slot reached by an indirect `call [iat]`
- * is reported as "[quote removed]", which reads as a linking problem
+ * is reported as "no registered module", which reads as a linking problem
  * rather than as the unimplemented import it is -- measured, on the exe's first
  * run.
  */
@@ -1772,7 +1772,7 @@ void x87_fault(const char *what) {
    * The CALLER, by host return address.
    *
    * The ring names the last bodies ENTERED, which is the neighbourhood; it
-   * cannot name the instruction, and "[quote removed]" is
+   * cannot name the instruction, and "somewhere in a large float routine" is
    * not a place. This host return address can identify a native override or
    * runtime helper; the boundary ring supplies the corresponding guest
    * neighbourhood. The binary is PIE, so the load base has to come off first.
