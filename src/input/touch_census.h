@@ -33,11 +33,6 @@ struct TouchCensus {
    */
   unsigned long pointer_events;
   unsigned long pointer_refused;
-  /* The port's touch menu: contacts it took, and the retail clicks and menu
-     pad taps it delivered for them. */
-  unsigned long touch_menu_contacts;
-  unsigned long touch_menu_clicks;
-  unsigned long touch_menu_pad_taps;
   unsigned long zone_presses;
   unsigned long buttons_published;
   unsigned long buttons_refused;
@@ -51,11 +46,11 @@ struct TouchCensus {
   /*
    * WHY player one did or did not end up on the touch pad.
    *
-   * These were one "[quote removed]" pair, and the report said "[quote removed]"
-whenever both were zero. That is three distinct
+   * These were one "claimed or refused" pair, and the report said "player one
+   * already had a controller" whenever both were zero. That is three distinct
    * situations wearing one sentence: nothing was ever routed, a controller
    * really did own player one, or there was no pad slot to assign. A reader
-   * chasing "[quote removed]" was sent to look for a controller that in
+   * chasing "touch does nothing" was sent to look for a controller that in
    * two of the three cases did not exist.
    */
   unsigned long player_one_claimed;
@@ -66,8 +61,8 @@ whenever both were zero. That is three distinct
   /*
    * Why a held zone was let go, counted apart.
    *
-   * These were one number reported as "[quote removed]"
--- three causes the counter had never observed, and none of them
+   * These were one number reported as "a lost window, rotation or layout
+   * change" -- three causes the counter had never observed, and none of them
    * the one that was actually firing. The overlay's own pad was flipping the
    * input source away from touch, so every press cancelled itself a
    * millisecond after it was made.
