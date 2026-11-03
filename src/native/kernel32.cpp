@@ -39,7 +39,7 @@
 #include "x86rt.h"
 #include "x86rt_native.h"
 
-#include "platform_dirent.h"
+#include "host_files.h"
 #include "platform_posix.h"
 #include "platform_strings.h"
 #include <ctype.h>
@@ -203,8 +203,8 @@ void imp_KERNEL32_GetStartupInfoA(CPU *C) {
  * indistinguishable from one that finished: the reports printed (they are
  * atexit handlers) and the log simply stopped. Issue #54 -- a backgrounded run
  * that leaves before CreateDevice -- looked exactly like a completed run for
- * that reason, and the first question about it, "[quote removed]"
-, had no answer.
+ * that reason, and the first question about it, "did the game decide to quit
+ * or did something kill it", had no answer.
  *
  * [ESP] is the caller's return address, so it names the guest code that
  * decided. The boundary ring goes with it: the exit is a decision made after
@@ -235,8 +235,8 @@ void imp_KERNEL32_ExitProcess(CPU *C) {
  *
  * REAL ONES, because they now have something to serialise.
  *
- * These were a depth counter and a comment saying "[quote removed]"
-. Both halves
+ * These were a depth counter and a comment saying "nothing here creates a
+ * guest thread, so a critical section has nothing to serialise". Both halves
  * of that stopped being true: the game creates nine guest threads in a run,
  * and guest_quantum() preempts a running thread at host crossings and between
  * JIT slices --
@@ -448,7 +448,7 @@ void k32_critsec_report(void) {
               g_cs_contended ? ""
                              : " -- none did, so nothing in this run "
                                "actually overlapped inside one");
-  /* At zero as well: "[quote removed]" and "nothing checks" are
+  /* At zero as well: "no orphaned Leave happened" and "nothing checks" are
      different facts, and only one of them is evidence. */
   x2_log_info(
       "         %lu Leave(s) found no owner, %lu named another thread's "
@@ -507,7 +507,7 @@ void imp_KERNEL32_CreateFileA(CPU *C) {
     ret_std(C, INVALID_HANDLE, 7);
     return;
   }
-  fd = open(path, flags, 0644);
+  fd = x2::native::host_open(path, flags, 0644);
   if (flags & O_CREAT)
     host_dir_forget_for(path);
   k32_open_note(guest_name, fd >= 0, repl, path);
@@ -671,7 +671,7 @@ void imp_KERNEL32_SetEvent(CPU *C) {
  * The one-shot message below says a pulse was lost; it cannot say whether that
  * happened once at startup or is happening thousands of times while a
  * handshake starves. Issue #57 is a rendezvous that stalls intermittently, and
- * "[quote removed]" is the measurement that separates
+ * "how many wakeups went nowhere, and when" is the measurement that separates
  * a scheduling problem from a lost-signal one. Both counts are reported
  * together so neither can be read without its denominator.
  */
@@ -832,7 +832,7 @@ void imp_KERNEL32_ResumeThread(CPU *C) {
      * a line per call is a line per spin: one run wrote 5,117,138 copies
      * of this and buried everything else in the log, including the reports
      * that would have explained it. The TOTAL is not lost -- the thread
-     * report prints "[quote removed]" with
+     * report prints "resume(s) and suspend(s) named NO live thread" with
      * its own count -- so this only has to name the handle, once.
      */
     static uint32_t told[8];
@@ -1131,7 +1131,7 @@ void imp_KERNEL32_CloseHandle(CPU *C) {
   if (hh->kind == x2::native::H_FILE && hh->fd >= 0)
     close(hh->fd);
   if (hh->kind == x2::native::H_FIND && hh->dir)
-    closedir(hh->dir);
+    x2::native::host_closedir(hh->dir);
   /* A mapping handle owns its duplicated descriptor. Its VIEWS are not
      unmapped here: on Windows a view outlives the mapping handle, and the
      guest unmaps it explicitly. */
@@ -1150,7 +1150,7 @@ void imp_KERNEL32_GetFileAttributesA(CPU *C) {
   struct stat st;
   const char *g = ACS(0);
   const char *p = win_path(g);
-  if (stat(p, &st) != 0) {
+  if (x2::native::host_stat(p, &st) != 0) {
     k32_file_trace("GetFileAttributes", g, p, "does not exist");
     g_last_error = ERROR_FILE_NOT_FOUND;
     ret_std(C, 0xFFFFFFFFu, 1); /* INVALID_FILE_ATTRIBUTES */
@@ -1163,7 +1163,7 @@ void imp_KERNEL32_GetFileAttributesA(CPU *C) {
 
 void imp_KERNEL32_DeleteFileA(CPU *C) {
   const char *g = ACS(0), *p = win_path(g);
-  int ok = unlink(p) == 0;
+  int ok = x2::native::host_unlink(p) == 0;
   host_dir_forget_for(p);
   if (!ok)
     g_last_error = errno == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_ACCESS_DENIED;
@@ -1173,7 +1173,7 @@ void imp_KERNEL32_DeleteFileA(CPU *C) {
 
 void imp_KERNEL32_CreateDirectoryA(CPU *C) {
   const char *g = ACS(0), *p = win_path(g);
-  int ok = mkdir(p, 0777) == 0;
+  int ok = x2::native::host_mkdir(p, 0777) == 0;
   host_dir_forget_for(p);
   if (!ok) {
     /*
@@ -1182,8 +1182,8 @@ void imp_KERNEL32_CreateDirectoryA(CPU *C) {
      * CreateDirectory returns FALSE for a directory that already exists --
      * on Windows too -- and every caller that creates a tree distinguishes
      * that from a real failure by ERROR_ALREADY_EXISTS. Leaving the last
-     * error at whatever it happened to be makes "[quote removed]"
-read as "[quote removed]", which is a save
+     * error at whatever it happened to be makes "the directory is already
+     * there" read as "the directory could not be made", which is a save
      * path that reports itself as broken on every run after the first
      * (issue #39).
      */
@@ -1196,7 +1196,7 @@ read as "[quote removed]", which is a save
 }
 void imp_KERNEL32_RemoveDirectoryA(CPU *C) {
   const char *path = win_path(ACS(0));
-  int ok = rmdir(path) == 0;
+  int ok = x2::native::host_rmdir(path) == 0;
   host_dir_forget_for(path);
   ret_std(C, (uint32_t)ok, 1);
 }
@@ -1493,8 +1493,8 @@ static int is_native_sysmod(const char *n) {
 }
 
 /*
- * GetModuleHandleA -- "[quote removed]"
-.
+ * GetModuleHandleA -- "is this module already in the address space, and what
+ * is its handle".
  *
  * It lives HERE, beside LoadLibraryA, because the two answer the same question
  * about the same table and must not disagree. They did: this was a separate
@@ -1502,7 +1502,7 @@ static int is_native_sysmod(const char *n) {
  * abort()ed on every other name.
  *
  * What that cost: the game probes GetModuleHandleA("d3d8.dll") /
- * ("d3d8d.dll"[quote removed]"DebugSetMute"),
+ * ("d3d8d.dll"), and on success LoadLibraryA + GetProcAddress("DebugSetMute"),
  * to pick up D3D8's DEBUG runtime if it happens to be loaded. Every branch is
  * written for a NULL answer -- the pointers stay null and the game runs
  * without them. The abort turned that ordinary negative into a dead run.
@@ -1532,7 +1532,7 @@ void imp_KERNEL32_GetModuleHandleA(CPU *C) {
    * GetModuleHandleA("KERNEL32.DLL") and gives up when that fails, so its
    * DllMain returned FALSE and module initialisation stopped the whole run.
    *
-   * This is still not "[quote removed]": the name
+   * This is still not "create a handle for anything asked about": the name
    * has to be one is_native_sysmod() vouches for, and GetProcAddress on the
    * handle answers from the export registry -- an entry point this host does
    * not implement still comes back NULL.
@@ -1918,7 +1918,7 @@ static int fd_fill(uint32_t data, const char *dirpath, const char *name) {
   size_t n;
 
   snprintf(full, sizeof full, "%s/%s", dirpath, name);
-  if (stat(full, &st) != 0)
+  if (x2::native::host_stat(full, &st) != 0)
     return 0;
 
   attrs =
@@ -1957,11 +1957,11 @@ static int fd_fill(uint32_t data, const char *dirpath, const char *name) {
 
 /* Advance the handle to the next matching entry. 0 at end of directory. */
 static int find_next(x2::native::Handle *hh, uint32_t data) {
-  struct dirent *e;
-  while ((e = readdir(hh->dir)) != NULL) {
-    if (!win_match(hh->pattern, e->d_name))
+  const char *name;
+  while ((name = x2::native::host_readdir(hh->dir)) != NULL) {
+    if (!win_match(hh->pattern, name))
       continue;
-    if (fd_fill(data, hh->dirpath, e->d_name))
+    if (fd_fill(data, hh->dirpath, name))
       return 1;
   }
   return 0;
@@ -2001,7 +2001,7 @@ void imp_KERNEL32_FindFirstFileA(CPU *C) {
   hh = x2::native::k32_handle_get(h, 0);
   snprintf(hh->pattern, sizeof hh->pattern, "%s", pattern);
   snprintf(hh->dirpath, sizeof hh->dirpath, "%s", dirpath);
-  hh->dir = opendir(hh->dirpath);
+  hh->dir = x2::native::host_opendir(hh->dirpath);
   if (!hh->dir) {
     x2_log_error("kernel32: FindFirstFileA(\"%s\") -- \"%s\" is not a "
                  "directory this host can open (%s). Returning "
@@ -2014,7 +2014,7 @@ void imp_KERNEL32_FindFirstFileA(CPU *C) {
   }
   if (!find_next(hh, data)) {
     k32_file_trace("FindFirstFile", spec, hh->dirpath, "matched NOTHING");
-    closedir(hh->dir);
+    x2::native::host_closedir(hh->dir);
     hh->dir = NULL;
     hh->kind = 0;
     g_last_error = ERROR_FILE_NOT_FOUND;
@@ -2039,7 +2039,7 @@ void imp_KERNEL32_FindNextFileA(CPU *C) {
 void imp_KERNEL32_FindClose(CPU *C) {
   x2::native::Handle *hh = x2::native::k32_handle_get(A(0), x2::native::H_FIND);
   if (hh->dir)
-    closedir(hh->dir);
+    x2::native::host_closedir(hh->dir);
   hh->dir = NULL;
   hh->kind = 0;
   ret_std(C, 1, 1);
@@ -2058,7 +2058,7 @@ void imp_KERNEL32_FindClose(CPU *C) {
  * win32_sdl.cpp until the narrowing direction below needed the same table. That
  * abort was the right call while nothing produced a high byte; cg.dll's
  * statically-linked CRT widens its locale and environment strings at startup
- * and hits 0x80 immediately, and "[quote removed]" is not the only
+ * and hits 0x80 immediately, and "stop rather than mangle" is not the only
  * alternative to mangling -- converting correctly is.
  */
 static const uint16_t cp1252_80_9f[32] = {
@@ -2639,7 +2639,7 @@ void imp_KERNEL32_GetLocaleInfoW(CPU *C) { locale_info(C, 1); }
  * EnumSystemLocalesA(lpLocaleEnumProc, dwFlags): the callback is GUEST code
  * and gets called with one locale -- the only one this host has. Enumerating
  * nothing would be a different answer: a CRT that finds no locale at all takes
- * its "[quote removed]" path, and this system is not broken, it is
+ * its "the system is broken" path, and this system is not broken, it is
  * single-locale.
  */
 void imp_KERNEL32_EnumSystemLocalesA(CPU *C) {
@@ -2883,7 +2883,7 @@ void imp_KERNEL32_GetStringTypeW(CPU *C) { string_type(C, 1, 0, 4); }
 /* ---- pointer validation -------------------------------------------------
  *
  * IsBadReadPtr and friends are answered by the guest memory owner's page
- * table, because returning "[quote removed]" unconditionally inverts the
+ * table, because returning "the pointer is fine" unconditionally inverts the
  * function's entire purpose -- a caller uses it precisely because it does not
  * trust the pointer. Every guest mapping is made through that owner, so its
  * table is the authority on what the guest can read, and asking it is a lookup

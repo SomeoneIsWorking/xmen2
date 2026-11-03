@@ -1,6 +1,6 @@
 /* Private handle-table contract shared by KERNEL32 services and waits. */
 #pragma once
-#include "platform_dirent.h"
+#include "host_files.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -17,7 +17,7 @@ inline constexpr int H_THREAD = 7;
 struct Handle {
   int kind;
   int fd;
-  DIR *dir;
+  HostDirectory *dir;
   char pattern[256];
   char dirpath[1024];
   void *map;
@@ -36,7 +36,7 @@ struct Handle {
    * Issue #57 stalls in WaitForSingleObject(INFINITE) on an unnamed event,
    * and the report named its KIND and its (empty) name -- which is every
    * unnamed event in the process. The issue's own next-measurement is
-   * "[quote removed]". These
+   * "which event is it, who created it, has it ever been signalled". These
    * are that, recorded as they happen because the answer is needed at a
    * moment when nothing can be asked any more.
    */
