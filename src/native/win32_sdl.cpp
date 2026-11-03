@@ -43,6 +43,8 @@
 #include "../gpu/gpu_device.h"
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "live_resolution.h"
+#include "render_size.h"
 #include "rmlui_ui.h"
 #include "settings_store.h"
 #include "win32_events.h"
@@ -134,7 +136,7 @@ void imp_USER32_GetDesktopWindow(CPU *C) { ret_std(C, HWND_DESKTOP_TOK, 0); }
  *
  * There is no dialog to put up here, but the TEXT is the point: the game uses
  * this to report a condition it thinks the player must see, and a port that
- * silently returns IDOK turns "[quote removed]" into a feature
+ * silently returns IDOK turns "your video card is unsupported" into a feature
  * that mysteriously does not work. So it goes to stderr, loudly, with its
  * caption.
  *
@@ -142,7 +144,7 @@ void imp_USER32_GetDesktopWindow(CPU *C) { ret_std(C, HWND_DESKTOP_TOK, 0); }
  * about which way it is dishonest. A message box asking a question gets IDOK
  * here -- the default, and what a player clicking through would most often
  * pick -- but nothing has established that OK is the right answer for any
- * particular prompt, and a Yes/No that means "[quote removed]" would be
+ * particular prompt, and a Yes/No that means "delete your save?" would be
  * answered without being asked. The button style is printed so that case is
  * visible rather than silent.
  */
@@ -555,6 +557,7 @@ void imp_USER32_UnregisterClassA(CPU *C) {
 void imp_USER32_CreateWindowExA(CPU *C) {
   uint32_t name = A(2);
   int32_t w = (int32_t)A(6), h = (int32_t)A(7);
+  unsigned window_w, window_h;
   x2::config::Settings *settings = x2::config::settings_store();
   SDL_WindowFlags window_flags;
   char why[256];
@@ -563,15 +566,16 @@ void imp_USER32_CreateWindowExA(CPU *C) {
                  "backs the guest's HWNDs with exactly one\n");
     abort();
   }
-  w = (int32_t)settings->width;
-  h = (int32_t)settings->height;
+  x2::presentation::render_size_window(settings, &window_w, &window_h);
+  w = (int32_t)window_w;
+  h = (int32_t)window_h;
   window_flags = g_hide_windows ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE;
   /*
    * Landscape, stated rather than inferred.
    *
    * On mobile SDL sets the Activity's orientation itself and overrides the
    * manifest. With no hint it reads the request off the window: a resizable
-   * one means "[quote removed]", so a phone held upright
+   * one means "any orientation, follow the device", so a phone held upright
    * (or rotation-locked) came up portrait with this landscape game
    * letterboxed into a strip. Naming both landscape orientations makes SDL
    * allow only those, while still letting the player flip the phone over.
@@ -587,6 +591,7 @@ void imp_USER32_CreateWindowExA(CPU *C) {
     return;
   }
   g_win_live = 1;
+  x2::presentation::live_resolution_note_surface();
   x2::ui::WindowIcon().apply(g_win);
   g_gwl[1] = x2::native::win32_events_registered_wndproc();
   x2::native::win32_events_set_wndproc(g_gwl[1]);
