@@ -76,8 +76,8 @@ shared-runtime integration and are not fresh tests of that combined tree.
 ## Published integration
 
 The exact Mac snapshot is integrated into shared `main`: x86port
-`742fd0469508c7cdda1e93522592a61dbc147fda` and jit-common
-`03ac795cbc39843e795cb8091fb96bff2b1c9017`, both pinned in `bootstrap.py`.
+`d31cd45d6e32e24234214cac9b1e19c12b43ecd8` and jit-common
+`531c66429e7867bdde6fe90a63efe93b68df410f`, both pinned in `bootstrap.py`.
 The merge preserves the Mac startup/store/copy optimizations and the independent
 Fedora/Windows ABI and CI contracts. Apple ARM64 keeps the user-approved
 binary64 execution behavior while precision metadata still reports its

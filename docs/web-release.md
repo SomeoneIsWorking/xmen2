@@ -58,7 +58,7 @@ imports it under `public/xmen2/` and owns the GitHub Pages deployment, including
 
 ### W1 — Execute emitted guest blocks
 
-Pinned x86port `5f9bb3daf6fee6fbeab9212260e0f433a39d5b1e` provides the real
+Pinned x86port `3601ce6f80f481b1fe3f395b9d66a63027501d9c` provides the real
 WebAssembly module host, indirect-table publication, dispatcher, imports,
 cache release, sparse permissions, integer-tail, x87 and SIMD lowering. Eight
 synthetic suites passed in standalone and application-worker Emscripten
@@ -137,7 +137,7 @@ The asset-free package has first-run ZIP refusal and storage/isolation checks.
 A complete PC install was imported and reopened from private storage locally;
 responsive gameplay remains unqualified.
 
-A stop in the browser used to arrive as "[quote removed]" and
+A stop in the browser used to arrive as "native code called abort()" and
 nothing else. x86port reports through one process-wide sink whose default
 writes to standard error, and a worker's standard error never reaches the page,
 so every fatal library diagnostic was silent there. The port installs its own
@@ -209,8 +209,8 @@ diagnostic and booted the retail intro instead of the requested map (issue
 #151). The port's diagnostics are therefore reachable in
 the browser as they are on a phone (through the Android bridge setting
 `X2_HOTEP`) and on a desktop (`--set`). Before that forwarding existed the page
-was a launcher whose command line nothing read, and "[quote removed]"
-had no answer in the browser at all.
+was a launcher whose command line nothing read, and "where does this frame's
+time go" had no answer in the browser at all.
 
 ## Release verification
 
