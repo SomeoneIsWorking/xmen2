@@ -152,8 +152,8 @@ static int g_nenum;
  * Recorded once per (class, flags, callback), WITH how many devices it was
  * offered.
  *
- * The count is the whole point. "[quote removed]" and "[quote removed]"
-are different facts, and for most of this port's life the
+ * The count is the whole point. "EnumDevices was called" and "EnumDevices
+ * found nothing" are different facts, and for most of this port's life the
  * answer was zero -- printed with its reason so that it could not be mistaken
  * for a machine with no pad plugged in.
  */
@@ -301,9 +301,7 @@ static void m_EnumDevices(CPU *C) {
      * code writes guest state; the game admits the controller by its own
      * rules.
      */
-    x2::native::dinput8_controller_slots_set_manager(pvref);
-    x2::native::dinput8_hotplug_note_game_enumeration(cb, pvref,
-                                                      RD32(C->reg[kX86pEsp]));
+    x2::native::dinput8_hotplug_note_game_enumeration(RD32(C->reg[kX86pEsp]));
   }
 
   /* DI8DEVCLASS_ALL is 0. GAMECTRL is the only class with anything in it
@@ -362,8 +360,8 @@ static void m_CreateDevice(CPU *C) {
      * truthful answer and the caller checks it (FUN_00628e20 tests the
      * HRESULT with JL before touching the pointer).
      *
-     * Named, because "[quote removed]" and "[quote removed]"
-are the same return value and different
+     * Named, because "a device this host does not have" and "a GUID this
+     * host failed to recognise" are the same return value and different
      * bugs.
      */
     char t[64];
