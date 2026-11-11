@@ -178,6 +178,8 @@ lucent::cvar::Var<long> g_control_port{"control.port", 0};
 /* off: the LAN coordinator neither announces this run nor hears others on
    UDP 5166, so concurrent maintainer runs on one host stay independent. */
 lucent::cvar::Var<bool> g_lan_presence{"lan.presence", true};
+/* A signed ZeroTier root-set file for a lab; empty uses ZeroTier's roots. */
+lucent::cvar::Var<std::string> g_lan_zerotier_roots{"lan.zerotier_roots", ""};
 /* Where this run publishes live.json; empty keeps scratch/run (or a package's
    user-data run/). A test run publishes beside its own artifacts. */
 lucent::cvar::Var<std::string> g_live_directory{"live.directory", ""};
@@ -213,8 +215,8 @@ lucent::cvar::Var<long> g_hotep{"hotep", 0};
 
 /* >0: every N windowed presents, photograph the frame that reaches the REAL
  * WINDOW through the shipping capture owner and report its mean/max luma and
- * non-black fraction. The one instrument that separates "[quote removed]"
-from "[quote removed]" -- headless
+ * non-black fraction. The one instrument that separates "the browser presents
+ * black" from "a page screenshot cannot see a worker-owned canvas" -- headless
  * X2_SHOT refuses windowed runs, so this is the windowed counterpart
  * (docs/web-release.md). A diagnostic; --set present_luma=N in the browser,
  * or X2_PRESENT_LUMA=N on a host that has an environment. */
@@ -262,7 +264,7 @@ lucent::cvar::Var<std::string> g_virtual_pad_id{"virtual_pad_id", ""};
  *
  * `guest_watch=<addr>` reports the running body each time that address is
  * read; `write_watch=<addr>[:<value>]` reports who WRITES it, and the optional
- * value narrows a hot slot to "[quote removed]", which is usually the
+ * value narrows a hot slot to "who writes zero here", which is usually the
  * question. Issue #172 is exactly that question -- a Cg hash table whose step
  * count is zero on the emulator and ten on the desktop -- and the diagnostic
  * could not be armed where the bug reproduces: a packaged Android app has no
@@ -333,6 +335,7 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_jit_map);
   lucent::cvar::register_var(g_control_port);
   lucent::cvar::register_var(g_lan_presence);
+  lucent::cvar::register_var(g_lan_zerotier_roots);
   lucent::cvar::register_var(g_live_directory);
   lucent::cvar::register_var(g_jit_peek);
   lucent::cvar::register_var(g_jit_peek_words);
