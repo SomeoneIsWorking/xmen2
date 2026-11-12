@@ -46,7 +46,7 @@
  *
  * ## The scale
  *
- * `ui.text_scale` in x2native.conf, written by Port Settings; X2_TEXT_SCALE
+ * `ui.text_scale` in x2native.conf; X2_TEXT_SCALE
  * overrides it for one run. 0 means AUTO: hold the size the retail game draws
  * at 1080p, at every resolution.
  *
@@ -111,7 +111,7 @@ static float g_applied = -1.0f;
  * Every font record the loader filled, holding the metrics IT wrote.
  *
  * The AUTO scale is derived from the output height, and the output height
- * changes while the game runs: Port Settings applies a resolution live. A
+ * changes while the game runs: Options' Resolution row applies live. A
  * record scaled once at boot therefore keeps the boot size for the rest of the
  * run -- start at 4K, switch to 800x600, and the text stays 4K-sized.
  *
@@ -330,7 +330,7 @@ static void x2_override_font_loader(CPU *C) {
 }
 
 /*
- * The tier predicate: FUN_005f5fd0 answers "[quote removed]" and the
+ * The tier predicate: FUN_005f5fd0 answers "use the HD font set?" and the
  * retail answer is `widescreen || height >= 601` (the 0x259 compare on
  * field +0x24). That is the game's whole response to a bigger screen, and it
  * is one step -- above 601 the HD metrics never grow again, which is why 4K
@@ -355,7 +355,7 @@ static void x2_override_font_tier(CPU *C) {
 
 namespace x2::native {
 void ui_text_scale_report(void) {
-  /* Every denominator: "[quote removed]" has three different causes -- the
+  /* Every denominator: "0 fonts scaled" has three different causes -- the
      scale was 1, the loader never ran, or it ran and every font was empty
      -- and they must not print the same line. */
   x2_log_error("UI TEXT: scale %.3f (%s); %lu font(s) scaled, %lu drawing "

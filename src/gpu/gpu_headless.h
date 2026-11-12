@@ -7,7 +7,7 @@
  * the frame -- acquire, clear, draw, present -- while this owns WHERE the
  * frame goes when there is no swapchain, and how a harness gets the pixels
  * out. The frame path asks whether headless is active rather than reading the
- * state, so there is one owner of "[quote removed]" instead of two.
+ * state, so there is one owner of "is there a window" instead of two.
  */
 #include <cstdint>
 
@@ -33,8 +33,8 @@ void gpu_headless_note_frame(void);
 /*
  * Follow a backbuffer resize, unless the harness gave an explicit size.
  *
- * Port Settings is a windowed RmlUi path, so a headless run has no settings
- * document to follow; this only keeps the zero-argument diagnostics working.
+ * A headless run has no window to follow; this only keeps the zero-argument
+ * diagnostics working.
  */
 void gpu_headless_follow_backbuffer(uint32_t width, uint32_t height);
 
