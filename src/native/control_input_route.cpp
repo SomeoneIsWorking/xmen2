@@ -23,7 +23,6 @@
 #include "dinput_pad.h"
 #include "dinput_system.h"
 #include "gpu_device.h"
-#include "guest_clock.h"
 #include "hud_draw_runtime.h"
 #include "hud_minimap.hpp"
 
@@ -113,7 +112,7 @@ void control_route_pad(x2::native::Socket fd, const char *query) {
                  "set.\n")) {
     return;
   }
-  /* The reason carries the pad's own read-back: "[quote removed]" and
+  /* The reason carries the pad's own read-back: "the set was accepted" and
      "the reader can see it" are different layers, and one browser run lost a
      press between them 109,780 times without either saying so. */
   control_reply_text(fd, 200, "OK", "pad \"%s\" set at frame %lu -- %s\n", what,
@@ -247,8 +246,8 @@ void control_route_assignment(x2::native::Socket fd, const char *query) {
  * touches. The zones come from the same owner that draws them.
  *
  * The stick's deflection is here for the same reason: it is the only control
- * with a value rather than a state, and without it "[quote removed]" and
- * "[quote removed]" cannot be told apart from outside.
+ * with a value rather than a state, and without it "the thumb is down" and
+ * "the thumb is pushing" cannot be told apart from outside.
  *
  * The list is the overlay's last rendered frame, not the gate asked now: a
  * request landing in a long frame would otherwise find the HUD heartbeat
@@ -289,7 +288,7 @@ void control_route_controls(x2::native::Socket fd) {
                        x2::input::touch_runtime_active() ? "ACTIVE"
                                                          : "NOT active",
                        x2_gameplay_control_name(
-                           x2_gameplay_control_state(guest_clock_now_s())),
+                           x2_gameplay_control_state(gpu_frames_presented())),
                        x2::input::touch_runtime_overlay_visible()
                            ? "visible, but it published no zone"
                            : "NOT visible");
