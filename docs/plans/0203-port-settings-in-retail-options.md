@@ -10,15 +10,15 @@ updated: 2026-11-12
 
 ## The request
 
-"[quote removed]"
+"default should be native then I should be able to change from options, maybe
+we also move RmlUI options to game's own options"
 
+"You can remove advanced and put resolution options somewhere here on this
+screen like on the right", "And the other options too", "We can move
+everything out of RmlUI except like debugging idk"
 
-"[quote removed]"
-, "[quote removed]", "[quote removed]"
-
-
-"[quote removed]"
-
+"There are also other problems like main menu font size and options items font
+sizes are different"
 
 ## Stage 1: native render resolution (landed)
 
@@ -46,7 +46,7 @@ The choice is the Resolution row of Options (stage 2).
 ## How retail Options is built
 
 `options` is an `OPTIONS_MENU` XMLB of 73 items (cap `0xaf` = 175 at
-`CMenu+0x1608`, `docs/RE/menus.md`): ten text rows, volume bars with
+`CMenu+0x1608`, `external/xmen2-decomp/docs/notes/menus.md`): ten text rows, volume bars with
 `leftcmd`/`rightcmd` (`setdecrement`/`setincrement`), the rest `usecmd`, each
 value a separate item paired by its command's last word, values backed by
 gamevars (registry `0x7acad0`). `CMenuOptions::onMouse` (`0x005cb5f0`) hit-tests

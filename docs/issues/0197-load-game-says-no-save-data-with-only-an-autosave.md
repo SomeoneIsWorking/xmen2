@@ -2,7 +2,7 @@
 id: 197
 title: Load Game says there is no save data when only an autosave exists
 status: resolved
-symptom: Continue loads a level, but Load Game shows "[quote removed]" instead of the autosave
+symptom: Continue loads a level, but Load Game shows "No X-men Legends 2 save data present on hard disk." instead of the autosave
 state_items: S015
 tags: save,autosave,load-menu,user-report
 created: 2026-10-21
@@ -30,7 +30,7 @@ projection adds the autosave row.
 `load_game_menu_runtime.cpp` overrides `0x004b0800` and, in load mode, adds the
 present autosaves to `+0xcc` before the retail body runs. The same change
 replaced the single `autosave.save` with five rotating slots; see
-[Boot](../RE/boot.md).
+[Boot](../../external/xmen2-decomp/docs/notes/boot.md).
 
 Live: with only `autosave0.save`, Load Game listed "AUTOSAVE - 00:00 - Jungle
 Canal (Normal)" and loaded it.

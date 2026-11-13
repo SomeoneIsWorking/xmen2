@@ -56,7 +56,7 @@ the list at manager +0x2208 (count +0x2214). Selecting a row joins through
 Landed, and observed with two isolated instances on one machine: A hosts from
 Play Online → Host; B's Server Browser lists A, joins, both ready, A starts, and
 the two heroes are controlled from their own instances. B quitting shows the
-game's "[quote removed]" on A, which continues.
+game's "Player(s) have been dropped from the game" on A, which continues.
 
 - `lan_login.cpp` answers `peerConnect` (0x0062f070) through the game's own
   callback 0x00605d90 with the success branch, so no GameSpy name is resolved
@@ -72,7 +72,7 @@ game's "[quote removed]" on A, which continues.
 - Continue no longer hides Play Online when there is no save.
 - The host's co-op participation policy works in seats and translates them
   through the player→controller map, so it never evicts a network player
-  ([co-op participation](../RE/co_op_participation.md)).
+  ([co-op participation](../../external/xmen2-decomp/docs/notes/co_op_participation.md)).
 
 ## Still open
 
@@ -165,8 +165,8 @@ game's "[quote removed]" on A, which continues.
   it the other's address, and the completion callback `FUN_006050a0` links the
   two (`FUN_00607210`: the peer's node, then message 0x23). Those names no
   longer resolve, so Begin failed at once; the game ignores its result, and
-  the host gave up after 15 s ("[quote removed]"
-). Two players never negotiate, which is why they always worked.
+  the host gave up after 15 s ("Unable to add player 3. Attempting to try
+  again..."). Two players never negotiate, which is why they always worked.
 
   `x2::lan::NatNegotiation` overrides Begin and `NNCancel` (0x0063ba10). Each
   side broadcasts {cookie, client index, its game socket's endpoint} on the
@@ -206,7 +206,7 @@ game's "[quote removed]" on A, which continues.
 - **Leaving by choice.** A client's Quit Game empties its session mid-level
   exactly as a host re-form does, and was followed back in. The quit dialog's
   Yes runs the script `mainMenuExit()` (`FUN_0049fb00`) while the session is
-  still up; the lost-connection and "[quote removed]" dialogs run it only
+  still up; the lost-connection and "not enough players" dialogs run it only
   after the session emptied. The coordinator records the first as a choice
   (`should_follow_host`, `test_lan_presence_policy`).
 - **Starting too soon.** The host lobby silently ignores a Start pressed about

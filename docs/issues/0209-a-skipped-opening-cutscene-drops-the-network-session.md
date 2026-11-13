@@ -2,7 +2,7 @@
 id: 209
 title: a skipped opening cutscene drops the network session
 status: resolved
-symptom: "[quote removed]"
+symptom: "Both players load the tutorial map; 1 to 2 s after it appears the host reads 'You have lost communication with one of the other player(s)' and the client 'Player(s) have been dropped from the game.'"
 state_items: S023
 tags: lan,cutscene
 created: 2026-11-12
@@ -35,7 +35,7 @@ opposite order on each side.
 `src/native/cutscene_player.cpp:x2_override_004a00d0` completed the tutorial's
 opening `lockControls` sequence synchronously on a local skip, at that
 machine's own tick and only there. Retail has no skip for such a sequence, so
-in retail both worlds play it on the same ticks (docs/RE/cutscene_player.md,
+in retail both worlds play it on the same ticks (external/xmen2-decomp/docs/notes/cutscene_player.md,
 Network sessions).
 
 ## Fix
