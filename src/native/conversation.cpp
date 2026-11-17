@@ -31,7 +31,7 @@
  *      +0x4bc        the current line's id
  *      +0x4c0[]      the offered responses' ids, 0xFFFFFFFF for an empty slot
  *      +0x4e0        how many slots are offered
- *      +0x21b24      flags: 0x1 speaking, 0x2 VISIBLE, 0x8 ending, 0x10 enabled
+ *      +0x21b24      flags: 0x1 speaking, 0x2 VISIBLE, 0x8 ending, 0x10 loaded
  *      +0x21b26/28   tag index / tag count
  *      +0x21b30/34   the two actors a launched script runs against
  *      +0x239a0      the response id chosen this frame, 0 for none
@@ -133,7 +133,7 @@ static char last_launched[128];
  * the one place the flag byte can be watched without a debugger, in the
  * shipping build, for the cost of a byte compare. EVERY change is printed
  * (the boring case is the unchanged one, and that is what gets dropped), so
- * "[quote removed]" arrives with the frame it happened
+ * "the conversation stopped being visible" arrives with the frame it happened
  * on instead of being inferred from its consequences.
  */
 static unsigned long c_flag_polls, c_flag_changes, c_flag_unprinted;
@@ -143,7 +143,7 @@ static uint8_t last_flags;
 /*
  * WHO asks, and when it last asked.
  *
- * "[quote removed]" and "[quote removed]" are
+ * "The conversation is visible" and "the conversation is being updated" are
  * different facts, and confusing them cost a session: the flag byte reaches
  * visible+speaking and never changes again, which reads as a live
  * conversation, while the per-frame update may have stopped calling at all.
@@ -186,7 +186,7 @@ static void note_flags(uint8_t f) {
   c_flag_changes++;
   if (c_flag_changes <= FLAG_LINES_MAX)
     x2_log_error("conversation: flags 0x%02x -> 0x%02x  "
-                 "[speaking=%d visible=%d ending=%d enabled=%d]  "
+                 "[speaking=%d visible=%d ending=%d loaded=%d]  "
                  "(poll %lu)\n",
                  have_flags ? last_flags : 0u, f, !!(f & 0x1), !!(f & 0x2),
                  !!(f & 0x8), !!(f & 0x10), c_flag_polls);
@@ -521,7 +521,7 @@ void x2_override_0045b6d0(CPU *C) {
  *
  * The offered ids are a fixed array with holes (0xFFFFFFFF); `sel` counts only
  * the filled ones, which is why the loop keeps two indices. FUN_00458700 is
- * the engine's own "[quote removed]" and a TRUE return from it means it
+ * the engine's own "begin this response" and a TRUE return from it means it
  * declined -- the original skips applying the response in that case, so a
  * refusal is recorded here by name rather than looking like a missing call.
  */
