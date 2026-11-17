@@ -2423,34 +2423,45 @@ endif()
 # conformance remain in this title's src/input adapter.
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -c
-            "[quote removed]"
+            "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
             "${CMAKE_SOURCE_DIR}/tools" alchemy include/alchemy/input/controller.hpp
     OUTPUT_VARIABLE X2_ALCHEMY_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_VARIABLE X2_ALCHEMY_WHY RESULT_VARIABLE X2_ALCHEMY_RC)
 if(X2_ALCHEMY_RC)
     message(FATAL_ERROR
-        "[quote removed]"
+        "x2native: the shared Alchemy runtime could not be resolved.\n"
         "${X2_ALCHEMY_WHY}"
-        "[quote removed]")
+        "Run ./run.sh to provision it, or set SHARED_DIR to a checkout root.")
 endif()
 set_property(DIRECTORY PROPERTY LINK_LIBRARIES "")
 add_subdirectory("${X2_ALCHEMY_DIR}" "${CMAKE_BINARY_DIR}/alchemy"
                  EXCLUDE_FROM_ALL)
 if(NOT TARGET alchemy::input)
     message(FATAL_ERROR
-        "[quote removed]"
-        "[quote removed]")
+        "x2native: shared/alchemy does not provide alchemy::input; update the "
+        "single pinned Alchemy checkout rather than adding a title-local copy.")
 endif()
 set(X86PORT_JITCOMMON_DIR "${X2_JITCOMMON_DIR}" CACHE PATH
-    "[quote removed]" FORCE)
+    "jit-common checkout x86port builds against" FORCE)
 add_subdirectory("${X2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port"
                  EXCLUDE_FROM_ALL)
 if(NOT TARGET x86port_runtime)
     message(FATAL_ERROR
-        "[quote removed]"
-        "[quote removed]"
-        "[quote removed]")
+        "x2native: shared/x86port does not provide the required "
+        "product x86port_runtime target. The retired static product "
+        "has been removed and is not a fallback; update shared/x86port.")
 endif()
+
+# Guest addresses come from the decomp's symbol map, generated into
+# x2::symbols::<image> (plan 0212).
+set(X2_DECOMP_IMAGES "${CMAKE_SOURCE_DIR}/external/xmen2-decomp/config/images.toml")
+if(NOT EXISTS "${X2_DECOMP_IMAGES}")
+    message(FATAL_ERROR
+        "x2native: external/xmen2-decomp is not checked out; run "
+        "`git submodule update --init --recursive`.")
+endif()
+x86port_symbol_constants(x2_symbols IMAGES "${X2_DECOMP_IMAGES}" NAMESPACE x2::symbols)
+target_link_libraries(x2native PRIVATE x2_symbols)
 
 add_executable(test_guest_memory_window tests/test_guest_memory_window.cpp
     src/native/guest_memory.cpp src/native/guest_memory_arena.cpp src/native/guest_memory_probe.cpp
@@ -2540,7 +2551,7 @@ if(ANDROID)
     target_link_options(x2native PRIVATE "-Wl,-Bsymbolic-functions")
     get_filename_component(_x2_android_ndk_version "${CMAKE_ANDROID_NDK}" NAME)
     if(NOT _x2_android_ndk_version)
-        message(FATAL_ERROR "[quote removed]")
+        message(FATAL_ERROR "x2native: Android toolchain did not expose its NDK version")
     endif()
     # Gradle consumes this generated contract. It keeps the Android shell
     # independent of CMake's internal target names while still refusing a
@@ -2552,7 +2563,7 @@ if(ANDROID)
                 "${_x2_android_res}"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/android_launcher_icon.py"
                 "${CMAKE_SOURCE_DIR}/packaging/xmen2-port.svg"
-        COMMENT "[quote removed]")
+        COMMENT "Rendering the Android launcher icon")
     add_custom_target(x2_android_launcher_icon
         DEPENDS "${_x2_android_res}/mipmap-mdpi/xmen2_port_icon.png")
     add_dependencies(x2native x2_android_launcher_icon)
