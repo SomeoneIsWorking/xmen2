@@ -7,6 +7,7 @@
  * owns the rest of that file. It touches no threads.cpp static -- only mapped
  * guest memory and the kernel32 TLS hooks -- so it lives on its own.
  */
+#include "libigcore_symbols.hpp"
 #include "threads.h"
 #include "x2_log.h"
 #include "x86rt.h"
@@ -15,6 +16,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+namespace igcore = x2::symbols::libigcore;
 
 /* kernel32 owns the TLS arrays; these are the hooks this report reads. */
 uint32_t k32_tls_peek(int slot, uint32_t index);
@@ -37,7 +40,6 @@ int k32_tls_slot_count(void);
  * and each thread's stored id is thread+0x40 (getCallingThread at 0x10064700
  * compares exactly that against pthread_self).
  */
-#define IGCORE_THREADMGR_PTR 0x1015f438u
 
 /*
  * A guest pointer this may dereference, or 0.
@@ -80,7 +82,6 @@ static void tm_modules_dump(void) {
  * allocated yet says so rather than printing a column of zeroes that look like
  * an answer.
  */
-#define IGCORE_PTHREAD_TLS_KEY 0x1015f4d8u
 
 static int tm_readable(uint32_t a);
 
@@ -88,7 +89,7 @@ static void tm_tls_handles(X86Module *core) {
   uint32_t keyslot, keyobj, key;
   int slot, shown = 0;
 
-  keyslot = *core->base + (IGCORE_PTHREAD_TLS_KEY - core->preferred);
+  keyslot = *core->base + (igcore::g_pthreadSelfTlsKey - core->preferred);
   if (!tm_readable(keyslot) || !(keyobj = RD32(keyslot)) ||
       !tm_readable(keyobj)) {
     x2_log_info(
@@ -121,7 +122,7 @@ static void tm_tls_handles(X86Module *core) {
 static int tm_readable(uint32_t a) {
   uint32_t v;
   /*
-   * "[quote removed]", not "[quote removed]".
+   * "Is it MAPPED", not "is it in a range I know about".
    *
    * The range version of this refused a perfectly good pointer: the engine's
    * igThreadManager lives at 0x00a8a098, which is past XMen2.exe's
@@ -168,7 +169,7 @@ void guest_engine_thread_report(void) {
    * Every other user in this codebase writes `*m->base`; this one wrote
    * `(uintptr_t)m->base` and so read the ADDRESS OF the module's base storage.
    * That is a host address, which is why the
-   * report announced a module "[quote removed]" -- a
+   * report announced a module "mapped at 0x563f50c5b1c8, above 4 GB" -- a
    * true statement about the wrong quantity -- and why an earlier run
    * produced a plausible-looking 0x72080600 that was equally meaningless.
    * The two crashes before that came from the same mistake reaching RD32.
@@ -181,7 +182,7 @@ void guest_engine_thread_report(void) {
                   "read.\n");
       return;
     }
-    slot = imgbase + (IGCORE_THREADMGR_PTR - m->preferred);
+    slot = imgbase + (igcore::g_igThreadManager - m->preferred);
   }
   if (!tm_readable(slot)) {
     x2_log_info(
@@ -224,7 +225,7 @@ void guest_engine_thread_report(void) {
   }
   n = RD32(arr + 8u);
   elems = RD32(arr + 0x10u);
-  /* Printed at zero too, with the addresses that produced it: "[quote removed]"
+  /* Printed at zero too, with the addresses that produced it: "the list is
      empty" and "the list was never read" must not look the same. */
   x2_log_info("  engine threads: igThreadManager 0x%08x, array 0x%08x, %u "
               "thread(s) registered%s\n",
