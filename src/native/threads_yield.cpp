@@ -21,11 +21,10 @@
 
 #include "guest_clock.h"
 #include "threads.h"
+#include "threads_sync.h"
 
 #include "platform_posix.h"
-#include "platform_threads.h"
 #include <atomic>
-#include <time.h>
 
 #define YIELD_SLICE_MS 10
 
@@ -38,8 +37,8 @@ static std::atomic<unsigned long> g_yielders;
 static std::atomic<unsigned long> g_yield_parks;
 static std::atomic<unsigned long> g_yield_worst_ms;
 static std::atomic<unsigned long> g_park_signalled, g_park_timed_out;
-static pthread_mutex_t g_yield_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t g_yield_cond = PTHREAD_COND_INITIALIZER;
+static WaitMutex g_yield_lock;
+static WaitCond g_yield_cond;
 
 void guest_yield_turn(void) {
   unsigned long epoch = g_acquires.load(std::memory_order_relaxed);
@@ -50,25 +49,19 @@ void guest_yield_turn(void) {
   if (g_acquires.load(std::memory_order_relaxed) != epoch)
     goto relock; /* someone took a turn while we were releasing */
 
-  pthread_mutex_lock(&g_yield_lock);
+  g_yield_lock.lock();
   if (scheduler_has_waiter()) {
     g_yielders.fetch_add(1);
     t0 = guest_clock_now_s();
     while (g_acquires.load(std::memory_order_relaxed) == epoch &&
            scheduler_has_waiter()) {
-      struct timespec deadline;
-      clock_gettime(CLOCK_REALTIME, &deadline);
-      deadline.tv_nsec += (long)YIELD_SLICE_MS * 1000000L;
-      if (deadline.tv_nsec >= 1000000000L) {
-        deadline.tv_sec++;
-        deadline.tv_nsec -= 1000000000L;
-      }
       parked = 1;
-      pthread_cond_timedwait(&g_yield_cond, &g_yield_lock, &deadline);
+      g_yield_cond.timed_wait_us(g_yield_lock,
+                                 (uint64_t)YIELD_SLICE_MS * 1000u);
     }
     g_yielders.fetch_sub(1);
   }
-  pthread_mutex_unlock(&g_yield_lock);
+  g_yield_lock.unlock();
 
 relock:
   if (parked) {
@@ -84,9 +77,9 @@ void guest_yield_turn_taken(void) {
   g_acquires.fetch_add(1);
   if (g_yielders.load() == 0)
     return;
-  pthread_mutex_lock(&g_yield_lock);
-  pthread_cond_broadcast(&g_yield_cond);
-  pthread_mutex_unlock(&g_yield_lock);
+  g_yield_lock.lock();
+  g_yield_cond.broadcast();
+  g_yield_lock.unlock();
 }
 
 void guest_yield_note_park(int timed_out) {
