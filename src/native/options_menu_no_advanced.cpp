@@ -39,12 +39,12 @@ public:
   void update(CPU *C) const {
     const std::uint32_t menu = C->reg[kX86pEcx];
     if ((RD8(menu + kWaitFlags) & 1u) != 0u && !busy(*C)) {
+      const std::uint32_t mgr = manager(*C);
       CPU call = *C;
       push(&call, 0u);
       push(&call, 0u);
-      call.reg[kX86pEcx] = manager(*C);
-      x86_guest_call_args(&call, method(call.reg[kX86pEcx], kVtManagerWait),
-                          8u);
+      call.reg[kX86pEcx] = mgr;
+      x86_guest_call_args(&call, method(mgr, kVtManagerWait), 8u);
       C->reg[kX86pEax] = call.reg[kX86pEax];
       C->reg[kX86pEsp] += 4u;
       return;

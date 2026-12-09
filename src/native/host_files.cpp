@@ -125,6 +125,9 @@ void host_files_mount(const char *root, std::unique_ptr<HostFileTree> tree) {
 }
 
 int host_open(const char *path, int flags, int mode) {
+#if defined(_WIN32)
+  flags |= _O_BINARY;
+#endif
   std::string relative;
   if (HostFileTree *tree = g_mounts.find(path, relative)) {
     return answer(tree->open(relative, flags));
