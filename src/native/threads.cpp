@@ -46,6 +46,7 @@
 #include "threads_internal.h"
 #include "threads_memory.h"
 #include "threads_ready.h"
+#include "threads_sync.h"
 #include "threads_yield.h"
 #include "x86_engine.h"
 #include "x86rt.h"
@@ -54,7 +55,6 @@
 #include "platform_posix.h"
 #include "platform_threads.h"
 #include <atomic>
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,8 +142,8 @@ int32_t guest_thread_priority_get(void) {
 
 /* ---- the scheduler ------------------------------------------------------ */
 
-static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t g_cond = PTHREAD_COND_INITIALIZER;
+static x2::native::WaitMutex g_lock;
+static x2::native::WaitCond g_cond;
 static std::atomic<int> g_waiters, g_cond_waiters;
 static unsigned long g_contended;
 static unsigned long g_switches; /* mutex hand-offs performed */
@@ -185,11 +185,11 @@ void guest_lock(void) {
     sched_attach_main();
   if (g_self->depth++ > 0)
     return;
-  if (pthread_mutex_trylock(&g_lock) != 0) {
+  if (!g_lock.trylock()) {
     g_contended++;
     g_waiters++;
     state_set(x2::native::TS_LOCK);
-    pthread_mutex_lock(&g_lock);
+    g_lock.lock();
     g_waiters--;
   }
   /* This thread now holds the guest lock: keep the hand-off promise. */
@@ -205,7 +205,7 @@ void guest_unlock(void) {
     return;
   x86_override_leaf_forbid("released the guest lock");
   if (--g_self->depth == 0)
-    pthread_mutex_unlock(&g_lock);
+    g_lock.unlock();
 }
 
 /*
@@ -270,14 +270,10 @@ void guest_cond_wait_us(uint64_t us) {
   g_switches++;
   g_cond_waiters++;
   if (us == GUEST_WAIT_FOREVER) {
-    pthread_cond_wait(&g_cond, &g_lock);
+    g_cond.wait(g_lock);
   } else {
-    struct timespec now, ts;
-    int rc;
-    clock_gettime(CLOCK_REALTIME, &now);
-    x2::native::guest_thread_wait_deadline(&now, us, &ts);
-    rc = pthread_cond_timedwait(&g_cond, &g_lock, &ts);
-    x2::native::guest_yield_note_park(rc == ETIMEDOUT);
+    const bool timed_out = g_cond.timed_wait_us(g_lock, us);
+    x2::native::guest_yield_note_park(timed_out);
   }
   g_cond_waiters--;
   guest_thread_leave_cond_wait(t);
@@ -296,7 +292,7 @@ void guest_cond_broadcast(void) {
   /* The broadcast is what makes a parked thread READY: see threads_ready.h. */
   guest_thread_mark_cond_ready(g_thread, MAIN_SLOT + 1);
   if (g_cond_waiters > 0)
-    pthread_cond_broadcast(&g_cond);
+    g_cond.broadcast();
 }
 
 /*
@@ -333,7 +329,7 @@ static void *thread_main(void *argument) {
     state_set(x2::native::TS_SUSPENDED);
   while (t->suspended) {
     g_cond_waiters++;
-    pthread_cond_wait(&g_cond, &g_lock);
+    g_cond.wait(g_lock);
     g_cond_waiters--;
     x2::native::guest_yield_turn_taken(); /* the wait re-acquired the lock */
   }
@@ -544,7 +540,7 @@ static void guest_suspend_point(void) {
   state_set(x2::native::TS_SUSPENDED);
   while (t->suspended) {
     g_cond_waiters++;
-    pthread_cond_wait(&g_cond, &g_lock);
+    g_cond.wait(g_lock);
     g_cond_waiters--;
     x2::native::guest_yield_turn_taken(); /* the wait re-acquired the lock */
   }

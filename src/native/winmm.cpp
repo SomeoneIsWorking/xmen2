@@ -20,32 +20,129 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <mmsystem.h>
+#endif
+
+#ifndef TIMERR_NOERROR
 #define TIMERR_NOERROR 0u
+#endif
+
+#if defined(_WIN32)
+namespace {
+
+struct Win32TimerPeriodState {
+  static constexpr int kMaxGuestPeriods = 16;
+  struct Entry {
+    UINT period = 0;
+    unsigned count = 0;
+  };
+  bool host_active = false;
+  Entry guest[kMaxGuestPeriods] = {};
+
+  Win32TimerPeriodState() {
+    if (::timeBeginPeriod(1u) == TIMERR_NOERROR)
+      host_active = true;
+  }
+
+  ~Win32TimerPeriodState() {
+    for (int i = 0; i < kMaxGuestPeriods; ++i) {
+      while (guest[i].count > 0) {
+        ::timeEndPeriod(guest[i].period);
+        --guest[i].count;
+      }
+    }
+    if (host_active) {
+      ::timeEndPeriod(1u);
+      host_active = false;
+    }
+  }
+
+  MMRESULT guest_begin(UINT period) {
+    int slot = -1;
+    for (int i = 0; i < kMaxGuestPeriods; ++i) {
+      if (guest[i].count > 0 && guest[i].period == period) {
+        slot = i;
+        break;
+      }
+      if (guest[i].count == 0 && slot < 0)
+        slot = i;
+    }
+    if (slot < 0)
+      return TIMERR_NOCANDO;
+    MMRESULT res = ::timeBeginPeriod(period);
+    if (res == TIMERR_NOERROR) {
+      guest[slot].period = period;
+      ++guest[slot].count;
+    }
+    return res;
+  }
+
+  MMRESULT guest_end(UINT period) {
+    for (int i = 0; i < kMaxGuestPeriods; ++i) {
+      if (guest[i].count > 0 && guest[i].period == period) {
+        --guest[i].count;
+        return ::timeEndPeriod(period);
+      }
+    }
+    return TIMERR_NOCANDO;
+  }
+};
+
+Win32TimerPeriodState g_win32_timer_period;
+
+} // namespace
+#endif
 
 /*
  * timeBeginPeriod(uPeriod) / timeEndPeriod(uPeriod)
  *
  * On Windows these raise and lower the SYSTEM timer resolution, because the
- * default there is ~15.6 ms and a media player needs better. Linux's timers
- * are already at nanosecond resolution and nothing here is throttled by a
- * scheduler tick, so the request is granted by being unnecessary -- which is
- * exactly what TIMERR_NOERROR means to the caller.
- *
- * That is a real answer, not a stub: the caller asked for a guarantee this
- * host already provides. Returning the error code instead would make a player
- * that checks it conclude it cannot keep time.
+ * default there is ~15.6 ms and both 60 fps pacing waits and media playback
+ * otherwise quantize onto ~15.6-18 ms boundaries. Win32 builds raise the
+ * process timer resolution to 1 ms for the run via g_win32_timer_period and
+ * forward guest calls to Win32 timeBeginPeriod/timeEndPeriod (refcounted so
+ * unmatched guest calls cannot drop the host's 1 ms request). POSIX hosts
+ * already schedule at nanosecond resolution, so the request is granted as a
+ * no-op there.
  */
 static void imp_WINMM_timeBeginPeriod_(CPU *C) {
   static int said;
+  uint32_t period = A(0);
+#if defined(_WIN32)
+  MMRESULT res = g_win32_timer_period.guest_begin((UINT)period);
+  if (!said++) {
+    if (res == TIMERR_NOERROR)
+      x2_log_info("winmm: timeBeginPeriod(%u ms) -- granted via Win32 "
+                  "timeBeginPeriod.\n",
+                  period);
+    else
+      x2_log_error("winmm: timeBeginPeriod(%u ms) -- Win32 returned %u.\n",
+                   period, (unsigned)res);
+  }
+  ret_std(C, (uint32_t)res, 1);
+#else
   if (!said++)
     x2_log_info("winmm: timeBeginPeriod(%u ms) -- granted. This host's timers "
                 "are nanosecond-resolution already, so there is nothing to "
                 "raise.\n",
-                A(0));
+                period);
   ret_std(C, TIMERR_NOERROR, 1);
+#endif
 }
 
-static void imp_WINMM_timeEndPeriod_(CPU *C) { ret_std(C, TIMERR_NOERROR, 1); }
+static void imp_WINMM_timeEndPeriod_(CPU *C) {
+#if defined(_WIN32)
+  MMRESULT res = g_win32_timer_period.guest_end((UINT)A(0));
+  ret_std(C, (uint32_t)res, 1);
+#else
+  ret_std(C, TIMERR_NOERROR, 1);
+#endif
+}
 
 void imp_WINMM_timeBeginPeriod(CPU *C) { imp_WINMM_timeBeginPeriod_(C); }
 void imp_WINMM_timeEndPeriod(CPU *C) { imp_WINMM_timeEndPeriod_(C); }
@@ -75,8 +172,12 @@ void imp_WINMM_timeEndPeriod(CPU *C) { imp_WINMM_timeEndPeriod_(C); }
  * has nothing to do with the movie.
  */
 #define MAX_TIMERS 16
+#ifndef TIME_ONESHOT
 #define TIME_ONESHOT 0x0000u
+#endif
+#ifndef TIME_PERIODIC
 #define TIME_PERIODIC 0x0001u
+#endif
 #define TIME_CALLBACK_TYPE_MASK 0x0030u /* 0 = function, 0x10/0x20 = event */
 
 static struct {

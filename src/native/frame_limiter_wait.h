@@ -28,8 +28,14 @@ namespace x2::native {
 /* The last stretch is left to the loop's spin: a host sleep wakes late, and
    a late wake would lengthen the frame. Whole milliseconds used to be slept
    and a millisecond left, which spun ~2,700 clock reads a frame in Dead Zone
-   (#141); a timed wait wakes within tens of microseconds on a desktop host. */
+   (#141); a timed wait wakes within tens of microseconds on a desktop POSIX
+   host, while Win32 SleepConditionVariableCS has 1 ms granularity with
+   timeBeginPeriod(1) and needs a wider spin margin to avoid overshooting. */
+#if defined(_WIN32)
+inline constexpr unsigned FRAME_LIMITER_SPIN_US = 1500u;
+#else
 inline constexpr unsigned FRAME_LIMITER_SPIN_US = 250u;
+#endif
 /* Below this a sleep costs more in the hand-off than it saves in spin. */
 inline constexpr unsigned FRAME_LIMITER_MIN_SLEEP_US = 100u;
 
