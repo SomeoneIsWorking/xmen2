@@ -8,8 +8,8 @@ created: 2026-08-19
 updated: 2026-08-21
 ---
 
-REQUIREMENT stated by the user, 2026-08-19: "[quote removed]"
-. This is the acceptance bar for the feature,
+REQUIREMENT stated by the user, 2026-08-19: once the player hotswaps to a
+controller, every prompt names a controller button. This is the acceptance bar for the feature,
 not a bug report about one screen -- a prompt that names the wrong device is
 worse than no prompt, and a screen that mixes the two is worse still.
 

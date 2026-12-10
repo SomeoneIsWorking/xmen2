@@ -13,7 +13,7 @@ updated: 2026-09-22
 
 State items: S018 (Android APK and measured mobile performance), S006 (renderer)
 
-Reported as "[quote removed]", from a phone.
+Reported from a phone: performance needs work.
 
 ## What it was
 

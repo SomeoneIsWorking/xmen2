@@ -8,8 +8,8 @@ created: 2026-08-19
 updated: 2026-08-20
 ---
 
-REPORTED BY THE USER, 2026-08-19, playing with a pad: "[quote removed]"
-.
+REPORTED BY THE USER, 2026-08-19, playing with a pad: a prompt shows R and does not
+say whether it means RB or RT; it must be unambiguous.
 
 **Confirmed by reading this port's own art.** `assets/buttons/btn_rb.svg` and
 `btn_rt.svg` are the SAME rounded rectangle with the SAME single letter `R`,
@@ -19,7 +19,7 @@ text. `btn_lb.svg` / `btn_lt.svg` are the same pair with `L`.
 Inverted colour is not a distinguishing cue at the size these draw. The cell is
 18x18 pixels in a font atlas, drawn into a HUD over arbitrary background art,
 and the two glyphs have identical silhouettes -- so the only signal separating
-"[quote removed]" from "[quote removed]" is which of two greys the inside
+"press the bumper" from "press the trigger" is which of two greys the inside
 happens to be. The player cannot act on that, which is the whole point of a
 button prompt.
 

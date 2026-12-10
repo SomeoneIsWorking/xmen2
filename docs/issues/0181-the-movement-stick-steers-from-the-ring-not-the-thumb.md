@@ -2,7 +2,7 @@
 id: 181
 title: the movement stick steers from where the ring is drawn, not from where the thumb landed
 status: resolved
-symptom: on a phone the on-screen stick "[quote removed]" -- the character walks off the moment the screen is touched, and full deflection is a short push one way against a long reach the other
+symptom: on a phone the on-screen stick misbehaves -- the character walks off the moment the screen is touched, and full deflection is a short push one way against a long reach the other
 state_items: S018,S020
 tags: touch,input,stick,android,user-report
 created: 2026-09-22
@@ -13,8 +13,8 @@ updated: 2026-09-22
 
 State items: S018 (Android APK), S020 (platform-neutral touch play)
 
-REPORTED BY THE USER, 2026-09-22, from their own phone: "[quote removed]"
-.
+REPORTED BY THE USER, 2026-09-22, from their own phone: the touch stick does
+not work properly.
 
 ## What it was
 

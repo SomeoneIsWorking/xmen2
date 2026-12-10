@@ -14,8 +14,7 @@ updated: 2026-09-26
 State items: S020 (platform-neutral touch play)
 
 REPORTED BY THE USER, 2026-09-26, with a phone screenshot of the World Map:
-"[quote removed]"
-
+the screen could not be closed, and odd touch boxes were drawn on it.
 
 ## Cause
 

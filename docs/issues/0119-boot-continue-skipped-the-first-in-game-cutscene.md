@@ -50,8 +50,8 @@ top.
 
 ## Resolution
 
-USER, 2026-08-26: *"[quote removed]"
-*.
+The user, 2026-08-26: nothing may be done after the load; Continue only loads
+the latest save.
 
 The whole resume mechanism is DELETED -- `conversation_resume.{c,h}`,
 `conversation_resume_policy.{c,h}`, their unit test, the CMake wiring, the

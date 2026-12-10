@@ -13,9 +13,9 @@ updated: 2026-09-26
 
 State items: S015 (transactional autosave and Continue)
 
-REPORTED BY THE USER, 2026-09-26, on the phone with `boot.mode=continue`: "[quote removed]"
-, "[quote removed]", "[quote removed]"
-
+REPORTED BY THE USER, 2026-09-26, on the phone with `boot.mode=continue`: the
+level and its characters did not load, apparently a Continue problem, and it
+cleared after leaving for the previous level and returning.
 
 ## Cause
 

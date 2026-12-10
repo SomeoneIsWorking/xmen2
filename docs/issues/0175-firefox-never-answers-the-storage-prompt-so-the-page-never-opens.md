@@ -17,7 +17,7 @@ Status: FIXED in `shared/web-port` c1bff1c and pinned here.
 ## What a player saw
 
 Reported against `https://someoneisworking.github.io/xmen2/` in Zen 1.22.2b
-(Firefox 156) with WebGPU enabled: "[quote removed]". Every
+(Firefox 156) with WebGPU enabled: the game showed only a black screen. Every
 browser measurement this port had ever made was headless Chrome, so the
 Firefox family was entirely unmeasured.
 

@@ -26,8 +26,8 @@ is a frame of the shipped game).
   and so is the level geometry, so the failure is confined to some subset of
   the character draws.
 
-The user's words: "[quote removed]"
-. SOMETIMES is the important word -- the
+The user reported that soldiers sometimes draw like this: a body lying on the
+floor as if dead while an untextured black figure shoots. Sometimes is the key -- the
 same enemy type draws correctly elsewhere in the same level, so whatever
 selects the failing case is intermittent.
 

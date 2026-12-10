@@ -18,8 +18,8 @@ the footers name its buttons.
 State items: S020 (platform-neutral touch play)
 
 REPORTED BY THE USER, 2026-09-22, continuing [#179](0179-a-tap-does-nothing-until-gameplay-starts.md):
-"[quote removed]"
-
+in touch play, footer items such as ESC BACK and SPACE ADVANCED OPTIONS should
+drop the key name and become a touch button carrying only the action.
 
 Every screen before gameplay offers its actions as a key and a word. The key
 is drawn by the port's own composed cap, which is correct on a desktop and

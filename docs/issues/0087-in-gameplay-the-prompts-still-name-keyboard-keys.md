@@ -8,8 +8,8 @@ created: 2026-08-19
 updated: 2026-08-21
 ---
 
-REPORTED BY THE USER, 2026-08-19, from a real play session with a pad: "[quote removed]"
-.
+REPORTED BY THE USER, 2026-08-19, from a real play session with a pad: the prompts
+show only keyboard keys.
 
 ## Root cause
 

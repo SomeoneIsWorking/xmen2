@@ -153,8 +153,8 @@ After that:
 
 ## MEASURED: `x2f_hud_xbox.igb` contains no button glyphs
 
-`README.md` says feature 3 is "[quote removed]"
-. The asset does not support that.
+`README.md` says feature 3 is "glyphs from `x2f_hud_xbox.igb` replacing the PC
+`Texs/joy1..4.png`". The asset does not support that.
 
 * The **glyph textures are byte-identical**. Decoding both fonts to PNG at every
   mip level and comparing: `256x256`, `128x128` and `64x64` all differ in **0
@@ -291,8 +291,8 @@ the Xbox medium font substituted, the difficulty dialog still reads
 
 ## Correction: it is NOT the strings table. The label is BUILT AT RUN TIME.
 
-The paragraph this replaces said the prompts were "[quote removed]"
-and made the feature a data question. That was wrong, and the
+The paragraph this replaces said the prompts were "keyboard strings from the
+strings table" and made the feature a data question. That was wrong, and the
 measurement that shows it is blunt: **`[Enter]` does not exist anywhere in the
 install.** A scan of all 13,382 files / 2,368.5 MB of the PC install for
 `[Enter]`, its UTF-16 form, `Enter]` and `ENTER]` returns **0 hits** (blind
@@ -351,10 +351,10 @@ Two things, and both are better than the string-substitution plan.
 
 **The device switch is already in the game.** Slot 2 is consulted before slots
 0 and 1, so a populated pad binding wins over the keyboard binding and the
-label follows the pad automatically. Nothing has to detect "[quote removed]"
-at the label site -- hotswap (C161) populating the pad slot is the
-whole switch. That is the behaviour the user asked for ("[quote removed]"
-), and it needs no new policy layer.
+label follows the pad automatically. Nothing has to detect "a controller is
+connected" at the label site -- hotswap (C161) populating the pad slot is the
+whole switch. That is the behaviour the user asked for (prompts follow the device
+as it is hotswapped), and it needs no new policy layer.
 
 **The glyph goes in the NAME, not the string table.** With the Xbox font
 substituted, an override of `FUN_006281f0` that returns the Xbox glyph
@@ -377,8 +377,8 @@ button. `[%s]` still wraps it, which is what the Xbox build shows too.
 
 ## The button art is NOT a codepoint. Correcting step 2 above.
 
-Step 2 said "[quote removed]"
-. Measured, that plan is wrong: **there are no such
+Step 2 said "map code 0x15..0x31 to the Xbox glyph codepoints in
+`x2f_med_xbox.igb`". Measured, that plan is wrong: **there are no such
 codepoints.**
 
 Method, and what a negative would have looked like. Both atlases were decoded

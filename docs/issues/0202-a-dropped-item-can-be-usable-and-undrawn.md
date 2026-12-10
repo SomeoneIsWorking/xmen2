@@ -13,9 +13,9 @@ updated: 2026-11-03
 
 ## Observed
 
-Reported from the HONOR phone: "[quote removed]", "[quote removed]"
-, "[quote removed]"
-. Not reproduced on desktop.
+Reported from the HONOR phone: an invisible item, probably an enemy drop; it
+does not happen every time, and it was checked not to be under any
+character. Not reproduced on desktop.
 
 ## What retail allows
 

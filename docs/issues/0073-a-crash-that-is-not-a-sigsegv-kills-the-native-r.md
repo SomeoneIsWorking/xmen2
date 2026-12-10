@@ -14,8 +14,8 @@ updated: 2026-08-14
 imports, and every other fatal signal kept its default disposition. SIGILL,
 SIGFPE, SIGBUS and SIGTRAP therefore terminated the process before any of this
 port's reporting could run. Reported by the user as a crash while moving or
-switching characters, with 'no crash log, just a generic C crash, illegal
-something'.
+switching characters, leaving no crash log, only a generic C runtime crash
+naming an illegal instruction or similar.
 
 ## Fix
 

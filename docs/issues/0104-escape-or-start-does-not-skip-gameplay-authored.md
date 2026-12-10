@@ -89,8 +89,8 @@ rejects any reintroduced 0x004d9130 override.
 
 ### Extended (2026-08-26): the scripted waits between records now skip too
 
-USER, 2026-08-26: the previous resolution "[quote removed]"
--- correct: the latch fast-forwarded dialogue records, but the
+The user, 2026-08-26: the previous resolution only skipped the conversations
+inside the cutscenes -- correct: the latch fast-forwarded dialogue records, but the
 cutscene's scripted time (the tutorial teleport cutaway is playanim +
 waittimed(2.0) + fx + waittimed(0.5); the cleanup script holds another 2.5s of
 waits before it unlocks controls) still played out, and the removed 82bdf13

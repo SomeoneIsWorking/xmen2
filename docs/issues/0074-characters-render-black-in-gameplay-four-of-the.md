@@ -2,7 +2,7 @@
 id: 74
 title: Characters render black in gameplay: four of the five lights reach D3D8 with diffuse (0,0,0)
 status: resolved
-symptom: In gameplay every 3D character is a black silhouette while the level geometry, the HUD portraits, the selection rings and the menus are correct. Faint teal streaks are visible on the black figures. Reported by the user as 'black models'.
+symptom: In gameplay every 3D character is a black silhouette while the level geometry, the HUD portraits, the selection rings and the menus are correct. Faint teal streaks are visible on the black figures. Reported by the user as models drawn black.
 tags: pc,native,graphics,lighting,d3d8
 created: 2026-08-14
 updated: 2026-08-24
