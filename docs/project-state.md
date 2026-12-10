@@ -116,6 +116,12 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
+Release `v0.4.0` (run `48549219205`, 2026-12-10, from `b105c5f`) carries the AppImage, the
+macOS ZIP, the Windows ZIP and the APK with `SHA256SUMS.txt`. The downloaded AppImage, started
+with no arguments in a headless Gamescope, opened the setup screen within 0.5 s; the Windows
+executable opened its setup window under Wine; the APK (versionCode 42) keeps the v0.3.2 signer.
+The AppImage is published without a `.zsync`, which the release skill requires.
+
 The release AppImage is built by `tools/appimage_container.py` in an Ubuntu
 22.04 container against a static SDL3/SDL3_image/FreeType/FFmpeg prefix, and
 the packager refuses any ELF needing glibc newer than 2.35 or libstdc++ newer
@@ -566,7 +572,7 @@ shadows, HUD sizes, touch controls, extraction revive and boot mode are rows
 of the retail Options screen on the right of its panel, reached by keyboard,
 pad, mouse and touch; Advanced Options is gone (plan #203,
 `tools/live_case.py options-rows`). One
-owner now answers "[quote removed]" for the ladder, GetDeviceCaps and
+owner now answers "display size in pixels" for the ladder, GetDeviceCaps and
 the D3D8 legality pass. The visible
 800x600 -> 1280x720 case passed 8/8 and directly matched the live menu geometry
 against a cold native-widescreen launch, preventing a 4:3 view from being
@@ -940,8 +946,8 @@ resolved save-authority, conversation, and first-cutscene boundary defects;
 Continue restored an invisible party, and the live fixed-build Continue.
 Issue #131 records the binary-grounded Load Game projection and its
 windowless full-capacity live proof. On 2026-10-21, with only `autosave0.save`
-in the profile, main-menu Load Game listed "[quote removed]"
-(before the fix: EMSG_NO_DATA_DEVNUM), loading it wrote
+in the profile, main-menu Load Game listed "AUTOSAVE - 00:00 - Jungle Canal
+(Normal)" (before the fix: EMSG_NO_DATA_DEVNUM), loading it wrote
 `autosave1.save`, and a second run listed both rows; `extraction-free` logged
 `succeeded autosave3.save (extraction pad)` and `autosave4.save` on the two pad
 entries, and a Continue run's frame showed the "Autosaved" pill.
@@ -1037,7 +1043,7 @@ the synthetic SDL pad, and nothing attached that pad except the
 `X2_VIRTUAL_PAD` diagnostic and the Android bridge setting it by hand — which
 was the only reason Android's touch worked and no other platform's did. A
 browser run with the overlay live reported 48 contacts, 72 zone actions, **0
-published and 36 refused** with "[quote removed]". The
+published and 36 refused** with "this run has no synthetic pad to press". The
 touch runtime attaches the pad on its first publish, the Android special case
 is gone, and `tests/test_touch_runtime.cpp` no longer attaches one for itself,
 so it proves the product supplies it rather than proving the chain works given
@@ -1094,8 +1100,8 @@ The same run measured what issue #173 cost, before it was resolved, when the
 pad is late. In AUTO on
 a host reporting no touch device, `prepare_for_host` attaches nothing, so the
 pad arrives with the first contact — after the guest has enumerated — and the
-probe reads `joystick answer mask 0x00000000`, "[quote removed]"
-, while the census
+probe reads `joystick answer mask 0x00000000`, "NO joystick device answered
+this frame, so every pad binding reads 0 by construction", while the census
 cheerfully reports 12 axis changes published and 0 refused. Both halves are
 true and only the pair says anything: publication is not delivery.
 
@@ -1158,7 +1164,7 @@ because nothing is owed to a press the player took back. And the diagnostic
 that prints what is held was reading the pad through the counted entry points,
 so the probe's own reads made the press look already seen and it was dropped
 straight away: `dinput_pad_button_uncounted` and `dinput_pad_axis_uncounted`
-now serve every diagnostic, and "[quote removed]" means the
+now serve every diagnostic, and "the game read a button N time(s)" means the
 game. `tests/test_touch_runtime` covers both, and the probe check was shown to
 fail (`buttons bitmap 0`) when pointed at the counted read.
 
@@ -1214,8 +1220,8 @@ still on its first status line with every button disabled (issue #175). Fixed in
 hands the pending request back so the note can improve later. Verified in
 headless Zen against the rendered release served WITHOUT isolation headers, the
 Pages condition, so the service worker supplies them: `crossOriginIsolated=true`
-and the page reaches "[quote removed]"
-on three consecutive loads. Firefox-family GAMEPLAY remains
+and the page reaches "Choose your game ZIP or play the installation saved on
+this device." on three consecutive loads. Firefox-family GAMEPLAY remains
 unverified.
 
 The browser artifact loads and rejects a malformed ZIP through its native
@@ -1252,7 +1258,7 @@ the cap the cache size the caller asked for. Re-measured on the same route with
 the same page command line: **steady-state translations fell from 5,106/s to
 0/s, live module bytes rose from 1.6 MB to 11.2 MB, and guest block entries
 rose from 124,447/s to 4,308,000/s** -- which also retires #149's reading that
-the browser JIT "[quote removed]", taken when the browser
+the browser JIT "executes 21-27x slower than native", taken when the browser
 measured 0.74M blocks/s. Frame progress did **not** follow that fix: the
 re-measured run held at 10 presents while executing 4.3M blocks/s. What held it
 was every WebGPU wait in the SDL fork polling `wgpuInstanceWaitAny` with a zero
@@ -1264,7 +1270,7 @@ they unwind through Asyncify and resume with an answer. Re-measured on the same
 route: **presents went from a wedge at 10 to 252 in under three minutes, draws
 from frozen at 121 to 44,746, and `emscripten_futex_wait` left the profile
 entirely**. `--vk-selftest`, which had hung for 17 hours after logging
-"[quote removed]", now runs the battery to a verdict. Browser
+"swapchain claimed on window", now runs the battery to a verdict. Browser
 playability remains unproven, but two more costs have since been removed from
 the route. The first was the port's own stall diagnostic: `x86_ring_dump` bound
 its loop to the live crossing counter, which the guest keeps incrementing from
@@ -1373,7 +1379,7 @@ CLOCK_MONOTONIC privately and so ignored the idle skew an unbounded run
 applies; QPC also pumped the multimedia timers, which read the clock a second
 time (issue #163). All three now take one reading from the owner and pass that
 instant to the pump; `tests/test_guest_clock.cpp` fails on a skew-blind clock
-with "[quote removed]". Its browser effect is
+with "the five-second skip moved the counter by 110 ns". Its browser effect is
 measured and small: `_emscripten_get_now` 4.19% to 3.88%, so the pump's second
 reading was a minority of the clock cost and the rest is the guest's own call
 rate. The correctness half is why it stays.
@@ -1697,7 +1703,7 @@ done. Driven in Zen (Firefox 156) over Marionette with a real key press through
 `WebDriver:PerformActions`, the packaged product boots from its saved
 installation, renders the main menu, takes the selection and loads a level that
 then renders continuously with its HUD -- 2,063 presents over 265 s, no abort.
-What had ended that run with "[quote removed]" was x86port's room
+What had ended that run with "native code called abort()" was x86port's room
 check counting the wrong resource: a translation is filed in a BLOCK RECORD and
 records are published through engine MODULES, compaction gathers up to
 thirty-two records into one module, and `x86p_jit_storage_room()` compared the
@@ -1992,7 +1998,7 @@ cleared, the draw dump above named the real cause.
 `#play` route -- the one a player takes -- reaches "Loading..." and stops, with
 one guest block, a two-byte `JMP $` at `0x00403210`, taking 83.6% of every
 block entered. That block is the tail of the title's own fatal handler, which
-prints "[quote removed]" through
+prints "Allocation failure: Reason = ..." through
 `libIGCore.dll!igOutput::toStandardOut` and then hangs on purpose; it is called
 from `libIGCore.dll!igMemoryPool::allocationFailure` (issue #158). So the
 browser's guest allocator runs out and the game stops itself. The reason code
@@ -2072,7 +2078,7 @@ Observed subset: the retail lobby works on the LAN. Two isolated instances on on
 machine: one hosts through Play Online → Host, the other's Server Browser lists
 it by the game's own broadcast query, joins, and both control their own heroes
 in the same level. A client quitting is shown on the host as the game's
-"[quote removed]", and the host continues. The Peer
+"Player(s) have been dropped from the game", and the host continues. The Peer
 login is answered locally (`lan_login.cpp`), `gethostbyname` answers as Windows
 does (`winsock_resolve`, `test_winsock_host`), adapter-bound datagram sockets
 receive broadcasts, and the co-op participation policy maps seats to game
@@ -2226,7 +2232,7 @@ every test with no warnings. Under Wine 11:
   1443 frames by 47 s. With the build tree's `ui` folder moved away, a windowed
   run still initializes the Port Settings overlay, so the resources load from
   the package. With no install configured, the first-run picker appears
-  ("[quote removed]", Quit and
+  ("Choose XMen2.exe, or a ZIP containing exactly one XMen2.exe ...", Quit and
   Browse).
 - `x2native.exe` is a GUI-subsystem program (PE `Subsystem 2`, CMake
   `WIN32_EXECUTABLE`) in every Windows build, so a double-click opens no console.
