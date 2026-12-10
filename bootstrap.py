@@ -42,7 +42,7 @@ SHARED_REPOS = (
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",
                "1183bc3d050820d6f6dedb7e775a9b5fae6c2413", "include/setup_ui/setup_ui.h"),
     SharedRepo("web-port", "https://github.com/SomeoneIsWorking/web-port.git",
-               "dd91568da099232fd052be4a9311a8f0727b7a90", "tools/web_port.py"),
+               "e660f6974f8ea878362b2185ddef8c06a300930f", "tools/web_port.py"),
     # The runtime execution engine (jit-common S040/S047). Pinned to an exact
     # revision, never a branch: a fresh clone that resolved to whatever `main`
     # happened to be would make two machines run different engines while
