@@ -14,8 +14,8 @@ updated: 2026-09-22
 State items: S018 (Android APK), S020 (platform-neutral touch play),
 S021 (web product)
 
-REPORTED BY THE USER, 2026-09-22, from a real session on a phone: touch input did
-not work: tapping neither skipped the intros nor operated the main
+REPORTED BY THE USER, 2026-09-22, from a real session on a phone: the touch
+screen did not work; a tap could not skip the intros or operate the main
 menu.
 
 Status: FIXED. A contact with no drawn control under it is now the retail
