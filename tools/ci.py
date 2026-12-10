@@ -143,10 +143,13 @@ def wasm_portability(target: ci_support.TargetSupport) -> None:
 
 
 def release_prefix(target: ci_support.TargetSupport, environment: dict[str, str]) -> tuple[str, ...]:
-    """Linux links the pinned static prefix (tools/linux_deps.py), never the host's libraries."""
-    if target.system != "Linux":
-        return ()
+    """Every host links the libzt prefix; Linux also links the pinned static prefix
+    (tools/linux_deps.py), never the host's libraries."""
     import libzt_deps
+
+    if target.system != "Linux":
+        libzt = libzt_deps.host_prefix(environment["CC"], environment["CXX"], os.cpu_count() or 2)
+        return (f"-DCMAKE_PREFIX_PATH={libzt}",)
     import linux_deps
 
     tools = linux_deps.Toolchain(environment["CC"], environment["CXX"], os.cpu_count() or 2)
