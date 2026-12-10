@@ -116,6 +116,12 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
+Release `v0.4.0` (run `48549219205`, 2026-12-10, from `b105c5f`) carries the AppImage, the
+macOS ZIP, the Windows ZIP and the APK with `SHA256SUMS.txt`. The downloaded AppImage, started
+with no arguments in a headless Gamescope, opened the setup screen within 0.5 s; the Windows
+executable opened its setup window under Wine; the APK (versionCode 42) keeps the v0.3.2 signer.
+The AppImage is published without a `.zsync`, which the release skill requires.
+
 The release AppImage is built by `tools/appimage_container.py` in an Ubuntu
 22.04 container against a static SDL3/SDL3_image/FreeType/FFmpeg prefix, and
 the packager refuses any ELF needing glibc newer than 2.35 or libstdc++ newer
