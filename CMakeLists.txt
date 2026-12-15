@@ -1759,7 +1759,19 @@ set(X2_MODULES libIGDisplay libIGCore libIGSg libIGMath libIGAttrs
                libIGGfx libIGUtils libIGGui libIGLua libIGOpt
                libMovie libCriMovie libIGAudio libIGCollision
                libIGInsight libIGViewer
-               cg cgD3D8 msdia80 XMen2)
+               cg cgD3D8 XMen2)
+# Images the port maps when the install has them and does without otherwise.
+# msdia80.dll (the VS2005 DIA SDK) is not part of the game: no module imports
+# it, names it or asks COM for its class, and libIGCore's library sweep only
+# loads the DLLs it finds beside the executable. Installs that have it got it
+# from the DirectX runtime the installer offers.
+set(X2_OPTIONAL_MODULES msdia80)
+set(X2_INSTALL_OPTIONAL_IMAGES "")
+foreach(m ${X2_OPTIONAL_MODULES})
+    list(APPEND X2_INSTALL_OPTIONAL_IMAGES "${m}.dll")
+endforeach()
+list(JOIN X2_INSTALL_OPTIONAL_IMAGES "\",\n    \""
+     X2_INSTALL_OPTIONAL_IMAGES_LITERAL)
 set(X2_INSTALL_REQUIRED_IMAGES "")
 foreach(m ${X2_MODULES})
     if(m STREQUAL "XMen2")

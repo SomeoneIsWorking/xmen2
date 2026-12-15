@@ -1646,7 +1646,7 @@ int main(int argc, char **argv) {
      and the rest are relocated -- which is exactly what the loader does in
      the hosted build, and why absolute references are emitted against each
      module's own base rather than a shared one. */
-  if (x2::native::guest_modules_register() != 0)
+  if (x2::native::guest_modules_register(dir) != 0)
     return 1;
   for (m = x86_modules(); m; m = m->next) {
     char path[4096];

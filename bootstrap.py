@@ -78,8 +78,12 @@ GAME_MODULE_SHA256 = {
     "libIGViewer": "0ccca68cca7aba83fd88d41d2985ad21605c06da322ca3410a703c4e2e629391",
     "cg": "0f1d803cb3aecd9c9bfb3caa94a80453510fbb9f1fdd7074856c222b5bc9bcf4",
     "cgD3D8": "0322e926d7f1aa7abb50154bfd32dab2a9e88774c02817eb18976d32474c4b58",
-    "msdia80": "643d29919f996ebc74850135a3937583908d49d8ac202bc5267a9c0f9cdf0fee",
     "XMen2": "146cd9c316edb57a267cd73753a7ce9af647e52aab750d449c6b278fb4a1669b",
+}
+
+# Images the port maps when the install has them (CMake's X2_OPTIONAL_MODULES).
+OPTIONAL_MODULE_SHA256 = {
+    "msdia80": "643d29919f996ebc74850135a3937583908d49d8ac202bc5267a9c0f9cdf0fee",
 }
 
 
@@ -103,6 +107,17 @@ def modules() -> list[str]:
     result = match.group(1).split()
     if set(result) != set(GAME_MODULE_SHA256):
         refuse("X2_MODULES and GAME_MODULE_SHA256 disagree")
+    return result
+
+
+def optional_modules() -> list[str]:
+    text = (ROOT / "CMakeLists.txt").read_text()
+    match = re.search(r"set\(X2_OPTIONAL_MODULES(.*?)\)", text, re.DOTALL)
+    if not match:
+        refuse("CMakeLists.txt has no X2_OPTIONAL_MODULES list")
+    result = match.group(1).split()
+    if set(result) != set(OPTIONAL_MODULE_SHA256):
+        refuse("X2_OPTIONAL_MODULES and OPTIONAL_MODULE_SHA256 disagree")
     return result
 
 
@@ -191,6 +206,14 @@ def validate_game(game: Path) -> dict[str, Path]:
         images[module] = image
         actual = hash_file(image)
         if actual != GAME_MODULE_SHA256[module]:
+            wrong.append(f"{module}={actual}")
+    for module in optional_modules():
+        image = module_image(game, module)
+        if image is None:
+            continue
+        images[module] = image
+        actual = hash_file(image)
+        if actual != OPTIONAL_MODULE_SHA256[module]:
             wrong.append(f"{module}={actual}")
     if missing:
         refuse(f"{game} is missing {len(missing)} required module(s): "

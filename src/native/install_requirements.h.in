@@ -1,7 +1,7 @@
 #ifndef X2_INSTALL_REQUIREMENTS_H
 #define X2_INSTALL_REQUIREMENTS_H
 
-/* Generated from CMake's X2_MODULES and X2_INSTALL_REQUIRED_CONTENT lists.
+/* Generated from CMake's X2_MODULES, X2_OPTIONAL_MODULES and X2_INSTALL_REQUIRED_CONTENT lists.
  * The loader and packaged setup agree on both the original PC images and the
  * content sentinels that make a selected install launchable. */
 /* The game's own executable within that list. */
@@ -13,6 +13,15 @@ static const char *const x2_install_required_images[] = {
 
 #define X2_INSTALL_REQUIRED_IMAGE_COUNT \
     ((unsigned)(sizeof x2_install_required_images / sizeof x2_install_required_images[0]))
+
+/* Images mapped only when the install has them (CMake's X2_OPTIONAL_MODULES).
+ * Setup never asks for them. */
+static const char *const x2_install_optional_images[] = {
+    "@X2_INSTALL_OPTIONAL_IMAGES_LITERAL@"
+};
+
+#define X2_INSTALL_OPTIONAL_IMAGE_COUNT \
+    ((unsigned)(sizeof x2_install_optional_images / sizeof x2_install_optional_images[0]))
 
 static const char *const x2_install_required_content[] = {
     "@X2_INSTALL_REQUIRED_CONTENT_LITERAL@"

@@ -16,9 +16,10 @@ namespace x2::native {
    disassembly are written against it. */
 inline constexpr uint32_t kExePreferred = 0x00400000u;
 
-/* Register every module this port loads, in load order. Call once, before the
-   mapping loop. Returns 0, or non-zero having said which name it choked on. */
-int guest_modules_register(void);
+/* Register every module this port loads, in load order: the required images,
+   then each optional image `install_dir` has. Call once, before the mapping
+   loop. Returns 0, or non-zero having said which name it choked on. */
+int guest_modules_register(const char *install_dir);
 
 /* Where XMen2.exe is mapped, or 0 while it is not. */
 inline uint32_t guest_exe_base(void) {
