@@ -1,8 +1,8 @@
-"""The in-game bug report (src/diagnostics/bug_report_session.cpp): B in a
+"""The in-game bug report (src/diagnostics/bug_report_session.cpp): F8 in a
 level holds the game and opens the shared form over it, the form saves a
 bug-report/1 folder, and the game runs on.
 
-The case drives B through the host event path (/ui/key), keeps the form open
+The case drives F8 through the host event path (/ui/key), keeps the form open
 past the 30 s wait watchdog (guest time is held, so no wait sees it), fills
 and saves it over /bugreport, then checks a cancelled report leaves nothing.
 The report it saved is removed again: the folder is the player's feedback
@@ -43,9 +43,9 @@ def case_bug_report(case: Case) -> None:
     menu = keyboard_into_gameplay(case, 300)
     case.check("the run reached gameplay", menu.get("active") is False,
                str(menu.get("menu")))
-    case.http("/ui/key?name=B")
+    case.http("/ui/key?name=F8")
     state = wait_bug_report(case, "open", 20)
-    case.check("B opened the report form", state["state"] == "open",
+    case.check("F8 opened the report form", state["state"] == "open",
                str(state))
     if state["state"] != "open":
         return

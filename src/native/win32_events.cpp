@@ -295,7 +295,9 @@ static void pump_sdl(void) {
                      (unsigned)event.key.key);
       if (event.key.key == SDLK_F9)
         d3d8_frame_table_arm();
-      if (event.key.key == SDLK_B)
+      /* F8, not the shared ports' B: retail binds B to BindPower, and the
+         game binds no F8. */
+      if (event.key.key == SDLK_F8)
         x2::diagnostics::bug_report_session().request();
     }
     apply_cursor_policy();

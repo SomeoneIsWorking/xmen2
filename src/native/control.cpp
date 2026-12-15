@@ -469,7 +469,7 @@ static void serve(x2::native::Socket fd) {
         "  GET /menu/action?name=ok  post a $MENU_ action to the menu up\n"
         "  GET /party        money and each hero's health and energy, as JSON\n"
         "  GET /bugreport[?open=1|summary=S&description=D|save=1|cancel=1]  "
-        "the in-game bug report (B)\n"
+        "the in-game bug report (F8)\n"
         "  GET /entities[?match=TEXT]  every entity's definition and "
         "position, as JSON\n"
         "  GET /pickups[?handle=N]  every dropped item's model state and "

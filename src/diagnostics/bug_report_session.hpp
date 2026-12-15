@@ -1,13 +1,14 @@
 /*
  * x2::diagnostics::BugReportSession -- the in-game bug report, from keyboard
- * B to a saved bug-report/1 folder under <user data>/bug-reports.
+ * F8 to a saved bug-report/1 folder under <user data>/bug-reports.
  *
  * The report itself (the folder, report.json, README.md) is Lucent's
  * (lucent/bug_report.h) and the form is shared/bug-report's. This owner is
  * xmen2's half: when a report is taken, what it carries, and holding the game
  * still while the player writes it.
  *
- *   1. request(): the B key (win32_events.cpp) or GET /bugreport?open=1.
+ *   1. request(): the F8 key (win32_events.cpp; retail
+ *      binds B, the shared ports' key, to BindPower) or GET /bugreport?open=1.
  *   2. The next message pump arms a capture of the next presented frame, so
  *      the screenshot is the frame as shown, overlays included.
  *   3. The pump after that frame opens the draft, attaches the screenshot,
