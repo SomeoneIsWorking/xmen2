@@ -1,4 +1,5 @@
 #include "win32_events.h"
+#include "../diagnostics/bug_report_session.hpp"
 #include "x2_log.h"
 
 #include "stdcall_import.h"
@@ -227,6 +228,9 @@ static uint32_t key_char(SDL_Keycode key) {
 static void pump_sdl(void) {
   SDL_Event event;
 
+  /* A report holds here, at the main thread's message pump, until the
+     player saves or cancels it. */
+  x2::diagnostics::bug_report_session().at_message_pump(g_window);
   x2::input::touch_runtime_ready_pad();
   x2::native::refresh_touch_menu();
   while (SDL_PollEvent(&event)) {
@@ -291,6 +295,8 @@ static void pump_sdl(void) {
                      (unsigned)event.key.key);
       if (event.key.key == SDLK_F9)
         d3d8_frame_table_arm();
+      if (event.key.key == SDLK_B)
+        x2::diagnostics::bug_report_session().request();
     }
     apply_cursor_policy();
   }

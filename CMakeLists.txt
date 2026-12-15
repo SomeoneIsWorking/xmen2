@@ -228,7 +228,7 @@ if(NOT EMSCRIPTEN)
 endif()
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG 6de4f799ccca92c2d023caa4b17b49d89435b6c2
+    GIT_TAG 893482271e0573d18e646da4e732f3f0e179b03c
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(lucent)
 
@@ -1899,8 +1899,27 @@ target_compile_definitions(x2_rmlui_ui PRIVATE
     X2_UI_DOCUMENT_URL="${CMAKE_BINARY_DIR}/ui/settings.rml")
 set_target_properties(x2_rmlui_ui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(x2_rmlui_ui PUBLIC x2_rmlui_backend
-                                        PRIVATE lucent::lucent alchemy
+                                        PRIVATE lucent::lucent bug_report alchemy
                                                 x2_runtime_services)
+
+# The in-game bug report's form (B, src/diagnostics/bug_report_session.cpp).
+# CONSUMED, never vendored: shared/bug-report owns the form and Lucent owns the
+# report folder; it reuses this build's RmlUi and Lucent targets.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c
+            "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
+            "${CMAKE_SOURCE_DIR}/tools" bug-report include/bug_report/form.h
+    OUTPUT_VARIABLE X2_BUG_REPORT_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_VARIABLE X2_BUG_REPORT_WHY RESULT_VARIABLE X2_BUG_REPORT_RC)
+if(X2_BUG_REPORT_RC)
+    message(FATAL_ERROR
+        "x2native: the shared bug-report form could not be resolved.\n"
+        "${X2_BUG_REPORT_WHY}"
+        "Run ./run.sh to provision it, or set SHARED_DIR to a checkout root.")
+endif()
+add_subdirectory("${X2_BUG_REPORT_DIR}" "${CMAKE_BINARY_DIR}/bug-report"
+                 EXCLUDE_FROM_ALL)
+set_target_properties(bug_report PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The desktop first-run screen. CONSUMED, never vendored: shared/setup-ui owns
 # its look and layout, and reuses this build's RmlUi target.
@@ -2222,6 +2241,8 @@ set(X2_NATIVE_SOURCES
     src/native/control_pickups_route.cpp
     src/native/control_script_route.cpp
     src/native/control_party_route.cpp
+    src/native/control_bug_report_route.cpp
+    src/diagnostics/bug_report_session.cpp
     src/native/retail_entities.cpp
     src/native/retail_entities_live.cpp
     src/native/retail_pickups.cpp
@@ -2540,7 +2561,8 @@ target_include_directories(x2native PRIVATE src/runtime/x86_abi src/native src/v
                                             src/input src/save src/audio src/net
                                             src/media src/gpu src/d3d8 src/gen
                                             ${CMAKE_BINARY_DIR})
-target_link_libraries(x2native PRIVATE x2_rmlui_ui lucent::lucent lucent::zip)
+target_link_libraries(x2native PRIVATE x2_rmlui_ui bug_report lucent::lucent
+                                       lucent::zip)
 if(NOT EMSCRIPTEN)
     target_link_libraries(x2native PRIVATE lucent::online lucent::zerotier)
 endif()

@@ -12,6 +12,7 @@
 
 #include "../input/touch_inject.h"
 #include "autosave_runtime.h"
+#include "control_bug_report_route.hpp"
 #include "control_console.h"
 #include "control_performance_route.h"
 #include "control_query.h"
@@ -428,6 +429,8 @@ static void serve(x2::native::Socket fd) {
     x2::control::menu_action_route(fd, query ? query : "");
   else if (!strcmp(path, "/party"))
     x2::control::party_route(fd);
+  else if (!strcmp(path, "/bugreport"))
+    x2::control::bug_report_route(fd, query ? query : "");
   else if (!strcmp(path, "/entities"))
     x2::control::entities_route(fd, query ? query : "");
   else if (!strcmp(path, "/pickups"))
@@ -465,6 +468,8 @@ static void serve(x2::native::Socket fd) {
         "  GET /menu[?items=all]  the active retail menu's rows, as JSON\n"
         "  GET /menu/action?name=ok  post a $MENU_ action to the menu up\n"
         "  GET /party        money and each hero's health and energy, as JSON\n"
+        "  GET /bugreport[?open=1|summary=S&description=D|save=1|cancel=1]  "
+        "the in-game bug report (B)\n"
         "  GET /entities[?match=TEXT]  every entity's definition and "
         "position, as JSON\n"
         "  GET /pickups[?handle=N]  every dropped item's model state and "

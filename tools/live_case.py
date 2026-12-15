@@ -111,6 +111,7 @@ from live_cases_touch_team import (
     case_touch_team_stats,
 )
 from live_cases_combat import case_combat_bench
+from live_cases_bug_report import case_bug_report
 from live_cases_pickups import case_pickup_models, case_pickup_models_unloadable
 from live_cases_extraction import (
     case_extract_keyboard_back,
@@ -183,6 +184,7 @@ CASES = {
     "pad-persisted": case_pad_persisted,
     "manual-continue": case_manual_continue,
     "combat-bench": case_combat_bench,
+    "bug-report": case_bug_report,
     "pickup-models": case_pickup_models,
     "pickup-models-unloadable": case_pickup_models_unloadable,
     "script-lines": case_script_lines,

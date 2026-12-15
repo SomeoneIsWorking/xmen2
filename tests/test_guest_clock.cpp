@@ -120,6 +120,26 @@ int main(void) {
   check(after < before + 1000000000ULL,
         "a refused skip moved the clock anyway");
 
+  /* A hold: guest time stands still while frozen and continues from the
+     same instant after the thaw, so the held real time is never seen. */
+  {
+    const double held_from = guest_clock_now_s();
+    guest_clock_freeze();
+    const double frozen = guest_clock_now_s();
+    const uint64_t frozen_ns = guest_clock_ns();
+    struct timespec pause = {0, 200000000L}; /* 0.2 s of real time */
+    nanosleep(&pause, NULL);
+    check(guest_clock_now_s() == frozen, "frozen guest time moved");
+    check(guest_clock_ns() == frozen_ns, "frozen guest nanoseconds moved");
+    check(frozen >= held_from, "the freeze went back in time");
+    guest_clock_thaw();
+    const double resumed = guest_clock_now_s();
+    check(resumed >= frozen, "the thaw went back in time");
+    check(resumed - frozen < 0.1,
+          "the guest saw the held 0.2 s after the thaw");
+    check(guest_clock_ns() >= frozen_ns, "nanoseconds went back after a hold");
+  }
+
   printf("guest clock: %u checks, %u failures\n", checks, failures);
   return failures ? 1 : 0;
 }

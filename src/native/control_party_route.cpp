@@ -112,6 +112,12 @@ void read_party(void *context) {
 
 } // namespace
 
+std::string party_json() {
+  std::string body;
+  read_party(&body);
+  return body;
+}
+
 void party_route(x2::native::Socket fd) {
   std::string body;
   if (control_command_guest_read(read_party, &body) < 0) {

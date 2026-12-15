@@ -218,6 +218,18 @@ int k32_file_gate_open(void) {
   return !wanted || !*wanted || g_file_gate_hit;
 }
 
+static char g_last_map[160];
+
+/* A map's scene: an .igb under a Maps directory, either separator. */
+static int is_map_scene(const char *guest_path) {
+  const size_t length = strlen(guest_path);
+  return length > 4 && strcasecmp(guest_path + length - 4, ".igb") == 0 &&
+         (contains_case_insensitive(guest_path, "maps\\") ||
+          contains_case_insensitive(guest_path, "maps/"));
+}
+
+const char *k32_last_map_opened(void) { return g_last_map; }
+
 static void note_asset(const char *guest_path, int succeeded,
                        const char *host_path) {
   int index;
@@ -226,6 +238,8 @@ static void note_asset(const char *guest_path, int succeeded,
     g_opens_failed++;
   if (!guest_path)
     return;
+  if (succeeded && is_map_scene(guest_path))
+    snprintf(g_last_map, sizeof g_last_map, "%s", guest_path);
   if (!g_file_gate_hit) {
     const char *wanted =
         config_override_get(x2::config::ConfigOverride::ShotAfterFile);

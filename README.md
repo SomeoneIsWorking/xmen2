@@ -203,6 +203,11 @@ release does not provide:
   current host.
 - **Native cutscene skipping** that advances the authored cutscene work while
   preserving the guest clock and avoiding stray dialogue/audio presentation.
+- **In-game bug report**: press **B** and the game holds while a form over it
+  takes your words. The report is saved as a folder under
+  `~/.config/xmen2/bug-reports/` (the per-user data folder on other systems),
+  with a screenshot, the run's log, your latest save and settings, and the
+  map you were on.
 
 The current product is still an active port: native execution and the reached
 menu, movie, level and return-to-menu paths are verified, but full physical

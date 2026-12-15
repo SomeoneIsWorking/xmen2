@@ -41,6 +41,9 @@ SHARED_REPOS = (
                "9b48caa4ee3da8ac8b47fa1e5c625b8b1455143d", "tools/android_port.py"),
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",
                "70474ea3f4f2732f3f0bf6d951c2d88f681ebe94", "include/setup_ui/setup_ui.h"),
+    SharedRepo("bug-report", "https://github.com/SomeoneIsWorking/bug-report.git",
+               "44dc636a7858e5791f93bd4c839c95971746987f",
+               "include/bug_report/form.h"),
     SharedRepo("web-port", "https://github.com/SomeoneIsWorking/web-port.git",
                "819108f2edd409f065663685fae2cebb7c70aedc", "tools/web_port.py"),
     # The runtime execution engine (jit-common S040/S047). Pinned to an exact

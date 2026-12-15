@@ -61,16 +61,37 @@ static uint64_t real_coarse_ns(void) {
   return last ? last : real_now_ns();
 }
 
+/* Nonzero while the guest is held (a bug report's form is open): the guest
+   instant it was held at. Guest time stands still while it is set. */
+static double g_frozen_at;
+
 double guest_clock_now_s(void) {
   if (g_start_real == 0.0)
     g_start_real = real_now_s();
+  if (g_frozen_at != 0.0)
+    return g_frozen_at;
   return real_now_s() + g_skew;
+}
+
+void guest_clock_freeze(void) {
+  if (g_frozen_at == 0.0)
+    g_frozen_at = guest_clock_now_s();
+}
+
+void guest_clock_thaw(void) {
+  if (g_frozen_at == 0.0)
+    return;
+  /* The guest resumes at the instant it stopped: the held interval is time
+     no guest thread ran, so none of it is seen, and nothing goes back. */
+  g_skew = g_frozen_at - real_now_s();
+  g_frozen_at = 0.0;
 }
 
 int guest_clock_reached(double deadline_s) {
 #if defined(CLOCK_MONOTONIC_COARSE) && !defined(__EMSCRIPTEN__)
   struct timespec ts;
-  if (g_coarse_lag_s > 0.0 && clock_gettime(CLOCK_MONOTONIC_COARSE, &ts) == 0 &&
+  if (g_frozen_at == 0.0 && g_coarse_lag_s > 0.0 &&
+      clock_gettime(CLOCK_MONOTONIC_COARSE, &ts) == 0 &&
       (double)ts.tv_sec + (double)ts.tv_nsec / 1e9 + g_skew + g_coarse_lag_s <
           deadline_s) {
     return 0;
@@ -80,6 +101,8 @@ int guest_clock_reached(double deadline_s) {
 }
 
 double guest_clock_coarse_now_s(void) {
+  if (g_frozen_at != 0.0)
+    return g_frozen_at;
   return (double)real_coarse_ns() / 1e9 + g_skew;
 }
 
@@ -107,8 +130,14 @@ double guest_clock_elapsed_s(void) {
  * passed against both forms, which is how it was caught.
  */
 uint64_t guest_clock_ns(void) {
+  if (g_frozen_at != 0.0)
+    return (uint64_t)(g_frozen_at * 1e9);
   const double skew = g_skew;
   const uint64_t real = real_now_ns();
+  /* Negative after a hold: the monotonic clock counts from boot, so the
+     held seconds are always far fewer than it. */
+  if (skew < 0.0)
+    return real - (uint64_t)(-skew * 1e9);
   /* The skew only ever moves forward (see guest_clock_skip_idle_to), so this
      addition cannot go backwards; the guard is for the state, not the sum. */
   return skew > 0.0 ? real + (uint64_t)(skew * 1e9) : real;

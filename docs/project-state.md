@@ -9,6 +9,7 @@ presentation, controller, settings, packaging, and diagnostics experience withou
 One deliberate gameplay delta is on by default: `gameplay.extraction_revive` (S024), `free` unless set to `off`.
 Saving adds five rotating autosaves (only on stepping onto an extraction pad), listed in
 Load Game and announced on screen (S015); retail has no autosave.
+Keyboard B opens the in-game bug report (S027); retail binds B to BindPower.
 
 This is the authoritative inventory of what the port demonstrably does now and
 what remains partial, blocked, or absent. Epic intent belongs in
@@ -59,6 +60,7 @@ catches one.
 | S024 | Optional free or paid party revive at extraction points | partial | S002, S008, S016 | G004 |
 | S025 | Touch menus drawn in the game's own art and style | verified | S004, S008 | G008 |
 | S026 | Friends added by code from the game's own online menu | verified | S023 | G002 |
+| S027 | In-game bug report: B holds the game and saves the player's words with the frame, run and save | partial | S004, S016 | G002, G006 |
 
 ## State details and evidence
 
@@ -2281,3 +2283,43 @@ was tapped in a two-game session on 2026-11-12 (two network namespaces joined
 by friend code): Leave Room returned the joiner to the join options and the
 host's room to one player; after rejoining, Ready turned the joiner's row
 READY in both rooms and the host's Start Game began the game.
+
+### S027 — in-game bug report: partial
+
+Keyboard B, or `GET /bugreport?open=1`, asks for a report
+(`src/diagnostics/bug_report_session.cpp`). The next presented frame is
+captured as shown. At the following message pump the main thread holds:
+guest time stands still (`guest_clock_freeze`), and idle frames redraw the
+overlay with `shared/bug-report`'s form until the player saves or cancels.
+The report is a `bug-report/1` folder (Lucent `lucent/bug_report.h`) under
+`<user data>/bug-reports/`, for example `~/.config/xmen2/bug-reports/`.
+
+A report carries:
+
+- the screenshot;
+- this run's log;
+- the newest save and `x2native.conf`;
+- the facts: the last map scene the game opened, the `/party` JSON, frames
+  presented and guest seconds;
+- a reproduction command that continues from that save with those settings.
+
+`/bugreport` reports the state, and `summary=`/`description=`, `save=1` and
+`cancel=1` drive the form without a keyboard.
+
+Evidence: `tools/live_case.py bug-report`, 11/11 on 2026-12-15, in a level
+from the user's autosave:
+
+- B opened the form.
+- It stayed open 35 s; no wait watchdog fired, and the case does not
+  establish that one would have fired without the freeze.
+- It saved with the summary and the six files above, and the map fact was
+  `maps/act1/insect/insect2.igb`.
+- The guest answered `/party` again afterwards, and a cancelled report left
+  no folder.
+
+Gaps:
+
+- Retail binds B to BindPower, so B also reaches the game.
+- The form takes keyboard and mouse only: no gamepad, and touch and Android's
+  soft keyboard are not tried.
+- A replay from a report's reproduction command has not been run.

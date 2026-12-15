@@ -12,6 +12,8 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <bug_report/form.h>
+#include <lucent/bug_report.h>
 #include <memory>
 
 #include "aspect_fit.h"
@@ -36,6 +38,10 @@ x2::ui::SkipDocument skip_document;
 x2::ui::ExtractionReviveDocument revive_document;
 x2::ui::AutosaveNoticeDocument autosave_document;
 bool initialized;
+/* The draft a report asked the form for, then the form built over it. */
+const lucent::bug_report::Draft *bug_report_draft;
+std::unique_ptr<bug_report::Form> bug_report_form;
+SDL_Window *overlay_window;
 
 void sync_surface_metrics(SDL_Window *window, unsigned width, unsigned height) {
   /* The RCSS is authored in the launcher's 1280x720 default design space.
@@ -63,6 +69,7 @@ void sync_surface_metrics(SDL_Window *window, unsigned width, unsigned height) {
 }
 
 void discard_partial_initialization() {
+  bug_report_form.reset();
   autosave_document.shutdown();
   revive_document.shutdown();
   skip_document.shutdown();
@@ -148,12 +155,22 @@ void ui_render(SDL_GPUDevice *device, SDL_GPUCommandBuffer *command_buffer,
   /* The paid revive offer: gameplay only. */
   const bool revive_visible = x2::ui::ExtractionReviveDocument::wanted();
   const bool autosave_visible = x2::ui::AutosaveNoticeDocument::wanted();
+  const bool bug_report_visible = bug_report_draft != nullptr;
   if ((!touch_visible && !skip_visible && !revive_visible &&
-       !autosave_visible) ||
+       !autosave_visible && !bug_report_visible) ||
       !device || !command_buffer || !swapchain || !window ||
       !initialize(device, window, width, height)) {
     x2::input::touch_runtime_note_drawn({});
     return;
+  }
+  overlay_window = window;
+  if (bug_report_draft && !bug_report_form) {
+    bug_report_form = std::make_unique<bug_report::Form>(
+        *context, *bug_report_draft,
+        bug_report::FormOptions{.fontFamily = "LatoLatin"});
+    if (!bug_report_form->loaded())
+      x2_log_error("RMLUI: the bug report form did not load; the report "
+                   "cancels.\n");
   }
   x2::ui::touch_document_set_visible(touch_visible);
   /* The overlay may have been hidden while the window moved to a display
@@ -178,6 +195,8 @@ void ui_render(SDL_GPUDevice *device, SDL_GPUCommandBuffer *command_buffer,
 void ui_gpu_shutdown(void) {
   if (!initialized)
     return;
+  bug_report_form.reset();
+  bug_report_draft = nullptr;
   autosave_document.shutdown();
   revive_document.shutdown();
   skip_document.shutdown();
@@ -188,6 +207,25 @@ void ui_gpu_shutdown(void) {
   render_interface.reset();
   system_interface.reset();
   initialized = false;
+}
+
+void ui_bug_report_show(const lucent::bug_report::Draft &draft) {
+  bug_report_form.reset();
+  bug_report_draft = &draft;
+}
+
+bug_report::Form *ui_bug_report_form(void) { return bug_report_form.get(); }
+
+void ui_bug_report_close(void) {
+  bug_report_form.reset();
+  bug_report_draft = nullptr;
+}
+
+bool ui_bug_report_event(SDL_Event &event) {
+  if (!bug_report_form || !context || !overlay_window)
+    return false;
+  RmlSDL::InputEventHandler(context, overlay_window, event);
+  return true;
 }
 
 IgbTextureRenderInterface *igb_texture_interface() {

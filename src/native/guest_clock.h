@@ -25,6 +25,16 @@
 /* Seconds, monotonic, as the guest sees them. */
 double guest_clock_now_s(void);
 
+/*
+ * Hold guest time while the guest is held (the bug report form, see
+ * src/diagnostics/bug_report_session.cpp): between freeze and thaw every
+ * reading is the instant of the freeze, and after thaw time continues from
+ * there. The guest experiences none of the held interval, so a wait that
+ * was pending when it began does not see 30 seconds pass. The clock never
+ * goes back. Guest thread only.
+ */
+void guest_clock_freeze(void);
+void guest_clock_thaw(void);
 /* Seconds since the process started -- what to REPORT. guest_clock_now_s
    counts from the machine's boot, which the guest does not care about and a
    human reading a status line very much does. */

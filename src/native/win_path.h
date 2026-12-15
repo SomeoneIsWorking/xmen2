@@ -12,6 +12,9 @@ void k32_open_note(const char *guest_path, int ok, int replaced,
 void k32_file_trace(const char *operation, const char *guest_path,
                     const char *host_path, const char *outcome);
 int k32_file_gate_open(void);
+/* The guest path of the last map scene (Maps/...igb) the game opened, or ""
+   before the first: where the player is, for a bug report. */
+const char *k32_last_map_opened(void);
 /* The port's derived files (derived_menus.hpp), after X2_ASSETS: the
    host path to open instead of the install's file, or NULL. */
 typedef const char *(*K32AssetDeriver)(const char *guest_path);
