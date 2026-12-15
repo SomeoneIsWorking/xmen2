@@ -112,7 +112,10 @@ void claim_player_one() {
   static bool attempted = false;
   if (attempted)
     return;
-  if (x2::input::transient_controller_has_assignment(0)) {
+  /* A seat a pad was given only because it arrived first is not a choice,
+     so touch takes it: the device the player is touching now decides. */
+  if (x2::input::transient_controller_has_assignment(0) &&
+      !x2::input::transient_controller_given_on_arrival(0)) {
     x2::input::touch_census()->player_one_held_by_transient++;
     return;
   }

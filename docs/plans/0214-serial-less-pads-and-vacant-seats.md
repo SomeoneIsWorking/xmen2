@@ -29,20 +29,32 @@ assignment screen.
 - `assign_controller` saves a stable pad's seat once the player chooses for it, so the session
   overlay is dropped.
 
-## Why it did not land as is (2026-12-15)
+## Landed (2026-12-15)
 
-- `touch_pad.cpp` stops touch claiming player one whenever any physical pad is connected. That
-  contradicts the touch rule in `AGENTS.md`: the device the player is touching now decides. With a
-  pad plugged in, a contact under a drawn control would feed a virtual pad no player owns.
-- `g_seen_pads`, `player_is_vacant` and `assign_arrived_pads` are namespace-scope globals and free
-  functions with external linkage. The arrival memory belongs in an owner class inside the
-  player-input layer.
-- Neither behaviour can be shown here: it needs a real pad that reports no serial and no path (an
-  Android Bluetooth pad), and no such pad and device pair is reachable.
+- b31150d0 (Tiago) is the PR's commit without its `touch_pad.cpp` hunk. That hunk
+  stopped touch claiming player one whenever a physical pad was connected,
+  against the touch rule in `AGENTS.md`.
+- Without that hunk the conflict remained by another route. A pad present at
+  startup gets player one as a session assignment, and `claim_player_one`
+  backs off from any session assignment. The follow-up marks a seat given on
+  arrival (`transient_controller_assign_on_arrival`), and touch takes only
+  such a seat. Any later choice of the seat clears the mark.
+- Correction: the review said `g_seen_pads` and its helpers were globals with
+  external linkage. They are in `player_input.cpp`'s anonymous namespace,
+  beside the rest of that file's sync state, so they stay.
 
-## To land
+Shown on the desktop with a uinput Xbox 360 pad present at startup, touch
+controls on AUTO and the user's `autosave0`:
 
-Keep Tiago as author of the identity and arrival changes, drop the `touch_pad.cpp` hunk, and
-move the arrival state into an owner. Then show it on the phone or tablet with a Bluetooth pad:
-the pad takes player one on first launch, and after a restart it keeps that seat from the saved
-id.
+- Player one resolved to the pad's stable id with no assignment made.
+- A tap on the drawn Jump control moved player one to the touch pad.
+
+The same run on b31150d0 alone left player one on the pad after the tap
+(4/5).
+
+## Still open
+
+The `product` id is only taken by real hardware that reports neither a serial
+nor a path. A uinput pad has a path. It still has to be shown on the phone or
+tablet with such a Bluetooth pad: the pad takes player one on first launch,
+and after a restart it keeps that seat from the saved id.

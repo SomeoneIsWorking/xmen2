@@ -124,7 +124,7 @@ void assign_arrived_pads(const x2::config::Settings *settings) {
       continue;
     for (unsigned player = 0; player < INPUT_PLAYERS; player++) {
       if (player_is_vacant(settings, player)) {
-        x2::input::transient_controller_assign(pad, player);
+        x2::input::transient_controller_assign_on_arrival(pad, player);
         break;
       }
     }

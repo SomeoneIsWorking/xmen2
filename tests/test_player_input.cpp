@@ -72,6 +72,10 @@ int x2::input::transient_controller_assign(int pad, unsigned player) {
   transient_pad[player] = pad;
   return 1;
 }
+int x2::input::transient_controller_assign_on_arrival(int pad,
+                                                      unsigned player) {
+  return x2::input::transient_controller_assign(pad, player);
+}
 int x2::input::transient_controller_player_for_pad(int pad) {
   for (unsigned player = 0; player < INPUT_PLAYERS; player++)
     if (transient_pad[player] == pad)

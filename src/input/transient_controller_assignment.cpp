@@ -12,6 +12,7 @@ namespace x2::input {
 
 typedef struct {
   int assigned;
+  int on_arrival;
   x2::input::ControllerInstance instance;
   char id[64];
 } TransientAssignment;
@@ -42,6 +43,18 @@ int transient_controller_assign(int pad, unsigned player) {
   if (displaced.assigned && vacated >= 0 && vacated != (int)player)
     g_assignment[vacated] = displaced;
   return 1;
+}
+
+int transient_controller_assign_on_arrival(int pad, unsigned player) {
+  if (!transient_controller_assign(pad, player))
+    return 0;
+  g_assignment[player].on_arrival = 1;
+  return 1;
+}
+
+int transient_controller_given_on_arrival(unsigned player) {
+  return player < TRANSIENT_PLAYERS && g_assignment[player].assigned &&
+         g_assignment[player].on_arrival;
 }
 
 int transient_controller_move(unsigned from, unsigned to) {

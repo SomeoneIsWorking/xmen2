@@ -328,7 +328,8 @@ Contributors whose changes are in this port:
 - [Tiago (tiagomzlima)](https://github.com/tiagomzlima) — derived menus written
   through a `.part` file, so Android's Options shows the port's rows; the Skills
   tab's rank boxes kept in the retail font; the Options wait crash when a setting
-  is applied in a level (#5).
+  is applied in a level (#5); stable ids for pads without a serial, and a
+  connecting pad taking a vacant player (#6).
 - [TheRyanMonty](https://github.com/TheRyanMonty) — binary file opens on Windows
   (#10); native Win32 condition variables and a wider frame-limiter spin margin
   on Windows (#11).

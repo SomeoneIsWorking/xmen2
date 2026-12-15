@@ -75,6 +75,17 @@ int main(void) {
   CHECK(x2::input::transient_controller_assign(1, 2));
   CHECK(x2::input::transient_controller_player_for_pad(0) == -1);
 
+  /* A seat given on arrival is marked so; choosing the seat again is not. */
+  x2::input::transient_controller_clear_player(0);
+  CHECK(x2::input::transient_controller_assign_on_arrival(0, 0));
+  CHECK(x2::input::transient_controller_has_assignment(0));
+  CHECK(x2::input::transient_controller_given_on_arrival(0));
+  CHECK(!x2::input::transient_controller_given_on_arrival(2));
+  CHECK(x2::input::transient_controller_assign(0, 0));
+  CHECK(!x2::input::transient_controller_given_on_arrival(0));
+  x2::input::transient_controller_clear_player(0);
+  CHECK(!x2::input::transient_controller_given_on_arrival(0));
+
   connected[1] = 0;
   CHECK(x2::input::transient_controller_has_assignment(2));
   CHECK(x2::input::transient_controller_resolve(2) == -1);
