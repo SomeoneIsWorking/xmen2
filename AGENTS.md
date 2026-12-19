@@ -87,8 +87,9 @@ passes that prefix in `CMAKE_PREFIX_PATH`.
 
 Build the release AppImage with
 `uv run --frozen python tools/appimage_container.py` (podman; CI passes
-`--engine docker`). It builds `packaging/appimage-build.Containerfile`, an
-Ubuntu 22.04 host with clang-20, and inside it links the release binary against
+`--engine docker`). It runs in the shared Ubuntu 22.04 image of the pinned
+`shared/ubuntu-build-image` (clang-20; libc++ 20 linked statically, as 22.04's
+libstdc++ 11 has no `<format>`), and inside it links the release binary against
 the static SDL3, SDL3_image, FreeType, FFmpeg and OpenSSL prefix `tools/linux_deps.py`
 builds from the archives pinned in `tools/dependency_archives.py`, then runs
 `tools/package_appimage.py`. The packager stages only the native binary, UI

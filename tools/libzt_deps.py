@@ -91,11 +91,13 @@ def provision(toolchain: str, cmake_options: Sequence[str], jobs: int,
 
 
 def host_prefix(cc: str, cxx: str, jobs: int, make_program: str | None = None) -> Path:
-    """The prefix for a host compiler pair, named by its family and version (`clang22.1.8`)."""
+    """The prefix for a host compiler pair, named by its family, version and C++ runtime (`clang22.1.8`)."""
     version = subprocess.run([cxx, "-dumpversion"], check=True, capture_output=True,
                              text=True).stdout.strip()
     family = "clang" if "clang" in Path(cxx).name.casefold() else "gnu"
+    # A libc++ build links a different C++ runtime, so it is a different prefix.
+    runtime = "-libc++" if "-stdlib=libc++" in os.environ.get("CXXFLAGS", "").split() else ""
     options = [f"-DCMAKE_C_COMPILER={cc}", f"-DCMAKE_CXX_COMPILER={cxx}"]
     if make_program:
         options.append(f"-DCMAKE_MAKE_PROGRAM={make_program}")
-    return provision(f"{family}{version}", options, jobs)
+    return provision(f"{family}{version}{runtime}", options, jobs)

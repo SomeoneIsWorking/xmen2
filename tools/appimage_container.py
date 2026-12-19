@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the release AppImage inside the Ubuntu 22.04 build container.
+"""Build the release AppImage inside the shared Ubuntu 22.04 build image.
 
-The image is `packaging/appimage-build.Containerfile`, tagged by its own hash.
+The image is the pinned `shared/ubuntu-build-image`, built once per revision.
 The checkout is mounted at its host path; the build, its uv environment and
 the dependency prefix stay under `build/`, apart from the host's own build
 tree and `.venv`. Locally this runs under podman; CI passes `--engine docker`.
@@ -10,11 +10,8 @@ tree and `.venv`. Locally this runs under podman; CI passes `--engine docker`.
 from __future__ import annotations
 
 import argparse
-import hashlib
-import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tarfile
 
@@ -22,11 +19,11 @@ from dependency_archives import Archive, fetch, refuse, run
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTAINERFILE = ROOT / "packaging" / "appimage-build.Containerfile"
-IMAGE = "localhost/xmen2-appimage-build"
 TOOLS = ROOT / "build" / "deps" / "appimage-tools"
 BUILD = ROOT / "build" / "appimage"
 OUTPUT = ROOT / "build" / "release" / "X-Men-Legends-II-x86_64.AppImage"
+# 22.04's libstdc++ 11 has no <format>; libc++ 20 is linked statically, so the package needs no newer GLIBCXX.
+CXX_RUNTIME = {"CXXFLAGS": "-stdlib=libc++", "LDFLAGS": "-stdlib=libc++ -static-libstdc++"}
 
 LINUXDEPLOY = Archive(
     "linuxdeploy", "1-alpha-20251107-1",
@@ -61,31 +58,27 @@ def packaging_tools() -> dict[str, Path]:
     return {"linuxdeploy": linuxdeploy, "appimagetool": appimagetool, "patchelf": patchelf}
 
 
-def image_tag() -> str:
-    digest = hashlib.sha256(CONTAINERFILE.read_bytes()).hexdigest()[:12]
-    return f"{IMAGE}:{digest}"
+def shared_image():
+    """The pinned shared/ubuntu-build-image module, provisioned by the bootstrap like every shared repo."""
+    sys.path.insert(0, str(ROOT))
+    import bootstrap
+    from shared_dir import shared_dir
+
+    bootstrap.ensure_shared()
+    sys.path.insert(0, shared_dir("ubuntu-build-image", "ubuntu_build_image.py"))
+    import ubuntu_build_image
+
+    return ubuntu_build_image
 
 
-def engine_options(engine: str) -> list[str]:
-    if engine == "podman":
-        # Keep host ownership; SELinux labels are left alone instead of relabelling the checkout.
-        return ["--userns=keep-id", "--security-opt", "label=disable"]
-    return ["--user", f"{os.getuid()}:{os.getgid()}"]
-
-
-def build_image(engine: str, tag: str) -> None:
-    present = subprocess.run([engine, "image", "inspect", tag], capture_output=True, check=False)
-    if present.returncode:
-        run([engine, "build", "-t", tag, "-f", str(CONTAINERFILE), str(CONTAINERFILE.parent)])
-
-
-def in_container(engine: str, tag: str, command: list[str]) -> None:
+def in_container(engine: str, options: list[str], tag: str, command: list[str]) -> None:
     home = ROOT / "build" / "appimage-home"
     home.mkdir(parents=True, exist_ok=True)
-    run([engine, "run", "--rm", *engine_options(engine),
+    run([engine, "run", "--rm", *options,
          "-v", f"{ROOT}:{ROOT}", "-w", str(ROOT),
          "-e", f"HOME={home}",
          "-e", f"UV_PROJECT_ENVIRONMENT={ROOT / 'build' / 'appimage-venv'}",
+         *(argument for name, value in CXX_RUNTIME.items() for argument in ("-e", f"{name}={value}")),
          tag, *command])
 
 
@@ -104,12 +97,16 @@ def main() -> int:
     if ROOT not in output.parents:
         refuse(f"--output must be inside the checkout the container mounts: {output}")
     tools = packaging_tools()
-    tag = image_tag()
-    build_image(args.engine, tag)
-    in_container(args.engine, tag, [
+    image = shared_image()
+    try:
+        tag = image.ensure(args.engine)
+    except image.BuildImageError as error:
+        refuse(str(error))
+    options = image.run_options(args.engine)
+    in_container(args.engine, options, tag, [
         "uv", "run", "--frozen", "python", "tools/ci.py", "release-binary",
         "--target", "linux-x86_64", "--build-dir", str(BUILD)])
-    in_container(args.engine, tag, [
+    in_container(args.engine, options, tag, [
         "uv", "run", "--frozen", "python", "tools/package_appimage.py",
         "--build-dir", str(BUILD), "--output", str(output),
         *(f"--{name}={path}" for name, path in tools.items())])

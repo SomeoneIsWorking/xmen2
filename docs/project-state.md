@@ -124,8 +124,9 @@ with no arguments in a headless Gamescope, opened the setup screen within 0.5 s;
 executable opened its setup window under Wine; the APK (versionCode 42) keeps the v0.3.2 signer.
 The AppImage is published without a `.zsync`, which the release skill requires.
 
-The release AppImage is built by `tools/appimage_container.py` in an Ubuntu
-22.04 container against a static SDL3/SDL3_image/FreeType/FFmpeg prefix, and
+The release AppImage is built by `tools/appimage_container.py` in the shared Ubuntu
+22.04 image (`shared/ubuntu-build-image`, 2026-12-19), with libc++ 20 linked statically since
+Lucent's `<format>` broke the libstdc++ 11 build (v0.4.1 CI), against a static SDL3/SDL3_image/FreeType/FFmpeg prefix, and
 the packager refuses any ELF needing glibc newer than 2.35 or libstdc++ newer
 than 3.4.30. That build loads on a bare `ubuntu:22.04` (`--no-window
 --selftest` exits 77, the no-install setup state) and its binary passes

@@ -122,6 +122,7 @@ def glslc_package(prefix: Path, work: Path, tools: Toolchain) -> None:
 def contract(tools: Toolchain) -> str:
     return json.dumps({
         "compilers": [tools.cc, tools.cxx],
+        "flags": {name: os.environ.get(name, "") for name in ("CFLAGS", "CXXFLAGS", "LDFLAGS")},
         "archives": {archive.name: archive.sha256
                      for archive in (*(pkg for pkg, _ in CMAKE_PACKAGES), FFMPEG, OPENSSL, SHADERC,
                                      *(dep for _, dep in SHADERC_THIRD_PARTY))},
