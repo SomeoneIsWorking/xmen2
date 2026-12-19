@@ -118,6 +118,11 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
+Release `v0.4.2` (run `50524236786`, 2026-12-19, from `8b398ca4`) is the latest: AppImage, macOS ZIP,
+Windows ZIP and APK with `SHA256SUMS.txt`; the downloaded AppImage passed its checksum and its
+`--no-window --selftest` exits 77 (no install). The `v0.4.1` tag published nothing: its AppImage job failed on
+Lucent's `<format>` under libstdc++ 11.
+
 Release `v0.4.0` (run `48549219205`, 2026-12-10, from `b105c5f`) carries the AppImage, the
 macOS ZIP, the Windows ZIP and the APK with `SHA256SUMS.txt`. The downloaded AppImage, started
 with no arguments in a headless Gamescope, opened the setup screen within 0.5 s; the Windows
