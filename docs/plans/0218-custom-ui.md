@@ -14,6 +14,9 @@ X-Men Legends II, Little Fighter 2 and zelda3d-revamped.
 
 ## Design
 
+- The toolkit is not the problem: RmlUi can stay where it is used. What each game needs is a
+  menu tailored to it and properly organized: settings grouped into submenus that open into their
+  own pages, rather than long flat rows on a few tabs.
 - Replaces the RmlUi port settings menu reached from the pause menu (`src/native/options_menu.*`), drawn to sit with the retail UI.
 - A fresh design that fits this game's look (its fonts, colours, frames and layout), not copied
   from Dusklight or another project.
