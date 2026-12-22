@@ -118,7 +118,11 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
-Release `v0.4.2` (run `50524236786`, 2026-12-19, from `8b398ca4`) is the latest: AppImage, macOS ZIP,
+Release `v0.5.0` (run `51070293307`, 2026-12-22, from `09b30b35`) is the latest: AppImage, macOS ZIP,
+Windows ZIP and APK with `SHA256SUMS.txt`; all four passed their checksums and the AppImage's
+`--no-window --selftest` exits 77 (no install).
+
+Release `v0.4.2` (run `50524236786`, 2026-12-19, from `8b398ca4`): AppImage, macOS ZIP,
 Windows ZIP and APK with `SHA256SUMS.txt`; the downloaded AppImage passed its checksum and its
 `--no-window --selftest` exits 77 (no install). The `v0.4.1` tag published nothing: its AppImage job failed on
 Lucent's `<format>` under libstdc++ 11.
