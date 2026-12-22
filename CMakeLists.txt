@@ -1378,6 +1378,11 @@ add_executable(test_enbaya_decoder tests/test_enbaya_decoder.cpp
 target_include_directories(test_enbaya_decoder PRIVATE src/native)
 target_link_libraries(test_enbaya_decoder PRIVATE x86port_runtime)
 add_test(NAME enbaya_decoder COMMAND test_enbaya_decoder)
+add_executable(test_point_sprites tests/test_point_sprites.cpp
+               src/native/point_sprites.cpp)
+target_include_directories(test_point_sprites PRIVATE src/native)
+target_link_libraries(test_point_sprites PRIVATE x86port_runtime)
+add_test(NAME point_sprites COMMAND test_point_sprites)
 add_executable(test_sweep_trace tests/test_sweep_trace.cpp
                src/native/sweep_trace.cpp)
 target_include_directories(test_sweep_trace PRIVATE src/native)
@@ -2077,6 +2082,8 @@ set(X2_NATIVE_SOURCES
     src/native/ig_animation_math.cpp
     src/native/ig_animation_math_override.cpp
     src/native/enbaya_decoder.cpp
+    src/native/point_sprites.cpp
+    src/native/point_sprites_override.cpp
     src/native/enbaya_override.cpp
     src/native/sweep_trace.cpp
     src/native/sweep_trace_override.cpp

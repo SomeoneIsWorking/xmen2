@@ -90,3 +90,9 @@ registers.
   x64 runs it as is; on ARM64 each of its 28 vector operations was a call and its other vector moves
   went a word at a time. About 1,170 multiplies per fight frame, so about 33,000 calls per frame
   before and none after. `math.matrix_verify` matched 2,097,152 products with the guest's.
+- **Particles** (`point_sprites.cpp`, decomp `docs/notes/particles.md`). Every live particle of every
+  effect is moved, coloured, sized and turned, then drawn as six corners, on every frame, through about
+  forty virtual calls each. Both halves are native: main thread 26.8-28.5 M instructions per idle frame
+  before, 25.8-26.1 M after, and 45.6-46.9 M per fight frame before, 41.7-44.3 M after; by the ARM
+  estimate 14.7-16.7 M of guest code per fight frame to 13.4-13.5 M, and 7.4-7.9 M to 6.1-6.3 M idle.
+  `gfx.particles_verify` matched 65,536 answers with the guest's.

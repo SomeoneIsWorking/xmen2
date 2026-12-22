@@ -128,6 +128,15 @@ lucent::cvar::Var<bool> g_math_animation{"math.animation", true};
  * float that differs. off in normal play. */
 lucent::cvar::Var<bool> g_math_animation_verify{"math.animation_verify", false};
 
+/* on: native overrides for libIGGfx's particles, their state at a time and the
+ * triangles that draw them, point_sprites.cpp. off restores full guest JIT
+ * execution. */
+lucent::cvar::Var<bool> g_gfx_particles{"gfx.particles", true};
+
+/* on: run the guest's bodies after each of those answers and abort on any
+ * byte that differs. off in normal play. */
+lucent::cvar::Var<bool> g_gfx_particles_verify{"gfx.particles_verify", false};
+
 /* on: native overrides for the step of libIGSg's animation decoder and its
  * question for the poses around a time, enbaya_decoder.cpp. off restores full
  * guest JIT execution. */
@@ -404,6 +413,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_vec3_verify);
   lucent::cvar::register_var(g_math_animation);
   lucent::cvar::register_var(g_math_animation_verify);
+  lucent::cvar::register_var(g_gfx_particles);
+  lucent::cvar::register_var(g_gfx_particles_verify);
   lucent::cvar::register_var(g_animation_decoder);
   lucent::cvar::register_var(g_animation_decoder_verify);
   lucent::cvar::register_var(g_collision_sweep);
