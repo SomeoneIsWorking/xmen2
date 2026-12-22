@@ -2526,6 +2526,19 @@ else()
     # GUI subsystem on every Windows build, so the binary CI tests is the one
     # that ships; redirected stdout and stderr still reach pipes and files.
     set_target_properties(x2native PROPERTIES WIN32_EXECUTABLE ON)
+    # A user or folder name outside the machine's own code page, such as
+    # C:\Users\Łukasz, opens because the program's file names are UTF-8.
+    if(WIN32)
+        enable_language(RC)
+        FetchContent_Declare(target_platform
+            GIT_REPOSITORY https://github.com/SomeoneIsWorking/target-platform.git
+            GIT_TAG dc0d24866b33ed2003ec95e282bdd2208747c9ea
+            GIT_SHALLOW FALSE
+            SOURCE_SUBDIR cmake-only)
+        FetchContent_MakeAvailable(target_platform)
+        include(${target_platform_SOURCE_DIR}/cmake/windows_utf8_manifest.cmake)
+        target_platform_utf8_manifest(x2native)
+    endif()
 endif()
 # -----------------------------------------------------------------
 # The product-only runtime execution engine.
