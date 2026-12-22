@@ -48,9 +48,9 @@ profile, `jit_arm64_*.c` at `9a1ad55`). A fight frame runs about 3.0 M guest ins
 the SSE multiply below went native it made about 49,000 such calls, 33,000 of them that one
 function's MULPS and ADDPS. Left: ADC/SBB about 3,000-4,000, FILD about 2,000, IMUL whose flags are
 live (at most 8,000), DIV 400-1,300, REP MOVS 400, FSQRT 400, FSIN and FCOS 200 each. The game uses
-no FCOMI. The larger cost is not a call: each inline x87 form reads its operands from the guest's
-register file and writes the result back, about 43 instructions, where x64 keeps them in host
-registers.
+no FCOMI. The larger cost was not a call: each inline x87 form read its operands from the guest's
+register file and wrote the result back, about 43 instructions, where x64 keeps them in host
+registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 
 ## Causes removed
 
@@ -96,3 +96,12 @@ registers.
   before, 25.8-26.1 M after, and 45.6-46.9 M per fight frame before, 41.7-44.3 M after; by the ARM
   estimate 14.7-16.7 M of guest code per fight frame to 13.4-13.5 M, and 7.4-7.9 M to 6.1-6.3 M idle.
   `gfx.particles_verify` matched 65,536 answers with the guest's.
+- **Float values between instructions on ARM64** (x86port `7163582`). The translator read every x87
+  operand from the guest's register file and wrote every result back. It keeps them in D8-D15 across a
+  run of instructions now. Counted under qemu-aarch64 on the fight's 600 most-run blocks, 72% of its
+  translated code, over ordinary float data and without the helpers they call: 11.8 M instructions per
+  fight frame before, 10.8 M after; the float-heavy blocks take a third to a quarter of what they did.
+- **The x64 translator** (the same x86port revision). Guest registers and SSE values stay in host
+  registers across a block, and flags nobody reads are not recorded: main thread 25.8-26.1 M
+  instructions per idle frame before, 22.4 M after, and 41.7-44.3 M per fight frame before, 36.5 M
+  after. This does not reach the phone.
