@@ -3,6 +3,7 @@
  * thunk leaf runs, and that the contract guard aborts inside a leaf and
  * nowhere else.
  */
+#include "no_core_dump.h"
 #include "override_leaf.h"
 
 #include "guest_memory.h"
@@ -208,6 +209,7 @@ static void test_the_guard_aborts_inside_a_leaf(const char *self) {
   (void)self;
   const pid_t child = fork();
   if (child == 0) {
+    no_core_dump();
     _exit(leaf_breaks_contract());
   }
   int status = 0;

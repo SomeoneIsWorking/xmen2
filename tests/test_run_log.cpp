@@ -1,4 +1,5 @@
 #include "crash_report.hpp"
+#include "no_core_dump.h"
 #include "run_log.hpp"
 #include "x2_log.h"
 
@@ -186,6 +187,7 @@ void test_crash(const fs::path &root, Crash kind) {
   const fs::path dir = root / (kind == Crash::Abort ? "abort" : "segv");
   const pid_t child = fork();
   if (child == 0) {
+    no_core_dump();
     crash_child(dir, kind);
   }
   int status = 0;
