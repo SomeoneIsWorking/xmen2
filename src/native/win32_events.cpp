@@ -245,9 +245,6 @@ static void pump_sdl(void) {
       continue;
     }
 
-    if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
-      x2::native::dsound_mixer_reopen_device();
-    }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
       x2::native::win32_mouse_window_state(&g_mouse, g_hidden, 1,
                                            g_mouse.pointer_inside);
@@ -310,6 +307,7 @@ static void pump_sdl(void) {
   apply_cursor_policy();
   x2::presentation::live_resolution_follow_surface(g_window);
   x2::native::port_options_service(g_window);
+  x2::native::dsound_mixer_reopen_after_return();
 }
 
 } // namespace

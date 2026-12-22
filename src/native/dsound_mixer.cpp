@@ -11,6 +11,7 @@
 #include "guest_memory.h"
 #include "movie_audio.h"
 #include "win32_sdl.h"
+#include <atomic>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -37,6 +38,7 @@ double g_silent_time;
    device it plays through can be replaced under it. */
 SDL_AudioStream *g_stream;
 SDL_AudioDeviceID g_device;
+std::atomic<bool> g_returned{false};
 float *g_mix_scratch;
 int g_mix_scratch_frames;
 
@@ -187,6 +189,15 @@ SDL_AudioSpec playback_spec() {
   return SDL_AudioSpec{SDL_AUDIO_F32, 2, g_primary_rate};
 }
 
+/* SDL shows this event to watchers only: it never reaches the queue. */
+bool SDLCALL note_return(void *userdata, SDL_Event *event) {
+  (void)userdata;
+  if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+    g_returned = true;
+  }
+  return true;
+}
+
 /* Open the default playback device and play the stream through it. */
 bool attach_device() {
   const SDL_AudioSpec spec = playback_spec();
@@ -260,7 +271,7 @@ void dsound_mixer_open_device(void) {
     g_stream = SDL_CreateAudioStream(&spec, &spec);
     if (!g_stream ||
         !SDL_SetAudioStreamGetCallback(g_stream, audio_more, NULL) ||
-        !attach_device()) {
+        !attach_device() || !SDL_AddEventWatch(note_return, NULL)) {
       x2_log_error("DSOUND: no host playback stream: %s -- using a "
                    "timed SILENT device; cursors still advance.\n",
                    SDL_GetError());
@@ -288,9 +299,10 @@ void dsound_mixer_open_device(void) {
 #endif
 }
 
-void dsound_mixer_reopen_device(void) {
+void dsound_mixer_reopen_after_return(void) {
 #ifdef X2_WITH_SDL
-  if (!g_stream || !SDL_WasInit(SDL_INIT_AUDIO)) {
+  if (!g_returned.exchange(false) || !g_stream ||
+      !SDL_WasInit(SDL_INIT_AUDIO)) {
     return;
   }
   /* Closing joins the device's thread, which takes the stream's lock. */

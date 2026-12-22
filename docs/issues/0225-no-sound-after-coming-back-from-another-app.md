@@ -20,6 +20,8 @@ stream to ask for more sound, so an ended stream can stay silent for the rest of
 phone did is read from SDL's source, not observed.
 
 Fixed in `src/native/dsound_mixer.cpp`: coming back to the app (`SDL_EVENT_DID_ENTER_FOREGROUND`) closes the
-device and plays through a newly opened one. `GET /ui/foreground` sends that event, and
+device and plays through a newly opened one. SDL hands that event to event watchers and never queues it, so
+v0.5.1, which looked for it in the queue, did nothing on Android; the tablet showed that. `GET /ui/foreground`
+sends the event, and
 `tools/live_case.py touch-cluster` checks that the mixer keeps being asked for sound afterwards. The log line
-`DSOUND: playback device opened again` marks each return. Confirming it on the phone is left to the next build.
+`DSOUND: playback device opened again` marks each return. On the tablet each return now opens a new AAudio player that keeps asking for sound. The phone has not been tried yet.
