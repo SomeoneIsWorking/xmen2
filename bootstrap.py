@@ -47,7 +47,7 @@ SHARED_REPOS = (
     SharedRepo("web-port", "https://github.com/SomeoneIsWorking/web-port.git",
                "819108f2edd409f065663685fae2cebb7c70aedc", "tools/web_port.py"),
     SharedRepo("ubuntu-build-image", "https://github.com/SomeoneIsWorking/ubuntu-build-image.git",
-               "cb392caab6b8cf08cee68c3aa8ea69a518785c0f", "ubuntu_build_image.py"),
+               "f37df07fb12c6168185f34b53e03b808bf49f047", "ubuntu_build_image.py"),
     # The runtime execution engine (jit-common S040/S047). Pinned to an exact
     # revision, never a branch: a fresh clone that resolved to whatever `main`
     # happened to be would make two machines run different engines while
