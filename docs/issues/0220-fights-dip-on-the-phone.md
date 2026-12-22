@@ -32,9 +32,14 @@ screen's native size.
 ## The repeatable fight
 
 The autosave's party in `act1/deadzone/deadzone2` against ten invulnerable `_ms_ss_mikhailranger_a`,
-with attacks and powers from the pad, hidden, 20 s after a 20 s idle window in the same place.
+hidden, 20 s after a 20 s idle window in the same place.
 Instructions retired per frame on the main thread, x86-64, `perf record -e instructions:u`. Two runs
 of one build differ by about 2%.
+
+**The figures up to 2026-12-22 hold the computer-controlled fight only.** The runs did not set
+`virtual_pad=1`, so every press was refused and the active hero never attacked. With the presses
+landing (57 set, none refused, 2026-12-23) the published builds take 44.1 M (v0.5.5) and 37.5 M
+(v0.5.6) per fight frame, 26.1 M and 22.0 M idle: within the spread of the figures without them.
 
 | | idle | fight |
 |---|---|---|
