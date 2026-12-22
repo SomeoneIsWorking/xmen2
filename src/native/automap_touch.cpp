@@ -1,11 +1,12 @@
 /*
- * CMenuAutoMap on touch (docs/touch-play.md, external/xmen2-decomp/docs/notes/menus.md): the map is
- * the game's own screen and a finger moves it the way a phone's map moves.
- * A drag that starts off every touch button keeps the ground under the
- * finger; retail's held-button pan and turn (0x210 and 0x211, steering by
- * the pointer's offset from the middle) are not run for a finger. The
- * Rotate prompt's two buttons (text_item_touch.cpp) turn the map while
- * held, at the rate the update turns it for a full camera axis.
+ * CMenuAutoMap on touch (docs/touch-play.md,
+ * external/xmen2-decomp/docs/notes/menus.md): the map is the game's own screen
+ * and a finger moves it the way a phone's map moves. A drag that starts off
+ * every touch button keeps the ground under the finger; retail's held-button
+ * pan and turn (0x210 and 0x211, steering by the pointer's offset from the
+ * middle) are not run for a finger. The Rotate prompt's two buttons
+ * (text_item_touch.cpp) turn the map while held, at the rate the update turns
+ * it for a full camera axis.
  */
 #include "automap_touch.hpp"
 

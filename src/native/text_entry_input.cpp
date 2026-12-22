@@ -1,10 +1,10 @@
 /*
- * CMenuTextEntry's typing (external/xmen2-decomp/docs/notes/menus.md): its update takes the one
- * character the game's window callback stored for a WM_CHAR, so a word that
- * arrives at once, as a phone's keyboard commits it, is handed over one
- * character per update. While the menu is up the platform's text input is
- * on, which on a phone is its screen keyboard; it goes off when the menu
- * closes.
+ * CMenuTextEntry's typing (external/xmen2-decomp/docs/notes/menus.md): its
+ * update takes the one character the game's window callback stored for a
+ * WM_CHAR, so a word that arrives at once, as a phone's keyboard commits it, is
+ * handed over one character per update. While the menu is up the platform's
+ * text input is on, which on a phone is its screen keyboard; it goes off when
+ * the menu closes.
  */
 #include "guest_body.h"
 #include "guest_call.hpp"

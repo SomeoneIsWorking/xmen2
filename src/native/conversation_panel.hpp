@@ -5,8 +5,9 @@
 
 #include <cstdint>
 
-/* The conversation singleton's panel (external/xmen2-decomp/docs/notes/cutscene_player.md): its flags,
-   the highlighted response, its two text boxes and its models. */
+/* The conversation singleton's panel
+   (external/xmen2-decomp/docs/notes/cutscene_player.md): its flags, the
+   highlighted response, its two text boxes and its models. */
 namespace x2::native::conversation {
 
 inline constexpr std::uint32_t kSingleton = 0x00717aacu;

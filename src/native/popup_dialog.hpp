@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-/* CPopupDialog's memory (external/xmen2-decomp/docs/notes/menus.md): the singleton, its three pages,
-   its models and its text box. */
+/* CPopupDialog's memory (external/xmen2-decomp/docs/notes/menus.md): the
+   singleton, its three pages, its models and its text box. */
 namespace x2::native::popup {
 
 /* FUN_005eb300's singleton, an image RVA; vtable 0x006a332c. */

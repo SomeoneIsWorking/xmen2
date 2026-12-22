@@ -3,12 +3,12 @@
  *
  * The alternative was for the port to lay the label out itself, which the
  * measurements ruled out: the engine's text run is right-anchored, so the
- * origin depends on the string's own content (C269 and external/xmen2-decomp/docs/notes/text.md).
- * Instead the stock loop lays everything out with the port's published
- * metrics, and its own quad for each of our codepoints is intercepted at
- * FUN_005ee400. The retail emitter still receives a collapsed zero-area
- * rectangle so its batch-finalization contract survives, while nothing of
- * ours is drawn out of the game's font atlas.
+ * origin depends on the string's own content (C269 and
+ * external/xmen2-decomp/docs/notes/text.md). Instead the stock loop lays
+ * everything out with the port's published metrics, and its own quad for each
+ * of our codepoints is intercepted at FUN_005ee400. The retail emitter still
+ * receives a collapsed zero-area rectangle so its batch-finalization contract
+ * survives, while nothing of ours is drawn out of the game's font atlas.
  *
  * Which DRAW places a quad is the other half (issue #184). A text pass lays
  * strings out before drawing them, draws them in another order, and one draw

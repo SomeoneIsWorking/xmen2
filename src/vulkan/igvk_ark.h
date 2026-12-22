@@ -1,10 +1,10 @@
 /*
  * Registering a HOST-side class with the guest's ARK meta-object system.
  *
- * The mechanism is written up in external/xmen2-decomp/docs/notes/ark.md and recorded as C008/C009. This
- * is the other half: the code that actually speaks it. C008's falsifier says
- * "nothing has yet been CONSTRUCTED this way -- the mechanism is read, not
- * exercised", and this exists to exercise it.
+ * The mechanism is written up in external/xmen2-decomp/docs/notes/ark.md and
+ * recorded as C008/C009. This is the other half: the code that actually speaks
+ * it. C008's falsifier says "nothing has yet been CONSTRUCTED this way -- the
+ * mechanism is read, not exercised", and this exists to exercise it.
  *
  * Why a class rather than a hook: libIGCore owns construction. Every instance
  * goes through igMetaObject::createInstance, which walks the abstract ->

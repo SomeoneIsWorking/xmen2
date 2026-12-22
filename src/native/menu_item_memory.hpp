@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-/* CMenuItem's and CMenuItemListBox's memory (external/xmen2-decomp/docs/notes/menus.md). Offsets from
-   the item. */
+/* CMenuItem's and CMenuItemListBox's memory
+   (external/xmen2-decomp/docs/notes/menus.md). Offsets from the item. */
 namespace x2::native::menu_item {
 
 /* FUN_005adc10, thiscall(menu, name): the menu's item of that name, or 0. */

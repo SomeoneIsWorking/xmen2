@@ -5,13 +5,13 @@
  * ## Why the font record is written at all
  *
  * The renderer-side direction is that no GAME PIXEL is edited and no font
- * ASSET is copied: external/xmen2-decomp/docs/notes/text.md. Metrics are a different thing from
- * pixels. The exe's glyph loop takes every layout decision from the font
- * record -- the pen advances by `word[glyph*0x1c+4]`, and the quad's size
- * comes from the record's width and height -- so a codepoint whose record is
- * blank occupies no space. Measured (C269): drawing a composed keycap label
- * emitted ELEVEN degenerate zero-size quads all at the same pen x, because
- * the private records carried nothing. The key's edges piled up on one
+ * ASSET is copied: external/xmen2-decomp/docs/notes/text.md. Metrics are a
+ * different thing from pixels. The exe's glyph loop takes every layout decision
+ * from the font record -- the pen advances by `word[glyph*0x1c+4]`, and the
+ * quad's size comes from the record's width and height -- so a codepoint whose
+ * record is blank occupies no space. Measured (C269): drawing a composed keycap
+ * label emitted ELEVEN degenerate zero-size quads all at the same pen x,
+ * because the private records carried nothing. The key's edges piled up on one
  * column and reserved no margin around the binding's name.
  *
  * Reproducing the engine's layout in the port instead was tried on paper and

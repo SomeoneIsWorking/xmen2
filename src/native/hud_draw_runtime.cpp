@@ -1,5 +1,6 @@
 /* Native CHud presentation adapters. Retail submits sprite/text records and
-   scene transforms here; rasterization occurs later. See external/xmen2-decomp/docs/notes/hud.md. */
+   scene transforms here; rasterization occurs later. See
+   external/xmen2-decomp/docs/notes/hud.md. */
 #include "hud_draw_runtime.h"
 #include "../input/menu_touch_gaps.hpp"
 #include "../input/text_touch_layout.hpp"
@@ -314,12 +315,13 @@ static void mouse_overlay_draw(CPU *cpu) {
 }
 
 /*
- * The use prompt (FUN_0042eaf0, external/xmen2-decomp/docs/notes/hud.md) is a type-0 GUI message: the
- * message draw (0059dc00) lays its line out at the bottom centre and puts a
- * dark band (sprite icon 0x1b) behind all its type-0 lines. On touch, while
- * the prompt is one of them, the band is grown to a finger-sized button round
- * its lines and published, and a tap is the Use button the prompt names; a
- * notice sharing the band (an XP award) sits inside the button with it.
+ * The use prompt (FUN_0042eaf0, external/xmen2-decomp/docs/notes/hud.md) is a
+ * type-0 GUI message: the message draw (0059dc00) lays its line out at the
+ * bottom centre and puts a dark band (sprite icon 0x1b) behind all its type-0
+ * lines. On touch, while the prompt is one of them, the band is grown to a
+ * finger-sized button round its lines and published, and a tap is the Use
+ * button the prompt names; a notice sharing the band (an XP award) sits inside
+ * the button with it.
  */
 enum {
   USE_PROMPT_HANDLE = 0x0070b7f0u,
