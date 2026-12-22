@@ -135,6 +135,16 @@ struct Storage {
     stride = RD8(va + kVaStride);
   }
 
+  /* Whether the first `sprites` of every array are guest memory. */
+  bool holds(std::uint64_t sprites) const {
+    const auto fits = [sprites](const void *at, std::uint64_t each) {
+      return !at || guest_memory_address(at) + sprites * each <=
+                        (std::uint64_t{1} << 32);
+    };
+    return fits(positions, 12u) && fits(sizes, 8u) && fits(turns, 4u) &&
+           fits(vertices, (std::uint64_t)kCorners * stride);
+  }
+
   void changed() const { WR8(va + kVaChanged, RD8(va + kVaChanged) | 1u); }
 
 private:
@@ -331,7 +341,8 @@ bool sprites_native(CPU *C) {
   const unsigned sizing = format >> 20u & 3u;
   const Storage to(va);
   if (sizing == 3u || !to.positions || !to.vertices ||
-      (sizing != 0u && !to.sizes) || (turns && !to.turns)) {
+      (sizing != 0u && !to.sizes) || (turns && !to.turns) ||
+      !to.holds((std::uint64_t)first + (std::uint32_t)count)) {
     return false;
   }
 

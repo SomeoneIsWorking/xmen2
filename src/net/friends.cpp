@@ -6,7 +6,7 @@ namespace x2::net {
 
 struct Friends::State {};
 
-Friends::Friends() = default;
+Friends::Friends(GamePort) {}
 Friends::~Friends() = default;
 
 FriendRoute *Friends::route() { return nullptr; }
@@ -43,6 +43,7 @@ std::string Friends::status() const {
 #include <lucent/p2p/zerotier.h>
 
 #include <mutex>
+#include <utility>
 
 namespace x2::net {
 namespace {
@@ -145,6 +146,8 @@ private:
 } // namespace
 
 struct Friends::State {
+  explicit State(GamePort game_port) : lan(std::move(game_port)) {}
+
   lucent::p2p::VirtualLan lan;
   LanRoute route{lan};
   mutable std::mutex mutex;
@@ -158,7 +161,8 @@ struct Friends::State {
   std::string problem;
 };
 
-Friends::Friends() : state_(std::make_unique<State>()) {}
+Friends::Friends(GamePort game_port)
+    : state_(std::make_unique<State>(std::move(game_port))) {}
 Friends::~Friends() = default;
 
 FriendRoute *Friends::route() { return &state_->route; }

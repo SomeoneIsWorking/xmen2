@@ -179,6 +179,23 @@ static void test_stereo(void) {
   }
 }
 
+/* The step index is guest memory: outside the table it reads the table's
+   nearest end, never what lies beside it. */
+static void test_step_index_outside_table(void) {
+  const int32_t cases[][2] = {
+      {89, 88}, {0x40000000, 88}, {-1, 0}, {INT32_MIN, 0}};
+  for (const auto &c : cases) {
+    int32_t predictor = 0, index = c[0], want_predictor = 0, want_index = c[1];
+    x2::native::ima_adpcm_step(7u, &predictor, &index);
+    x2::native::ima_adpcm_step(7u, &want_predictor, &want_index);
+    if (predictor != want_predictor || index != want_index) {
+      fprintf(stderr, "step index %d: got %d/%d, want %d/%d\n", c[0], predictor,
+              index, want_predictor, want_index);
+      failures++;
+    }
+  }
+}
+
 int main(void) {
   if (guest_memory_init() != 0 ||
       guest_memory_map_fixed(ARENA, ARENA_SIZE,
@@ -190,6 +207,7 @@ int main(void) {
 
   test_mono();
   test_stereo();
+  test_step_index_outside_table();
 
   if (!native_stubs_registered("XMen2.exe", 0x00616770u) ||
       !native_stubs_registered("XMen2.exe", 0x00616880u)) {

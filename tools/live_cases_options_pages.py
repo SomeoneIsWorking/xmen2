@@ -12,6 +12,7 @@ window with a virtual controller and walks Controls:
   Move Forward the game's key back;
 - on Player 1's Buttons, Return on Jump waits for a button, LB becomes its
   binding and is saved, while the menus keep their own; Left restores Y;
+- LAN Games on Gameplay goes off and is saved;
 - a volume changed on Audio is still set after Escape has left Options;
 - Escape goes up one page at a time, then to the main menu.
 
@@ -162,6 +163,19 @@ def buttons(case: Case) -> None:
     up(case, "controls")
 
 
+def lan_games(case: Case) -> None:
+    options_page(case, "gameplay")
+    key_to(case, "lan games")
+    case.shot("lan-games")
+    key(case, "Right")
+    case.check("LAN Games goes off and is saved",
+               value(case, "lan games") == "off"
+               and setting(case, "network.lan_games") == "0",
+               "shows %s, saved %r" % (value(case, "lan games"),
+                                       setting(case, "network.lan_games")))
+    up(case, "gameplay")
+
+
 def volume(case: Case) -> None:
     options_page(case, "audio")
     before = row(read_menu(case), "effects volume").get("fill")
@@ -193,4 +207,5 @@ def case_options_pages(case: Case) -> None:
     seats(case)
     keys(case)
     buttons(case)
+    lan_games(case)
     volume(case)

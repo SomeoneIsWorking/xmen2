@@ -94,7 +94,7 @@ private:
     link(on, "controls", "Controls", PortPage::Controls,
          "Players, keys, buttons and touch");
     link(on, "gameplay", "Gameplay", PortPage::Gameplay,
-         "Revival and how the game starts");
+         "Revival, LAN games and how the game starts");
   }
 
   void settings() {
@@ -141,6 +141,8 @@ private:
     on = PortPage::Gameplay;
     port(on, "extraction_revive", "Extraction Revive",
          "What an extraction point does for a fallen team");
+    port(on, "lan_games", "LAN Games",
+         "Anyone on this network can join your game. Off: friends only");
     port(on, "boot", "Start At", "Where the game goes when it is launched");
   }
 

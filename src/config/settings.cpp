@@ -120,6 +120,7 @@ void settings_defaults(Settings *settings) {
   settings->boot_mode = BootMode::Normal;
   settings->touch_controls = kTouchControlsAuto;
   settings->extraction_revive = ExtractionRevive::Free;
+  settings->lan_games = 1;
   x2_hud_settings_defaults(&settings->hud);
   for (i = 0; i < kSettingsKeyboardProfiles; i++)
     settings->keyboard_player[i] = kSettingsUnassigned;
@@ -285,6 +286,13 @@ int parse_line(ParseState *state, char *line) {
     return boot_mode_parse(value, &settings->boot_mode);
   if (strcmp(key, "gameplay.extraction_revive") == 0)
     return extraction_revive_parse(value, &settings->extraction_revive);
+  if (strcmp(key, "network.lan_games") == 0) {
+    unsigned on;
+    if (!number(value, 0, 1, &on))
+      return 0;
+    settings->lan_games = (uint8_t)on;
+    return 1;
+  }
   if (strcmp(key, "input.touch_controls") == 0) {
     unsigned mode;
     if (!number(value, kTouchControlsOff, kTouchControlsAlways, &mode))
@@ -350,6 +358,7 @@ int settings_valid(const Settings *settings) {
     return 0;
   if ((unsigned)settings->boot_mode > (unsigned)BootMode::Continue ||
       settings->touch_controls > kTouchControlsAlways ||
+      settings->lan_games > 1 ||
       (unsigned)settings->extraction_revive > (unsigned)ExtractionRevive::Paid)
     return 0;
   if (settings->dynamic_shadows > 1 || (settings->shadow_resolution != 512 &&
@@ -528,6 +537,7 @@ int settings_save(const Settings *settings, const char *path, char *why,
   fprintf(file, "boot.mode=%s\n", boot_mode_name(settings->boot_mode));
   fprintf(file, "gameplay.extraction_revive=%s\n",
           extraction_revive_name(settings->extraction_revive));
+  fprintf(file, "network.lan_games=%u\n", settings->lan_games);
   fprintf(file, "input.touch_controls=%u\n", settings->touch_controls);
   fprintf(file, "input.assignment_version=2\n");
   for (profile = 0; profile < kSettingsKeyboardProfiles; profile++) {

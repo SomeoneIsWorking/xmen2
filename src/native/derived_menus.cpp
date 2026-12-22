@@ -64,7 +64,7 @@ menu_of(const std::string &path) {
         std::string_view(path).substr(menu.stem.size());
     /* xmlb, a language's own (engb, frgb, gegb, ...), or a package's
        pkgb. */
-    if (ext == "xmlb" || ext.substr(2) == "gb") {
+    if (ext == "xmlb" || (ext.size() == 4 && ext.ends_with("gb"))) {
       return std::pair{path, &menu};
     }
   }

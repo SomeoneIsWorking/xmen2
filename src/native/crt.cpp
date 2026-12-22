@@ -81,6 +81,17 @@ static void crt_watch_dst(uint32_t dst, uint32_t n, const char *sym) {
   }
 }
 
+/* A host copy of n bytes may touch either end first, so a range that starts at
+   zero or runs past the guest's 4 GB is refused before it, not left to fault.
+ */
+static void crt_require_range(uint32_t address, uint32_t n, const char *sym) {
+  if (n && !guest_memory_span(address, n)) {
+    x2_log_error("crt: %s over [0x%08x, +0x%x) leaves the guest's memory\n",
+                 sym, address, n);
+    abort();
+  }
+}
+
 /* A double argument occupies two dwords, little-endian. */
 static double argd(CPU *C, int i) {
   uint64_t lo = A(i), hi = A(i + 1);
@@ -169,7 +180,9 @@ void imp_MSVCR71_realloc(CPU *C) { ret_c(C, guest_realloc(A(0), A(1))); }
 void imp_MSVCR71___2_YAPAXI_Z(CPU *C) { ret_c(C, guest_malloc(A(0))); }
 
 void imp_MSVCR71_calloc(CPU *C) {
-  uint32_t n = A(0) * A(1), p = guest_malloc(n);
+  const uint64_t wanted = (uint64_t)A(0) * A(1);
+  const uint32_t n = (uint32_t)wanted;
+  const uint32_t p = wanted == n ? guest_malloc(n) : 0;
   if (p)
     memset(guest_memory_pointer(p), 0, n);
   ret_c(C, p);
@@ -193,10 +206,18 @@ void imp_MSVCR71__callnewh(CPU *C) {
 }
 
 void imp_MSVCR71_memmove(CPU *C) {
+  crt_require_range(A(0), A(2), "memmove");
+  crt_require_range(A(1), A(2), "memmove");
   crt_watch_dst(A(0), A(2), "memmove");
   memmove(AP(0), AP(1), A(2));
   x2::native::crt_write_watch_dst(A(0), A(2));
   ret_c(C, A(0));
+}
+
+/* The host's ctype tables cover a byte and EOF; any other int would index
+   outside them. */
+static int ctype_argument(uint32_t value) {
+  return value == UINT32_MAX ? EOF : (int)(value & 0xFFu);
 }
 
 /* ---- string and ctype -------------------------------------------------- */
@@ -229,6 +250,7 @@ void imp_MSVCR71_strncat(CPU *C) {
   ret_c(C, A(0));
 }
 void imp_MSVCR71_strncpy(CPU *C) {
+  crt_require_range(A(0), A(2), "strncpy");
   crt_watch_dst(A(0), A(2), "strncpy");
   strncpy(AS(0), ACS(1), A(2));
   x2::native::crt_write_watch_dst(A(0), A(2));
@@ -269,13 +291,27 @@ void imp_MSVCR71__strnset(CPU *C) {
   ret_c(C, A(0));
 }
 
-void imp_MSVCR71_isalnum(CPU *C) { ret_c(C, (uint32_t)isalnum((int)A(0))); }
-void imp_MSVCR71_isdigit(CPU *C) { ret_c(C, (uint32_t)isdigit((int)A(0))); }
-void imp_MSVCR71_islower(CPU *C) { ret_c(C, (uint32_t)islower((int)A(0))); }
-void imp_MSVCR71_ispunct(CPU *C) { ret_c(C, (uint32_t)ispunct((int)A(0))); }
-void imp_MSVCR71_isspace(CPU *C) { ret_c(C, (uint32_t)isspace((int)A(0))); }
-void imp_MSVCR71_tolower(CPU *C) { ret_c(C, (uint32_t)tolower((int)A(0))); }
-void imp_MSVCR71_toupper(CPU *C) { ret_c(C, (uint32_t)toupper((int)A(0))); }
+void imp_MSVCR71_isalnum(CPU *C) {
+  ret_c(C, (uint32_t)isalnum(ctype_argument(A(0))));
+}
+void imp_MSVCR71_isdigit(CPU *C) {
+  ret_c(C, (uint32_t)isdigit(ctype_argument(A(0))));
+}
+void imp_MSVCR71_islower(CPU *C) {
+  ret_c(C, (uint32_t)islower(ctype_argument(A(0))));
+}
+void imp_MSVCR71_ispunct(CPU *C) {
+  ret_c(C, (uint32_t)ispunct(ctype_argument(A(0))));
+}
+void imp_MSVCR71_isspace(CPU *C) {
+  ret_c(C, (uint32_t)isspace(ctype_argument(A(0))));
+}
+void imp_MSVCR71_tolower(CPU *C) {
+  ret_c(C, (uint32_t)tolower(ctype_argument(A(0))));
+}
+void imp_MSVCR71_toupper(CPU *C) {
+  ret_c(C, (uint32_t)toupper(ctype_argument(A(0))));
+}
 
 void imp_MSVCR71__ismbblead(CPU *C) {
   /* Multi-byte lead byte, for double-byte codepages. This build is
@@ -408,6 +444,12 @@ void imp_MSVCR71_qsort(CPU *C) {
    * guest dereferences has to be below 4 GB, and a host allocation never is.
    */
   uint32_t base = A(0), n = A(1), sz = A(2), cmp = A(3), i, j;
+  if (n > 1u && (uint64_t)n * sz > UINT32_MAX) {
+    crt_unimpl("qsort", "the array does not fit in the guest's memory");
+  }
+  if (n > 1u) {
+    crt_require_range(base, n * sz, "qsort");
+  }
   uint32_t tmp = guest_malloc(sz);
   if (!tmp) {
     x2_log_error("crt: qsort could not get %u bytes of GUEST memory for "
@@ -708,12 +750,15 @@ void imp_MSVCR71___security_error_handler(CPU *C) {
 /* ---- memory and string primitives -------------------------------------- */
 
 void imp_MSVCR71_memcpy(CPU *C) {
+  crt_require_range(A(0), A(2), "memcpy");
+  crt_require_range(A(1), A(2), "memcpy");
   crt_watch_dst(A(0), A(2), "memcpy");
   memcpy(AP(0), AP(1), A(2));
   x2::native::crt_write_watch_dst(A(0), A(2));
   ret_c(C, A(0));
 }
 void imp_MSVCR71_memset(CPU *C) {
+  crt_require_range(A(0), A(2), "memset");
   crt_watch_dst(A(0), A(2), "memset");
   memset(AP(0), (int)A(1), A(2));
   x2::native::crt_write_watch_dst(A(0), A(2));
@@ -729,7 +774,9 @@ void imp_MSVCR71_strcat(CPU *C) {
   ret_c(C, A(0));
 }
 void imp_MSVCR71_strcmp(CPU *C) { ret_c(C, (uint32_t)strcmp(ACS(0), ACS(1))); }
-void imp_MSVCR71_isalpha(CPU *C) { ret_c(C, (uint32_t)isalpha((int)A(0))); }
+void imp_MSVCR71_isalpha(CPU *C) {
+  ret_c(C, (uint32_t)isalpha(ctype_argument(A(0))));
+}
 
 void imp_MSVCR71__strdup(CPU *C) {
   /* Guest heap, not strdup(): the result is a guest pointer. */
@@ -780,7 +827,7 @@ void imp_MSVCR71__errno(CPU *C) {
 }
 
 void imp_MSVCR71_getenv(CPU *C) {
-  /* The host environment, copied into guest memory so the pointer fits. The
+  /* The guest environment, copied into guest memory so the pointer fits. The
      copies are never freed, which is correct: getenv's result is meant to
      stay valid for the life of the program. */
   const char *v = x2::config::guest_environment_get(ACS(0));

@@ -1,10 +1,13 @@
 #include "winsock_host.h"
 
 #include "../net/friend_route.hpp"
+#include "../net/lan_access.hpp"
 #include "../net/lan_broadcast.hpp"
 #include "platform_socket.h"
 #include "winsock_resolve.h"
 
+#include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <string.h>
 #include <string>
@@ -30,6 +33,9 @@ struct Slot {
 };
 
 Slot g_sockets[SOCKET_TABLE];
+/* Each datagram socket's local port, 0 while it has none: a friend's reader
+   thread asks (winsock_datagram_port_open), and only these are the game's. */
+std::atomic<uint16_t> g_datagram_ports[SOCKET_TABLE];
 unsigned g_open;
 thread_local uint32_t g_last_error;
 std::once_flag g_host_start;
@@ -57,7 +63,22 @@ Slot *slot_of(uint32_t handle) {
              : nullptr;
 }
 
+/* Remembers the port the host gave a datagram socket. */
+void note_port(const Slot *slot) {
+  struct sockaddr_in at;
+  if ((slot->flags & SOCKET_DATAGRAM) &&
+      x2::native::socket_name(slot->host, &at) == 0) {
+    g_datagram_ports[slot - g_sockets] = ntohs(at.sin_port);
+  }
+}
+
 } // namespace
+
+int winsock_datagram_port_open(uint16_t port) {
+  return port != 0 &&
+         std::find(std::begin(g_datagram_ports), std::end(g_datagram_ports),
+                   port) != std::end(g_datagram_ports);
+}
 
 #if !defined(_WIN32)
 uint32_t winsock_error_from_errno(int err) {
@@ -356,6 +377,7 @@ int winsock_close(uint32_t handle, uint32_t *error) {
     return fail(error, WINSOCK_ENOTSOCK);
   }
   const x2::native::Socket host = slot->host;
+  g_datagram_ports[handle] = 0;
   *slot = Slot{x2::native::kSocketInvalid, 0, 0};
   --g_open;
   if (x2::native::socket_close(host) != 0) {
@@ -414,6 +436,7 @@ int winsock_bind(uint32_t handle, const void *host_sockaddr_in,
     return fail(error, host_error());
   }
   slot->bound_address = widen ? requested : 0;
+  note_port(slot);
   return 1;
 }
 
@@ -512,6 +535,9 @@ int64_t winsock_recv(uint32_t handle, void *data, size_t size, int flags,
     *error = WINSOCK_ENOTSOCK;
     return -1;
   }
+  if (slot->flags & SOCKET_DATAGRAM) {
+    return winsock_recvfrom(handle, data, size, flags, nullptr, error);
+  }
   return transferred(
       x2::native::socket_recv_flags(slot->host, data, size, flags), error);
 }
@@ -534,6 +560,7 @@ int local_port(const Slot *slot, uint16_t *port, uint32_t *error) {
         x2::native::socket_name(slot->host, &at) != 0) {
       return fail(error, host_error());
     }
+    note_port(slot);
   }
   *port = ntohs(at.sin_port);
   return 1;
@@ -575,6 +602,9 @@ int64_t winsock_sendto(uint32_t handle, const void *data, size_t size,
     return transferred(
         x2::native::socket_sendto(slot->host, data, size, flags, &to), error);
   }
+  if (!x2::net::lan_open()) {
+    return static_cast<int64_t>(size);
+  }
   /* The game's LAN query goes to every network the host is on. */
   std::string query_error;
   int64_t result = -1;
@@ -594,6 +624,37 @@ int64_t winsock_sendto(uint32_t handle, const void *data, size_t size,
   return result;
 }
 
+namespace {
+
+/* The next datagram the game may see. One from a network the player keeps
+   closed is dropped here; a blocking socket then answers that nothing is
+   there, as it was called because something was. */
+int64_t next_datagram(const Slot *slot, void *data, size_t size, int flags,
+                      struct sockaddr_in *from, uint32_t *error) {
+  for (;;) {
+    memset(from, 0, sizeof *from);
+    const int64_t n = transferred(
+        x2::native::socket_recvfrom(slot->host, data, size, flags, from),
+        error);
+    if (n < 0 || !(slot->flags & SOCKET_DATAGRAM) ||
+        x2::net::lan_hears(from->sin_addr.s_addr)) {
+      return n;
+    }
+    memset(data, 0, static_cast<size_t>(n));
+    if (flags & MSG_PEEK) {
+      char first = 0;
+      (void)x2::native::socket_recvfrom(slot->host, &first, sizeof first, 0,
+                                        from);
+    }
+    if (!(slot->flags & SOCKET_NONBLOCKING)) {
+      *error = WINSOCK_EWOULDBLOCK;
+      return -1;
+    }
+  }
+}
+
+} // namespace
+
 int64_t winsock_recvfrom(uint32_t handle, void *data, size_t size, int flags,
                          void *host_sockaddr_in, uint32_t *error) {
   const Slot *slot = slot_of(handle);
@@ -602,9 +663,7 @@ int64_t winsock_recvfrom(uint32_t handle, void *data, size_t size, int flags,
     return -1;
   }
   struct sockaddr_in from;
-  memset(&from, 0, sizeof from);
-  const int64_t n = transferred(
-      x2::native::socket_recvfrom(slot->host, data, size, flags, &from), error);
+  const int64_t n = next_datagram(slot, data, size, flags, &from, error);
   if (n >= 0 && g_friends && from.sin_addr.s_addr == htonl(INADDR_LOOPBACK)) {
     /* A friend's datagram, handed over by its loopback proxy. */
     if (const auto source = g_friends->source_of(ntohs(from.sin_port))) {

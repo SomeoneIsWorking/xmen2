@@ -80,6 +80,13 @@ int main() {
   check("a silent peer expires",
         table.expire(1.6 + presence::PeerTable::kExpirySeconds) &&
             table.peers().size() == 1u && table.find(1u) && !table.find(2u));
+  /* One machine naming itself a million ways. */
+  for (uint64_t sender = 100u; sender < 1000000u; sender++) {
+    table.heard(sender, first, 5.0);
+  }
+  check("invented senders do not grow the list for ever",
+        table.peers().size() == presence::PeerTable::kMaxPeers &&
+            table.find(1u));
 
   /* A client's session emptied mid-level. */
   {

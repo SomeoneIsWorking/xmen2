@@ -10,9 +10,13 @@
 
 namespace x2::d3d8 {
 
-/* 1 when every vertex the draw fetches lies inside its stream of
-   `stride`-byte vertices; 0, counted and logged, when one does not or the
-   indices cannot be read. */
+/* The most primitives one draw may ask for, as the device's caps say. Below it
+   no count, offset or size of a draw overflows. */
+inline constexpr uint32_t D3D8_PRIMITIVES_MAX = 0x000FFFFFu;
+
+/* 1 when the draw is no larger than that and every vertex the draw fetches lies
+   inside its stream of `stride`-byte vertices; 0, counted and logged, when one
+   does not or the indices cannot be read. */
 int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride);
 
 /* The largest of `count` indices from `first` in `indices` (32-bit when

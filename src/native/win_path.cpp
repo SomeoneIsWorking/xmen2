@@ -7,6 +7,7 @@
 
 #include <lucent/cvar_c.h>
 
+#include "guest_path.h"
 #include "host_dir_cache.h"
 #include "host_files.h"
 #include "save_trace_runtime.h"
@@ -22,6 +23,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+
+#include <filesystem>
+#include <string>
+
+using x2::native::GuestPath;
+using x2::native::GuestRoot;
 
 #define ASSET_MAX 1024
 #define WIN_PATH_MAX 1024
@@ -161,39 +168,70 @@ static int resolve_case_insensitive(char *path, const char *known_root) {
   return 0;
 }
 
-const char *win_path(const char *input) {
+/* A path no host call opens, makes or lists. */
+static const char kNoPath[] = "";
+
+static const char *host_path_under(const char *root, const char *relative) {
   static char path[WIN_PATH_MAX];
-  const char *game = config_override_get(x2::config::ConfigOverride::GamePcDir);
-  const char *tail = input;
-  const char *root = game;
-  size_t index;
-  if (!input)
-    return NULL;
-  /* S: is the writable save drive. Every other guest drive, a leading
-     slash, and every relative name resolve against the read-only install. */
-  if ((input[0] == X2_SAVE_DRIVE || input[0] == X2_SAVE_DRIVE + 32) &&
-      input[1] == ':') {
-    root = x2::native::save_dir();
-    tail = input + 2;
-    while (*tail == '\\' || *tail == '/')
-      tail++;
-    snprintf(path, sizeof(path), "%s/%s", root, tail);
-  } else if (input[0] && input[1] == ':') {
-    tail = input + 2;
-    while (*tail == '\\' || *tail == '/')
-      tail++;
-    snprintf(path, sizeof(path), "%s/%s", game ? game : ".", tail);
-  } else if (input[0] == '\\' || input[0] == '/') {
-    while (*tail == '\\' || *tail == '/')
-      tail++;
-    snprintf(path, sizeof(path), "%s/%s", game ? game : ".", tail);
-  } else
-    snprintf(path, sizeof(path), "%s/%s", game ? game : ".", input);
-  for (index = 0; path[index]; ++index)
-    if (path[index] == '\\')
-      path[index] = '/';
+  const int length =
+      snprintf(path, sizeof path, relative[0] ? "%s/%s" : "%s", root, relative);
+  if (length < 0 || (size_t)length >= sizeof path)
+    return kNoPath;
   resolve_case_insensitive(path, root);
   return path;
+}
+
+static const char *refused(const char *input, const char *why) {
+  static int told;
+  if (told < 12) {
+    told++;
+    x2_log_error("[FILE] \"%s\" is %s -- REFUSED.%s\n", input, why,
+                 told == 12 ? " (further ones are silent)" : "");
+  }
+  return kNoPath;
+}
+
+/* Where the port's own folder lies in the install, for a player who keeps both
+   together; "" when it does not. The install's paths must not lead to it. */
+static const std::string &saves_in_install(const char *game) {
+  static std::string checked, inside;
+  if (checked == game)
+    return inside;
+  checked = game;
+  std::error_code error;
+  const auto root = std::filesystem::weakly_canonical(game, error);
+  const auto saves =
+      std::filesystem::weakly_canonical(x2::native::save_dir(), error);
+  const auto relative = saves.lexically_relative(root);
+  inside = relative.generic_string();
+  if (error || inside == "." || inside.starts_with(".."))
+    inside.clear();
+  return inside;
+}
+
+const char *win_path(const char *input) {
+  if (!input)
+    return kNoPath;
+  const GuestPath path = x2::native::guest_path_of(input);
+  if (path.root == GuestRoot::Refused)
+    return refused(input, "no file of the game's");
+  if (path.root == GuestRoot::Saves)
+    return host_path_under(x2::native::save_dir(), path.relative.c_str());
+  const char *game = config_override_get(x2::config::ConfigOverride::GamePcDir);
+  if (!game)
+    game = ".";
+  if (x2::native::guest_path_within(path.relative, saves_in_install(game)))
+    return refused(input, "in the port's own folder");
+  return host_path_under(game, path.relative.c_str());
+}
+
+const char *win_path_to_write(const char *input) {
+  if (!input)
+    return kNoPath;
+  const GuestPath path = x2::native::guest_path_of(input);
+  if (path.root != GuestRoot::Saves)
+    return refused(input, "not in the game's save folder, and written to");
+  return host_path_under(x2::native::save_dir(), path.relative.c_str());
 }
 
 static int contains_case_insensitive(const char *haystack, const char *needle) {
@@ -307,30 +345,20 @@ void k32_set_generated_assets(const char *root) {
 }
 
 static const char *replacement_under(const char *root, const char *guest_path) {
-  static char path[1024];
-  char relative[512];
-  size_t index;
   struct stat status;
   if (!root || !*root || !guest_path)
     return NULL;
-  if (guest_path[0] && guest_path[1] == ':')
-    guest_path += 2;
-  while (*guest_path == '\\' || *guest_path == '/')
-    guest_path++;
-  for (index = 0; guest_path[index] && index + 1 < sizeof(relative); ++index)
-    relative[index] = guest_path[index] == '\\' ? '/' : guest_path[index];
-  relative[index] = '\0';
-  snprintf(path, sizeof(path), "%s/%s", root, relative);
-  if (resolve_case_insensitive(path, root) &&
-      x2::native::host_stat(path, &status) == 0 && S_ISREG(status.st_mode))
+  /* A pack stands in for the install, so only for a path that is in it. */
+  GuestPath wanted = x2::native::guest_path_of(guest_path);
+  if (wanted.root != GuestRoot::Install)
+    return NULL;
+  const char *path = host_path_under(root, wanted.relative.c_str());
+  if (x2::native::host_stat(path, &status) == 0 && S_ISREG(status.st_mode))
     return path;
-  for (index = 0; relative[index]; ++index)
-    if (relative[index] >= 'A' && relative[index] <= 'Z')
-      relative[index] = (char)(relative[index] + 32);
-  snprintf(path, sizeof(path), "%s/%s", root, relative);
-  return resolve_case_insensitive(path, root) &&
-                 x2::native::host_stat(path, &status) == 0 &&
-                 S_ISREG(status.st_mode)
+  for (char &c : wanted.relative)
+    c = (char)tolower((unsigned char)c);
+  path = host_path_under(root, wanted.relative.c_str());
+  return x2::native::host_stat(path, &status) == 0 && S_ISREG(status.st_mode)
              ? path
              : NULL;
 }
@@ -344,7 +372,9 @@ static const char *asset_replacement(const char *guest_path) {
 }
 
 const char *k32_open_path(const char *guest_path, int for_write) {
-  const char *replacement = for_write ? NULL : asset_replacement(guest_path);
+  if (for_write)
+    return win_path_to_write(guest_path);
+  const char *replacement = asset_replacement(guest_path);
   return replacement ? replacement : win_path(guest_path);
 }
 

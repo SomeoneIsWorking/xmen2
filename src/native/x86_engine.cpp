@@ -303,6 +303,7 @@ EngineRunOutcome run_guest(volatile EngineRun *run) {
  */
 __attribute__((noinline)) void run_setjmps(volatile EngineRun *run) {
   X86pCpu *cpu = run->cpu;
+  const unsigned frame = x86_setjmp_frame_enter();
   do {
     /* The jump-buffer owner restores its saved continuation. */
     int rc;
@@ -322,6 +323,7 @@ __attribute__((noinline)) void run_setjmps(volatile EngineRun *run) {
                         cpu->reg[kX86pEsp]);
     }
   } while (run_guest(run) == kEngineRunSetjmp);
+  x86_setjmp_frame_leave(frame);
 }
 
 /* noinline above keeps the setjmp out of this frame and engine_call's. */

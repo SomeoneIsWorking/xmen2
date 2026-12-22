@@ -139,6 +139,18 @@ static void check_keyboard_profile_restore(const char *path) {
   CHECK(memcmp(&settings, &loaded, sizeof settings) == 0);
 }
 
+static void check_lan_games(const char *path) {
+  x2::config::Settings settings;
+  char why[256];
+  settings_defaults(&settings);
+  CHECK(settings.lan_games == 1);
+  settings.lan_games = 0;
+  CHECK(settings_save(&settings, path, why, sizeof why));
+  settings.lan_games = 1;
+  CHECK(settings_load(&settings, path, why, sizeof why) &&
+        settings.lan_games == 0);
+}
+
 static void check_extraction_revive(const char *path) {
   x2::config::Settings saved, loaded, untouched;
   char why[256];
@@ -315,6 +327,7 @@ int main(int argc, char **argv) {
   CHECK(strstr(why, ":1") != NULL);
   check_hud_configuration(path);
   check_extraction_revive(path);
+  check_lan_games(path);
   check_controller_change_keeps_other_controller();
   check_displaced_device_takes_vacated_seat();
   check_keyboard_profile_restore(path);

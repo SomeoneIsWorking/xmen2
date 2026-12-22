@@ -29,6 +29,7 @@
 #include "d3d8_caps.h"
 #include "../native/x2_log.h"
 #include "d3d8_caps_fields.h"
+#include "d3d8_draw_range.h"
 #include "d3d8_state.h"
 
 #include <stdio.h>
@@ -273,7 +274,7 @@ void d3d8_caps_fill(D3DCAPS8 *c, uint32_t adapter, uint32_t devtype,
   c->MaxVertexBlendMatrixIndex = 0;
 
   c->MaxPointSize = f(64.0f);
-  c->MaxPrimitiveCount = 0x000FFFFFu;
+  c->MaxPrimitiveCount = x2::d3d8::D3D8_PRIMITIVES_MAX;
   c->MaxVertexIndex = 0x00FFFFFFu;
   c->MaxStreams = 16;
   c->MaxStreamStride = 256;

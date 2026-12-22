@@ -228,7 +228,7 @@ if(NOT EMSCRIPTEN)
 endif()
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG 893482271e0573d18e646da4e732f3f0e179b03c
+    GIT_TAG f57c7d2820fa24bf40dda6e279a2f55d278d32d5
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(lucent)
 
@@ -560,6 +560,12 @@ target_include_directories(test_d3d8_index_max PRIVATE src/d3d8 src/gpu
                            src/native src/runtime/x86_abi)
 add_test(NAME d3d8_index_max COMMAND test_d3d8_index_max)
 
+add_executable(test_d3d8_texture_layout tests/test_d3d8_texture_layout.cpp
+               src/d3d8/d3d8_texture_layout.cpp)
+target_include_directories(test_d3d8_texture_layout PRIVATE src/d3d8 src/gpu
+                           src/native src/runtime/x86_abi)
+add_test(NAME d3d8_texture_layout COMMAND test_d3d8_texture_layout)
+
 add_executable(test_gpu_frame_timing tests/test_gpu_frame_timing.cpp
                src/gpu/gpu_frame_timing.cpp)
 target_include_directories(test_gpu_frame_timing PRIVATE src/gpu)
@@ -624,7 +630,8 @@ add_executable(test_movie_image_layout tests/test_movie_image_layout.cpp
 target_include_directories(test_movie_image_layout PRIVATE src/native)
 add_test(NAME movie_image_layout COMMAND test_movie_image_layout)
 
-add_executable(test_win_path tests/test_win_path.cpp src/native/win_path.cpp)
+add_executable(test_win_path tests/test_win_path.cpp src/native/win_path.cpp
+               src/native/guest_path.cpp)
 target_include_directories(test_win_path PRIVATE src/native src/save)
 target_link_libraries(test_win_path PRIVATE x2_runtime_config)
 target_compile_definitions(test_win_path PRIVATE
@@ -1531,6 +1538,11 @@ add_executable(test_save_directory
 target_include_directories(test_save_directory PRIVATE src/save src/native)
 add_test(NAME save_directory COMMAND test_save_directory)
 
+add_executable(test_save_adoption
+    tests/test_save_adoption.cpp src/save/save_adoption.cpp)
+target_include_directories(test_save_adoption PRIVATE src/save)
+add_test(NAME save_adoption COMMAND test_save_adoption ${CMAKE_BINARY_DIR})
+
 add_executable(test_autosave_policy
     tests/test_autosave_policy.cpp src/save/autosave_policy.cpp)
 target_include_directories(test_autosave_policy PRIVATE src/save)
@@ -1538,11 +1550,6 @@ add_test(NAME autosave_policy COMMAND test_autosave_policy)
 
 add_executable(test_continue_policy
     tests/test_continue_policy.cpp src/save/continue_policy.cpp
-add_executable(test_save_adoption
-    tests/test_save_adoption.cpp src/save/save_adoption.cpp)
-target_include_directories(test_save_adoption PRIVATE src/save)
-add_test(NAME save_adoption COMMAND test_save_adoption ${CMAKE_BINARY_DIR})
-
     src/save/save_catalog.cpp)
 target_include_directories(test_continue_policy PRIVATE src/save)
 add_test(NAME continue_policy COMMAND test_continue_policy)
@@ -2147,6 +2154,7 @@ set(X2_NATIVE_SOURCES
     src/input/transient_controller_assignment.cpp
     src/input/input_record.cpp
     src/save/save_catalog.cpp
+    src/save/save_adoption.cpp
     src/save/save_directory.cpp
     src/save/autosave_policy.cpp
     src/save/autosave_storage.cpp
@@ -2154,7 +2162,6 @@ set(X2_NATIVE_SOURCES
     src/save/autosave_format.cpp
     src/save/continue_policy.cpp
     src/save/save_trace.cpp
-    src/save/save_adoption.cpp
     src/save/load_game_menu_policy.cpp
     src/native/autosave_runtime.cpp
     src/native/map_load_runtime.cpp
@@ -2198,6 +2205,7 @@ set(X2_NATIVE_SOURCES
     src/native/kernel32_wait.cpp
     src/native/kernel32_virtual.cpp
     src/native/win_path.cpp
+    src/native/guest_path.cpp
     src/native/advapi32.cpp
     src/native/advapi32_host_store.cpp
     src/native/fault_selftest.cpp
@@ -2430,6 +2438,7 @@ set(X2_NATIVE_SOURCES
     src/d3d8/d3d8_lightlog.cpp
     src/d3d8/d3d8_surface.cpp
     src/d3d8/d3d8_resource.cpp
+    src/d3d8/d3d8_texture_layout.cpp
     src/d3d8/d3d8_texture_luma.cpp
     src/d3d8/d3d8_texture_stage.cpp
     src/d3d8/d3d8_vertex_layout.cpp

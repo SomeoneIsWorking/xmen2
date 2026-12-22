@@ -14,6 +14,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(_WIN32)
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 enum {
   HEAP_BASE = 0x31000000u,
   HEAP_SIZE = 0x01000000u,
@@ -153,6 +160,31 @@ static void check_walk(void) {
   }
 }
 
+/* A block's header is guest memory. One forged to a size no block has must end
+   the run, not index the host's free lists with it. */
+static void check_forged_header(void) {
+#if !defined(_WIN32)
+  fflush(NULL);
+  const pid_t child = fork();
+  if (child == 0) {
+    const struct rlimit no_core = {0, 0};
+    setrlimit(RLIMIT_CORE, &no_core);
+    const uint32_t block = guest_malloc(64u);
+    const uint32_t wall = guest_malloc(64u);
+    const uint32_t size = 0u;
+    memcpy(guest_memory_pointer(block - HEAP_HDR), &size, sizeof size);
+    guest_free(block);
+    guest_free(wall);
+    _exit(0);
+  }
+  int status = 0;
+  if (child < 0 || waitpid(child, &status, 0) != child ||
+      !WIFSIGNALED(status) || WTERMSIG(status) != SIGABRT) {
+    fail("a forged block header was not refused", (uint32_t)status, 0);
+  }
+#endif
+}
+
 int main(void) {
   if (guest_heap_init(HEAP_BASE, HEAP_SIZE) != 0) {
     fprintf(stderr, "FAIL: could not create the arena\n");
@@ -172,6 +204,7 @@ int main(void) {
       g_slots[i].address = 0;
     }
   }
+  check_forged_header();
   uint32_t used, free_, blocks;
   guest_heap_stats(&used, &free_, &blocks);
   if (used != 0u || blocks != 1u || free_ != HEAP_SIZE - HEAP_HDR) {

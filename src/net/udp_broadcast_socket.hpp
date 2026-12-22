@@ -9,7 +9,8 @@
  * and every one of them hears each broadcast -- two port instances on one
  * desk see each other exactly as two machines would. Datagrams go to every
  * LAN the host is on (lan_broadcast.hpp), as the game's own server query
- * does.
+ * does. With the LAN closed (lan_access.hpp) it sends to friends and hears
+ * them, and nothing else on the network.
  *
  * The browser has no UDP: open() refuses there, by name.
  */

@@ -6,6 +6,24 @@
 
 #include <stdint.h>
 
+uint32_t d3d8_element_count(uint32_t prim_type, uint32_t prim_count) {
+  switch (prim_type) {
+  case D3DPT_POINTLIST:
+    return prim_count;
+  case D3DPT_LINELIST:
+    return prim_count * 2u;
+  case D3DPT_LINESTRIP:
+    return prim_count + 1u;
+  case D3DPT_TRIANGLELIST:
+    return prim_count * 3u;
+  case D3DPT_TRIANGLESTRIP:
+  case D3DPT_TRIANGLEFAN:
+    return prim_count + 2u;
+  default:
+    return 0;
+  }
+}
+
 namespace x2::d3d8 {
 
 /*
@@ -33,7 +51,8 @@ namespace x2::d3d8 {
  * and "not verified" must never be filed under "fine".
  */
 static unsigned long g_rng_checked, g_rng_unverifiable, g_rng_bad;
-static uint32_t g_rng_worst_need, g_rng_worst_have;
+static uint64_t g_rng_worst_need;
+static uint32_t g_rng_worst_have;
 
 /*
  * The largest index of a range, by the upload serial of the buffer holding
@@ -89,16 +108,21 @@ uint32_t d3d8_index_max(uint64_t serial, const void *indices, int is32,
 }
 
 int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride) {
-  uint32_t n = d3d8_element_count(req->primitive_type, req->primitive_count);
-  uint32_t have, need = 0, maxi = 0;
-
-  if (!stride || !n)
+  if (req->primitive_count > D3D8_PRIMITIVES_MAX) {
+    x2_log_error("d3d8: a draw of %u primitives -- REFUSED, over the device's "
+                 "%u.\n",
+                 req->primitive_count, D3D8_PRIMITIVES_MAX);
+    return 0;
+  }
+  const uint32_t n =
+      d3d8_element_count(req->primitive_type, req->primitive_count);
+  if (!n)
     return 1; /* nothing this can decide */
-  have = req->vertex_bytes / stride;
+  uint64_t need = 0;
 
   if (req->index_buffer) {
     uint32_t esz = req->index_is_32bit ? 4u : 2u;
-    uint64_t last = (uint64_t)(req->first_index + n) * esz;
+    uint64_t last = ((uint64_t)req->first_index + n) * esz;
     if (!req->index_guest_bytes || last > req->index_bytes) {
       /*
        * FAIL FAST: a draw whose index range cannot be checked is
@@ -122,31 +146,36 @@ int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride) {
                      n);
       return 0;
     }
-    maxi = d3d8_index_max(gpu_buffer_serial(req->index_buffer),
-                          guest_memory_const_pointer(req->index_guest_bytes),
-                          req->index_is_32bit, req->first_index, n);
-    need = req->base_vertex + maxi + 1u;
+    const uint32_t maxi =
+        d3d8_index_max(gpu_buffer_serial(req->index_buffer),
+                       guest_memory_const_pointer(req->index_guest_bytes),
+                       req->index_is_32bit, req->first_index, n);
+    need = (uint64_t)req->base_vertex + maxi + 1u;
   } else {
-    need = req->first_vertex + n;
+    need = (uint64_t)req->first_vertex + n;
   }
+  if (!stride)
+    return 1; /* every index reads the one vertex */
+  const uint32_t have = req->vertex_bytes / stride;
   g_rng_checked++;
   if (need <= have)
     return 1;
 
   g_rng_bad++;
-  if (need - have > g_rng_worst_need - g_rng_worst_have || !g_rng_worst_need) {
+  if (!g_rng_worst_need || need - have > g_rng_worst_need - g_rng_worst_have) {
     g_rng_worst_need = need;
     g_rng_worst_have = have;
   }
   if (g_rng_bad <= 4)
     x2_log_error(
-        "d3d8: a draw would fetch vertex %u from a stream holding %u "
+        "d3d8: a draw would fetch vertex %llu from a stream holding %u "
         "(%u bytes at stride %u) -- REFUSED. primitive type %u, %u "
         "primitive(s), base vertex %u, first index %u. Submitting it "
         "reads outside the buffer, which is how the GPU is made to page "
         "fault.\n",
-        need - 1u, have, req->vertex_bytes, stride, req->primitive_type,
-        req->primitive_count, req->base_vertex, req->first_index);
+        (unsigned long long)(need - 1u), have, req->vertex_bytes, stride,
+        req->primitive_type, req->primitive_count, req->base_vertex,
+        req->first_index);
   return 0;
 }
 
@@ -160,8 +189,8 @@ void d3d8_draw_range_report(void) {
       "readable indices, or indices past the end of their own buffer)\n",
       g_rng_checked, g_rng_bad, g_rng_unverifiable);
   if (g_rng_bad)
-    x2_log_info("          worst: needed vertex %u from a stream of %u\n",
-                g_rng_worst_need - 1u, g_rng_worst_have);
+    x2_log_info("          worst: needed vertex %llu from a stream of %u\n",
+                (unsigned long long)(g_rng_worst_need - 1u), g_rng_worst_have);
   x2_log_info("          index ranges: %lu answered from an earlier scan "
               "of the same upload, %lu scanned\n",
               g_index_max_hits, g_index_max_scans);

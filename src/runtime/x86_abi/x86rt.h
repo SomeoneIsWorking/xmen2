@@ -158,6 +158,10 @@ void x86_guest_call(CPU *C, uint32_t target);
 int x86_setjmp3_thunk(uint32_t addr);
 jmp_buf *x86_setjmp_buf(CPU *C);
 void x86_setjmp_done(CPU *C, int rc);
+/* Around the host frame that takes those setjmps. Once it is left, a buffer
+   recorded in it is no longer jumped to: its stack has other owners. */
+unsigned x86_setjmp_frame_enter(void);
+void x86_setjmp_frame_leave(unsigned frame);
 /*
  * The buffer table gives slots back: a jmp_buf living in a guest heap block
  * that has been freed can no longer be jumped to. That is the ONLY rule -- see

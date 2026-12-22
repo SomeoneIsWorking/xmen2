@@ -93,9 +93,9 @@ int config_override_unset(ConfigOverride variable);
 int config_override_from_name(const char *name, ConfigOverride *variable);
 const char *config_override_name(ConfigOverride variable);
 
-/* The retail CRT/Win32 environment is a guest ABI, not title configuration.
- * Its arbitrary names are isolated here so product subsystems cannot use them
- * as an untyped configuration escape hatch. */
+/* The environment the retail CRT and Win32 calls see: the guest's own, empty
+ * when the game starts. The player's variables are not in it, and nothing the
+ * guest sets reaches this process or a program it starts. */
 using GuestEnvironmentVisitor = void (*)(const char *entry, void *user);
 const char *guest_environment_get(const char *name);
 int guest_environment_set(const char *name, const char *value);

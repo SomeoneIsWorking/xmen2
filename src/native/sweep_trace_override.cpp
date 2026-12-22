@@ -187,7 +187,8 @@ public:
       trace_.hit |= (uint8_t)triangles(first, count);
       return;
     }
-    trace_.axis = trace_.axis + 1 > 2 ? 0 : trace_.axis + 1;
+    /* Unsigned, for an axis the guest left outside the three. */
+    trace_.axis = (uint32_t)trace_.axis + 1u > 2u ? 0 : trace_.axis + 1;
     const uint32_t half = (uint32_t)((int32_t)(count + 1u) >> 1);
     if (sweep_visits_low_child(state_, node, (unsigned)trace_.axis,
                                &trace_.split)) {

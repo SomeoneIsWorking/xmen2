@@ -130,8 +130,8 @@ inline SocketSsize socket_recvfrom(Socket socket, void *buffer, size_t size,
  * Winsock reports a truncated datagram as WSAEMSGSIZE and cannot say how
  * long it was, so it is answered as one byte longer than the buffer. */
 inline SocketSsize socket_recv_datagram(Socket socket, void *buffer,
-                                        size_t size) {
-  const int received = recv(socket, (char *)buffer, (int)size, 0);
+                                        size_t size, struct sockaddr_in *from) {
+  const SocketSsize received = socket_recvfrom(socket, buffer, size, 0, from);
   if (received < 0 && WSAGetLastError() == WSAEMSGSIZE)
     return (SocketSsize)size + 1;
   return received;
@@ -287,11 +287,11 @@ inline SocketSsize socket_recvfrom(Socket socket, void *buffer, size_t size,
 
 /* The size of the next datagram, copied into `buffer` and truncated to it. */
 inline SocketSsize socket_recv_datagram(Socket socket, void *buffer,
-                                        size_t size) {
+                                        size_t size, struct sockaddr_in *from) {
 #ifdef MSG_TRUNC
-  return recv(socket, buffer, size, MSG_TRUNC);
+  return socket_recvfrom(socket, buffer, size, MSG_TRUNC, from);
 #else
-  return recv(socket, buffer, size, 0);
+  return socket_recvfrom(socket, buffer, size, 0, from);
 #endif
 }
 

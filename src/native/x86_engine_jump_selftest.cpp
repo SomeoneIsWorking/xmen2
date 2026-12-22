@@ -72,12 +72,15 @@ int engine_jump_selftest(uint32_t page, uint32_t stack) {
   cpu_reset(&cpu);
   cpu.reg[kX86pEsp] = stack - 4;
   WR32(stack - 4, x2::native::kEngineReturnAddr);
+  const int held = x86_setjmp_live();
   int ok = engine_call(page, &cpu) && cpu.reg[kX86pEax] == 0x12345678 &&
-           cpu.reg[kX86pEsp] == stack;
+           cpu.reg[kX86pEsp] == stack &&
+           /* The call returned, so neither buffer has a frame to resume. */
+           x86_setjmp_live() == held;
   guest_free(env);
   x86_setjmp_reclaim();
   x2_log_info("engine jump selftest: two saved continuations, older buffer "
-              "resumed: %s\n",
+              "resumed, both gone with the call: %s\n",
               ok ? "PASS" : "FAIL");
   return ok;
 }

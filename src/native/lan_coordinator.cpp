@@ -1,5 +1,7 @@
 #include "lan_coordinator.hpp"
 
+#include "../config/settings_store.h"
+#include "../net/lan_access.hpp"
 #include "guest_call.hpp"
 #include "lan_session_director.hpp"
 #include "retail_front_end.hpp"
@@ -60,7 +62,11 @@ const char *phase_name(presence::Phase phase) {
 } // namespace
 
 Coordinator::Coordinator()
-    : presence_(random_instance()), name_(machine_name()) {}
+    : friends_([this](uint16_t port) {
+        return (port == presence::kPort && presence_open_) ||
+               native::winsock_datagram_port_open(port) != 0;
+      }),
+      presence_(random_instance()), name_(machine_name()) {}
 
 void Coordinator::map_loaded(uint32_t map, bool succeeded) {
   if (succeeded && map) {
@@ -83,6 +89,7 @@ void Coordinator::start_presence() {
     set_status("presence off: " + presence_.error());
     return;
   }
+  presence_open_ = true;
   x2_log_info("lan: presence on UDP %u as \"%s\"", presence::kPort,
               name_.c_str());
 }
@@ -265,6 +272,7 @@ const char *Coordinator::join_label() const {
 
 void Coordinator::poll(const CPU &cpu, double now) {
   now_ = now;
+  net::lan_set_open(config::settings_store()->lan_games != 0u);
   if (!started_) {
     start_presence();
   }

@@ -1,6 +1,7 @@
 #include "udp_broadcast_socket.hpp"
 
 #include "friend_route.hpp"
+#include "lan_access.hpp"
 #include "lan_broadcast.hpp"
 
 #ifndef __EMSCRIPTEN__
@@ -97,7 +98,9 @@ bool BroadcastSocket::open(uint16_t port) {
 bool BroadcastSocket::broadcast(std::span<const uint8_t> datagram) {
   std::string query_error;
   bool reached = false;
-  for (const uint32_t destination : lan_broadcast_destinations(query_error)) {
+  for (const uint32_t destination :
+       lan_open() ? lan_broadcast_destinations(query_error)
+                  : std::vector<uint32_t>{}) {
     sockaddr_in to{};
     to.sin_family = AF_INET;
     to.sin_port = htons(port_);
@@ -124,8 +127,12 @@ bool BroadcastSocket::broadcast(std::span<const uint8_t> datagram) {
 }
 
 std::optional<size_t> BroadcastSocket::receive(std::span<uint8_t> buffer) {
-  const x2::native::SocketSsize size = x2::native::socket_recv_datagram(
-      host_socket(socket_), buffer.data(), buffer.size());
+  sockaddr_in from{};
+  x2::native::SocketSsize size = 0;
+  do {
+    size = x2::native::socket_recv_datagram(host_socket(socket_), buffer.data(),
+                                            buffer.size(), &from);
+  } while (size >= 0 && !lan_hears(from.sin_addr.s_addr));
   if (size >= 0) {
     return static_cast<size_t>(size);
   }

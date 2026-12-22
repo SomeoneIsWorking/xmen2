@@ -80,6 +80,12 @@ D3D8IfaceId d3d8_object_iface(const D3D8Object *o);
 
 /* The object at a guest address, or NULL if that address is not one of ours. */
 D3D8Object *d3d8_object_from_guest(uint32_t guest_addr);
+/* The same, for a caller that uses the object as one interface: NULL for any
+   other kind, whose context is a different structure. */
+inline D3D8Object *d3d8_object_from_guest_as(uint32_t guest, D3D8IfaceId id) {
+  D3D8Object *o = d3d8_object_from_guest(guest);
+  return o && d3d8_object_iface(o) == id ? o : nullptr;
+}
 
 /*
  * COM reference counting, kept here rather than in each interface.

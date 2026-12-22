@@ -88,6 +88,8 @@ private:
            const std::optional<net::presence::Announce> &local) const;
   void set_status(std::string text);
 
+  /* The presence socket is open; read by a friend's reader thread. */
+  std::atomic<bool> presence_open_{false};
   net::Friends friends_;
   net::presence::Presence presence_;
   NatNegotiation nat_;

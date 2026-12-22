@@ -72,6 +72,9 @@ public:
   /* A peer silent this long has gone (three missed announcements). */
   static constexpr double kExpirySeconds = 3.5;
 
+  /* Far more games than one network plays; one past them is not listed. */
+  static constexpr size_t kMaxPeers = 64u;
+
   /* Record an Announce. True when the visible list changed. */
   bool heard(uint64_t instance, const Announce &announce, double now);
 

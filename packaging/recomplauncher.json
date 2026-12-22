@@ -131,6 +131,17 @@
         { "label": "Off", "set": { "gameplay.extraction_revive": "off" } }
       ],
       "defaults": { "gameplay.extraction_revive": "free" }
+    },
+    {
+      "id": "lan_games",
+      "label": "LAN Games",
+      "group": "Network",
+      "help": "On, anyone on the same network can see and join your game. Off, only friends joined by code can.",
+      "choices": [
+        { "label": "On", "set": { "network.lan_games": "1" } },
+        { "label": "Off", "set": { "network.lan_games": "0" } }
+      ],
+      "defaults": { "network.lan_games": "1" }
     }
   ],
   "system": {

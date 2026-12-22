@@ -2,6 +2,7 @@
 #include "guest_memory.h"
 #include "pad_glyph_codes.h"
 #include "pad_glyphs.h"
+#include "process_environment.h"
 #include "prompt_glyphs.h"
 #include "prompt_labels.h"
 #include "retail_front_end.hpp"
@@ -195,15 +196,15 @@ int main(int argc, char **argv) {
   host_pad_for_slot[0] = 1; /* guest slot 0 is Xbox-family host pad 1 */
   host_pad_for_slot[1] = 0; /* guest slot 1 is generic host pad 0 */
   if (argc == 2 && strcmp(argv[1], "--disabled") == 0) {
-    x2::config::guest_environment_set("X2_PROMPT_GLYPHS", "0");
-    x2::config::guest_environment_set("X2_PAD_GLYPHS", nullptr);
+    process_environment_set("X2_PROMPT_GLYPHS", "0");
+    process_environment_set("X2_PAD_GLYPHS", nullptr);
     x2::config::runtime_config_init(0, NULL);
     ok = check_call(3, 0x15, 0, 1);
     printf("pad glyph disabled gate: %s\n", ok ? "ok" : "FAIL");
     return ok ? 0 : 1;
   }
 
-  x2::config::guest_environment_set("X2_PROMPT_GLYPHS", "1");
+  process_environment_set("X2_PROMPT_GLYPHS", "1");
   x2::config::runtime_config_init(0, NULL);
   ok = check_call(3, 0x15, 0x80, 0) && /* A */
        check_call(3, 0x1f, 0x86, 0) && /* LT */

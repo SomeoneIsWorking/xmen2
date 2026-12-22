@@ -156,6 +156,9 @@ int winsock_select(WinsockFdSet *read, WinsockFdSet *write,
    none leaves every datagram on the host's network. Not owned. */
 void winsock_set_friends(x2::net::FriendRoute *friends);
 
+/* Any thread: whether a datagram socket of the game's has this port now. */
+int winsock_datagram_port_open(uint16_t port);
+
 /* How many sockets are open, for the shutdown report. */
 unsigned winsock_open_count(void);
 

@@ -1,13 +1,14 @@
 #include "environment.h"
 
+#include "../native/platform_strings.h"
+
+#include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <stdlib.h>
 #include <string.h>
-
-#if !defined(_WIN32)
-extern char **environ;
-#endif
+#include <string>
+#include <vector>
 
 namespace x2::config {
 
@@ -25,13 +26,11 @@ int environment_set(const char *name, const char *value, int overwrite) {
 int environment_unset(const char *name) {
   return _putenv_s(name, "") == 0 ? 0 : -1;
 }
-char **environment_entries() { return _environ; }
 #else
 int environment_set(const char *name, const char *value, int overwrite) {
   return setenv(name, value, overwrite);
 }
 int environment_unset(const char *name) { return unsetenv(name); }
-char **environment_entries() { return environ; }
 #endif
 
 } // namespace
@@ -155,21 +154,53 @@ int config_override_from_name(const char *name, ConfigOverride *variable) {
   return 0;
 }
 
+namespace {
+
+/* NAME=VALUE, the way both ABIs hand them out. */
+std::vector<std::string> &guest_environment() {
+  static std::vector<std::string> entries;
+  return entries;
+}
+
+/* Windows compares names without case. */
+std::vector<std::string>::iterator guest_environment_find(const char *name) {
+  const size_t length = strlen(name);
+  std::vector<std::string> &entries = guest_environment();
+  return std::find_if(entries.begin(), entries.end(),
+                      [name, length](const std::string &entry) {
+                        return entry.size() > length && entry[length] == '=' &&
+                               strncasecmp(entry.c_str(), name, length) == 0;
+                      });
+}
+
+} // namespace
+
 const char *guest_environment_get(const char *name) {
-  return name ? getenv(name) : NULL;
+  if (!name || !name[0])
+    return NULL;
+  const auto entry = guest_environment_find(name);
+  return entry == guest_environment().end()
+             ? NULL
+             : entry->c_str() + strlen(name) + 1u;
 }
 
 int guest_environment_set(const char *name, const char *value) {
-  if (!name || !name[0])
+  if (!name || !name[0] || strchr(name, '='))
     return -1;
-  return value ? environment_set(name, value, 1) : environment_unset(name);
+  std::vector<std::string> &entries = guest_environment();
+  const auto entry = guest_environment_find(name);
+  if (entry != entries.end())
+    entries.erase(entry);
+  if (value && value[0])
+    entries.push_back(std::string(name) + "=" + value);
+  return 0;
 }
 
 void guest_environment_visit(GuestEnvironmentVisitor visitor, void *user) {
   if (!visitor)
     return;
-  for (char **entry = environment_entries(); entry && *entry; ++entry)
-    visitor(*entry, user);
+  for (const std::string &entry : guest_environment())
+    visitor(entry.c_str(), user);
 }
 
 } // namespace x2::config

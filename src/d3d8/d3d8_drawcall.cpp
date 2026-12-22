@@ -292,24 +292,6 @@ static int fan_expand(const D3D8DrawRequest *req, GpuDraw *out) {
   return 1;
 }
 
-uint32_t d3d8_element_count(uint32_t prim_type, uint32_t prim_count) {
-  switch (prim_type) {
-  case D3DPT_POINTLIST:
-    return prim_count;
-  case D3DPT_LINELIST:
-    return prim_count * 2u;
-  case D3DPT_LINESTRIP:
-    return prim_count + 1u;
-  case D3DPT_TRIANGLELIST:
-    return prim_count * 3u;
-  case D3DPT_TRIANGLESTRIP:
-  case D3DPT_TRIANGLEFAN:
-    return prim_count + 2u;
-  default:
-    return 0;
-  }
-}
-
 /*
  * X2_FRAME_TABLE=1 -- every draw of one gameplay frame, and WHERE ON SCREEN it
  * lands.

@@ -56,6 +56,10 @@ bool PeerTable::heard(uint64_t instance, const Announce &announce, double now) {
         return peer.instance == instance;
       });
   if (known == peers_.end()) {
+    /* The sender names itself, so a network can invent instances. */
+    if (peers_.size() >= kMaxPeers) {
+      return false;
+    }
     peers_.push_back({instance, announce, now});
     return true;
   }

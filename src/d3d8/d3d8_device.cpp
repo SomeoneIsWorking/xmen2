@@ -19,6 +19,7 @@
 #include "d3d8_com.h"
 #include "d3d8_device.h"
 #include "d3d8_device_bindings.h"
+#include "d3d8_draw_range.h"
 #include "d3d8_drawcall.h"
 #include "d3d8_host.h"
 #include "d3d8_lightlog.h"
@@ -360,14 +361,14 @@ static void dev_GetRenderTarget(D3D8Object *self, CPU *C) {
 
 static void dev_SetRenderTarget(D3D8Object *self, CPU *C) {
   uint32_t rt = d3d8_arg(C, 0), ds = d3d8_arg(C, 1);
-  D3D8Object *rt_obj = rt ? d3d8_object_from_guest(rt) : NULL;
-  D3D8Object *ds_obj = ds ? d3d8_object_from_guest(ds) : NULL;
+  D3D8Object *rt_obj = d3d8_object_from_guest_as(rt, D3D8_IF_IDirect3DSurface8);
+  D3D8Object *ds_obj = d3d8_object_from_guest_as(ds, D3D8_IF_IDirect3DSurface8);
 
   (void)self;
-  if (rt && !rt_obj) {
-    x2_log_error("d3d8: SetRenderTarget was given 0x%08x, which is not "
-                 "a surface this host made.\n",
-                 rt);
+  if ((rt && !rt_obj) || (ds && !ds_obj)) {
+    x2_log_error("d3d8: SetRenderTarget was given 0x%08x and 0x%08x, "
+                 "not both surfaces this host made.\n",
+                 rt, ds);
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
@@ -1313,55 +1314,27 @@ static void up_vertices_destroy(void) {
   g_up_capacity = 0;
 }
 
-static int primitive_vertices(uint32_t prim, uint32_t count, uint32_t *out) {
-  uint64_t n;
-  switch (prim) {
-  case D3DPT_POINTLIST:
-    n = count;
-    break;
-  case D3DPT_LINELIST:
-    n = (uint64_t)count * 2u;
-    break;
-  case D3DPT_LINESTRIP:
-    n = (uint64_t)count + 1u;
-    break;
-  case D3DPT_TRIANGLELIST:
-    n = (uint64_t)count * 3u;
-    break;
-  case D3DPT_TRIANGLESTRIP:
-  case D3DPT_TRIANGLEFAN:
-    n = (uint64_t)count + 2u;
-    break;
-  default:
-    x2_log_error("d3d8: DrawPrimitiveUP primitive type %u is outside "
-                 "D3D8's 1..6 range.\n",
-                 prim);
-    return 0;
-  }
-  if (n > UINT32_MAX) {
-    x2_log_error("d3d8: DrawPrimitiveUP vertex count overflow for %u "
-                 "primitive(s) of type %u.\n",
-                 count, prim);
-    return 0;
-  }
-  *out = (uint32_t)n;
-  return 1;
-}
-
 static void dev_DrawPrimitiveUP(D3D8Object *self, CPU *C) {
   uint32_t prim = d3d8_arg(C, 0), count = d3d8_arg(C, 1);
   uint32_t data_guest = d3d8_arg(C, 2);
-  const void *data = d3d8_guest_ptr(data_guest, "inline vertex data");
-  uint32_t stride = d3d8_arg(C, 3), vertices, bytes;
+  uint32_t stride = d3d8_arg(C, 3);
   D3D8DrawRequest req;
   GpuDraw gd;
   (void)self;
-  if (!data || !stride || !primitive_vertices(prim, count, &vertices) ||
-      vertices > UINT32_MAX / stride) {
+  const uint64_t bytes_needed =
+      count <= x2::d3d8::D3D8_PRIMITIVES_MAX
+          ? (uint64_t)d3d8_element_count(prim, count) * stride
+          : 0;
+  const void *data =
+      bytes_needed ? guest_memory_span(data_guest, bytes_needed) : NULL;
+  if (!data) {
+    x2_log_error("d3d8: DrawPrimitiveUP of %u primitive(s) of type %u at "
+                 "0x%08x, stride %u -- REFUSED.\n",
+                 count, prim, data_guest, stride);
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
-  bytes = vertices * stride;
+  const uint32_t bytes = (uint32_t)bytes_needed;
   if (bytes > g_up_capacity) {
     if (g_up_vertices)
       gpu_buffer_destroy(g_up_vertices);

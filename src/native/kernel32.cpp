@@ -26,6 +26,7 @@
 #include "guest_heap.h"
 #include "guest_layout.h"
 #include "guest_memory.h"
+#include "guest_path.h"
 #include "host_dir_cache.h"
 #include "igvk_ark.h"
 #include "kernel32_handles.h"
@@ -476,7 +477,8 @@ void k32_critsec_report(void) {
 void imp_KERNEL32_CreateFileA(CPU *C) {
   uint32_t access_ = A(1), disp = A(4), h;
   const char *guest_name = ACS(0);
-  int wr = (A(1) & GENERIC_WRITE) != 0;
+  /* Every other disposition makes or empties the file, whatever the access. */
+  int wr = (A(1) & GENERIC_WRITE) != 0 || disp != OPEN_EXISTING;
   int repl = k32_open_replaced(guest_name, wr);
   const char *path = k32_open_path(guest_name, wr);
   int flags = (access_ & GENERIC_WRITE) ? O_RDWR : O_RDONLY;
@@ -1162,7 +1164,7 @@ void imp_KERNEL32_GetFileAttributesA(CPU *C) {
 }
 
 void imp_KERNEL32_DeleteFileA(CPU *C) {
-  const char *g = ACS(0), *p = win_path(g);
+  const char *g = ACS(0), *p = win_path_to_write(g);
   int ok = x2::native::host_unlink(p) == 0;
   host_dir_forget_for(p);
   if (!ok)
@@ -1172,21 +1174,18 @@ void imp_KERNEL32_DeleteFileA(CPU *C) {
 }
 
 void imp_KERNEL32_CreateDirectoryA(CPU *C) {
-  const char *g = ACS(0), *p = win_path(g);
+  const char *g = ACS(0);
+  if (x2::native::guest_path_is_drive(g)) { /* the first step of a tree */
+    g_last_error = ERROR_ALREADY_EXISTS;
+    ret_std(C, 0, 2);
+    return;
+  }
+  const char *p = win_path_to_write(g);
   int ok = x2::native::host_mkdir(p, 0777) == 0;
   host_dir_forget_for(p);
   if (!ok) {
-    /*
-     * The LAST ERROR is the whole answer here, not the return value.
-     *
-     * CreateDirectory returns FALSE for a directory that already exists --
-     * on Windows too -- and every caller that creates a tree distinguishes
-     * that from a real failure by ERROR_ALREADY_EXISTS. Leaving the last
-     * error at whatever it happened to be makes "the directory is already
-     * there" read as "the directory could not be made", which is a save
-     * path that reports itself as broken on every run after the first
-     * (issue #39).
-     */
+    /* FALSE for a directory already there, as on Windows; a caller making a
+       tree tells that from a failure by ERROR_ALREADY_EXISTS (issue #39). */
     g_last_error = errno == EEXIST   ? ERROR_ALREADY_EXISTS
                    : errno == ENOENT ? ERROR_PATH_NOT_FOUND
                                      : ERROR_ACCESS_DENIED;
@@ -1195,7 +1194,7 @@ void imp_KERNEL32_CreateDirectoryA(CPU *C) {
   ret_std(C, (uint32_t)ok, 2);
 }
 void imp_KERNEL32_RemoveDirectoryA(CPU *C) {
-  const char *path = win_path(ACS(0));
+  const char *path = win_path_to_write(ACS(0));
   int ok = x2::native::host_rmdir(path) == 0;
   host_dir_forget_for(path);
   ret_std(C, (uint32_t)ok, 1);
@@ -2312,8 +2311,7 @@ static void copy_environment_entry(const char *entry, void *user) {
 }
 
 /* GetEnvironmentStrings: NUL-separated NAME=VALUE, terminated by an empty
- * string. Guest-visible environment enumeration is isolated behind the CRT
- * compatibility boundary rather than exposing process globals here. */
+ * string. */
 static uint32_t env_block(void) {
   static uint32_t p;
   EnvironmentBlockBuilder builder = {.total = 1u};
@@ -2365,7 +2363,7 @@ void imp_KERNEL32_SetEnvironmentVariableA(CPU *C) {
      handing out an environment that disagrees with the guest CRT view. */
   if (rc == 0)
     x2_log_error("kernel32: SetEnvironmentVariableA(\"%s\") changed the "
-                 "host environment; any environment BLOCK already handed "
+                 "guest environment; any environment BLOCK already handed "
                  "to the guest still holds the old value.\n",
                  name);
   ret_std(C, rc == 0 ? 1u : 0u, 2);

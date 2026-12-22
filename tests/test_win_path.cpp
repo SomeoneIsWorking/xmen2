@@ -1,4 +1,5 @@
 #include "environment.h"
+#include "process_environment.h"
 #include "runtime_cvars.h"
 #include "win_path.h"
 
@@ -34,6 +35,68 @@ static void make_file(const char *path) {
   }
 }
 
+/* Every spelling of a file that is not the game's comes back as no path. The
+   files are there: the folder above the root, the port's own settings beside
+   the saves, and the same settings reached through the install, which holds the
+   save folder here. */
+static int hostile_paths(void) {
+  static const char *const never[] = {
+      "S:\\x2native.conf",
+      "s:/X2NATIVE.CONF",
+      "S:\\",
+      "S:",
+      "S:\\Activision\\..\\x2native.conf",
+      "S:\\Activision\\X\\../..//x2native.conf",
+      "S:\\Activision\\.. \\x2native.conf",
+      "S:\\Activision\\...\\x2native.conf",
+      "S:\\Activision:x2native.conf",
+      "S:\\ActivisionX\\slot.dat",
+      "S:\\Activision\\NUL",
+      "S:\\Activision\\com1.dat",
+      "S:\\Activision\\slot.dat:stream",
+      "C:\\saves\\x2native.conf",
+      "Data\\..\\SAVES\\x2native.conf",
+      "C:\\C:\\Windows",
+      "\\\\.\\con",
+  };
+  int failures = 0;
+  make_file(X2_TEST_WIN_PATH_ROOT "/saves/x2native.conf");
+  for (const char *path : never) {
+    if (*win_path(path) || *win_path_to_write(path) ||
+        *k32_open_path(path, 0) || *k32_open_path(path, 1)) {
+      printf("  \"%s\" reached \"%s\"\n", path, win_path(path));
+      failures++;
+    }
+  }
+
+  /* ".." stops at the root it started from, however many there are. */
+  static const char *const inside[] = {
+      "..\\..\\..\\etc\\passwd",
+      "C:\\..\\etc\\passwd",
+      "/etc/passwd",
+      "\\\\server\\..\\..\\etc\\passwd",
+      "Z:/Data/../../etc/passwd",
+      "Data\\..\\..\\etc/./passwd",
+  };
+  for (const char *path : inside) {
+    if (strcmp(win_path(path), X2_TEST_WIN_PATH_ROOT "/etc/passwd") != 0) {
+      printf("  \"%s\" reached \"%s\"\n", path, win_path(path));
+      failures++;
+    }
+    /* The install is read, never written. */
+    failures += *win_path_to_write(path) != 0;
+  }
+  failures += *win_path_to_write("Data\\Foo.SFD") != 0;
+  failures += *k32_open_path("C:\\Data\\Foo.SFD", 1) != 0;
+
+  /* A name longer than any host path is none, not its first part. */
+  static char longest[4000];
+  memset(longest, 'a', sizeof longest - 1);
+  failures += *win_path(longest) != 0;
+  unlink(X2_TEST_WIN_PATH_ROOT "/saves/x2native.conf");
+  return failures;
+}
+
 int main(void) {
   const char *root = X2_TEST_WIN_PATH_ROOT;
   char expected[1024];
@@ -57,9 +120,9 @@ int main(void) {
   failures += mkdir(X2_TEST_WIN_PATH_ROOT "/saves", 0700) != 0;
   make_file(X2_TEST_WIN_PATH_ROOT "/Data/Foo.SFD");
   make_file(X2_TEST_WIN_PATH_ROOT "/pack/movies/cine01.sfd");
-  x2::config::guest_environment_set("GAME_PC_DIR", root);
-  x2::config::guest_environment_set("X2_ASSETS", X2_TEST_WIN_PATH_ROOT "/pack");
-  x2::config::guest_environment_set("X2_SHOT_AFTER_FILE", "cine01");
+  process_environment_set("GAME_PC_DIR", root);
+  process_environment_set("X2_ASSETS", X2_TEST_WIN_PATH_ROOT "/pack");
+  process_environment_set("X2_SHOT_AFTER_FILE", "cine01");
   snprintf(actual, sizeof(actual), "%s", win_path("C:\\data\\foo.sfd"));
   failures += access(actual, F_OK) != 0;
   failures += strstr(actual, "/Data/Foo.SFD") == NULL;
@@ -71,9 +134,13 @@ int main(void) {
   failures += k32_file_gate_open();
   k32_open_note("Movies\\CINE01.SFD", 1, 1, actual);
   failures += !k32_file_gate_open() || g_save_notes != 1;
-  snprintf(expected, sizeof(expected), "%s/saves/slot.dat", root);
-  snprintf(actual, sizeof(actual), "%s", win_path("S:\\slot.dat"));
+  snprintf(expected, sizeof(expected), "%s/saves/Activision/slot.dat", root);
+  snprintf(actual, sizeof(actual), "%s", win_path("S:\\Activision\\slot.dat"));
   failures += strcmp(actual, expected) != 0;
+  snprintf(actual, sizeof(actual), "%s",
+           win_path_to_write("s:/x/../Activision/A/../slot.dat"));
+  failures += strcmp(actual, expected) != 0;
+  failures += hostile_paths();
   /*
    * The directory cache, in the only two states that matter.
    *

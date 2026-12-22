@@ -10,6 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 namespace x2::native {
 
 /* ---- the format walker -------------------------------------------------
@@ -60,6 +64,56 @@ static int msvcr71_printf_other(char ch) {
                             ch);
 }
 
+/* The guest buffer a printf fills: counts everything, stores what fits. */
+struct FormatOutput {
+  char *out;
+  size_t cap;
+  size_t used = 0;
+
+  void put(const char *text, size_t n) {
+    if (used + 1 < cap) {
+      memcpy(out + used, text, std::min(n, cap - 1 - used));
+    }
+    used += n;
+  }
+  void put(char ch) { put(&ch, 1); }
+};
+
+/* One directive through the host's snprintf. Most fit the stack buffer; a long
+   %s or a wide field is formatted again into one of its own length. */
+template <class T>
+static bool put_directive(FormatOutput &to, const char *spec, T value) {
+  char fixed[512];
+  const int n = snprintf(fixed, sizeof fixed, spec, value);
+  if (n < 0) {
+    return false;
+  }
+  if ((size_t)n < sizeof fixed) {
+    to.put(fixed, (size_t)n);
+    return true;
+  }
+  std::vector<char> whole((size_t)n + 1u);
+  const int again = snprintf(whole.data(), whole.size(), spec, value);
+  if (again < 0) {
+    return false;
+  }
+  to.put(whole.data(), std::min((size_t)again, whole.size() - 1u));
+  return true;
+}
+
+/* A width or precision, from the format or from the argument list. The digits
+   are bounded because spec is: 9 of them already exceed any real field. */
+static int spec_number(char *spec, int si, const char **p) {
+  int digits = 0;
+  while (**p >= '0' && **p <= '9') {
+    if (digits++ < 9) {
+      spec[si++] = **p;
+    }
+    ++*p;
+  }
+  return si;
+}
+
 /*
  * Returns the length that WOULD have been written (snprintf semantics), and
  * writes at most cap bytes including the NUL. MSVC's _snprintf family differs
@@ -67,8 +121,7 @@ static int msvcr71_printf_other(char ch) {
  * so the callers below adjust rather than this doing it two ways.
  */
 int guest_vformat(char *out, size_t cap, const char *fmt, uint32_t va) {
-  size_t used = 0;
-  char spec[64], tmp[512];
+  FormatOutput to{out, cap};
   const char *p = fmt;
   g_vfmt_va = va;
   if (!fmt) {
@@ -76,38 +129,47 @@ int guest_vformat(char *out, size_t cap, const char *fmt, uint32_t va) {
     return -1;
   }
   while (*p) {
-    int n = 0, si = 0, star_w = 0, star_p = 0, lng = 0;
+    /* '%', 8 flags, a signed width, '.', a precision, "ll", the type. */
+    char spec[48];
+    int si = 0, flags = 0, lng = 0;
+    bool ok = true;
     if (*p != '%') {
-      if (used + 1 < cap)
-        out[used] = *p;
-      used++;
-      p++;
+      const size_t literal = strcspn(p, "%");
+      to.put(p, literal);
+      p += literal;
       continue;
     }
     spec[si++] = *p++; /* '%' */
     if (*p == '%') {
-      if (used + 1 < cap)
-        out[used] = '%';
-      used++;
-      p++;
+      to.put(*p++);
       continue;
     }
-    while (*p && strchr("-+ #0", *p) && si < 40)
-      spec[si++] = *p++; /* flags */
-    if (*p == '*') {
-      star_w = 1;
+    while (*p && strchr("-+ #0", *p)) {
+      if (flags++ < 8) {
+        spec[si++] = *p;
+      }
       p++;
-    } else
-      while (*p >= '0' && *p <= '9' && si < 40)
-        spec[si++] = *p++; /* width */
+    }
+    if (*p == '*') {
+      p++;
+      si +=
+          snprintf(spec + si, sizeof spec - (size_t)si, "%d", (int)va_dword());
+    } else {
+      si = spec_number(spec, si, &p);
+    }
     if (*p == '.') {
-      spec[si++] = *p++;
+      p++;
       if (*p == '*') {
-        star_p = 1;
+        const int precision = (int)va_dword();
         p++;
-      } else
-        while (*p >= '0' && *p <= '9' && si < 50)
-          spec[si++] = *p++;
+        /* A negative one counts as absent. */
+        if (precision >= 0) {
+          si += snprintf(spec + si, sizeof spec - (size_t)si, ".%d", precision);
+        }
+      } else {
+        spec[si++] = '.';
+        si = spec_number(spec, si, &p);
+      }
     }
     /* length modifiers; MSVC also spells 64-bit as I64 */
     if (p[0] == 'I' && p[1] == '6' && p[2] == '4') {
@@ -116,39 +178,25 @@ int guest_vformat(char *out, size_t cap, const char *fmt, uint32_t va) {
     } else if (p[0] == 'l' && p[1] == 'l') {
       lng = 2;
       p += 2;
-    } else if (*p == 'l' || *p == 'L') {
-      lng = (*p == 'L') ? 3 : 1;
-      p++;
-    } else if (*p == 'h') {
-      lng = -1;
+    } else if (*p == 'l' || *p == 'L' || *p == 'h') {
       p++;
     }
-    if (star_w) {
-      int w = (int)va_dword();
-      si += snprintf(spec + si, sizeof spec - si, "%d", w);
+    const char type = *p;
+    if (lng == 2 && type && strchr("diuxXo", type)) {
+      spec[si++] = 'l';
+      spec[si++] = 'l';
     }
-    if (star_p) {
-      int pr = (int)va_dword();
-      si += snprintf(spec + si, sizeof spec - si, ".%d", pr);
-    }
-    switch (*p) {
+    spec[si++] = type;
+    spec[si] = 0;
+    switch (type) {
     case 'd':
     case 'i':
     case 'u':
     case 'x':
     case 'X':
     case 'o':
-      if (lng == 2) {
-        spec[si++] = 'l';
-        spec[si++] = 'l';
-        spec[si++] = *p;
-        spec[si] = 0;
-        n = snprintf(tmp, sizeof tmp, spec, (long long)va_qword());
-      } else {
-        spec[si++] = *p;
-        spec[si] = 0;
-        n = snprintf(tmp, sizeof tmp, spec, (int)va_dword());
-      }
+      ok = lng == 2 ? put_directive(to, spec, (long long)va_qword())
+                    : put_directive(to, spec, (int)va_dword());
       break;
     case 'f':
     case 'F':
@@ -156,65 +204,101 @@ int guest_vformat(char *out, size_t cap, const char *fmt, uint32_t va) {
     case 'E':
     case 'g':
     case 'G':
-      spec[si++] = *p;
-      spec[si] = 0;
-      n = snprintf(tmp, sizeof tmp, spec, va_double());
+      ok = put_directive(to, spec, va_double());
       break;
     case 'c':
-      spec[si++] = 'c';
-      spec[si] = 0;
-      n = snprintf(tmp, sizeof tmp, spec, (int)(va_dword() & 0xFF));
+      ok = put_directive(to, spec, (int)(va_dword() & 0xFF));
       break;
     case 'p':
-      spec[si++] = 'p';
-      spec[si] = 0;
-      n = snprintf(tmp, sizeof tmp, spec, (void *)(uintptr_t)va_dword());
+      ok = put_directive(to, spec, (void *)(uintptr_t)va_dword());
       break;
     case 's': {
-      uint32_t sp = va_dword();
-      spec[si++] = 's';
-      spec[si] = 0;
+      const uint32_t text = va_dword();
       /* A NULL string is printed as MSVC prints it rather than crashing
          the host on a guest bug. */
-      n = snprintf(tmp, sizeof tmp, spec,
-                   sp ? guest_memory_const_pointer(sp) : "(null)");
+      ok = put_directive(to, spec,
+                         text ? guest_memory_as<const char>(text) : "(null)");
       break;
     }
     default:
-      if (msvcr71_printf_other(*p)) {
+      if (msvcr71_printf_other(type)) {
         /* MSVCR71 drops the pending directive and prints the character
            itself (XMen2.exe's "%s%[%s]%s" relies on this for a literal
            '['). Star arguments were already consumed, as MSVCR71 does. */
-        if (used + 1 < cap)
-          out[used] = *p;
-        used++;
-        p++;
-        continue;
+        to.put(type);
+        break;
       }
       /* Refuse: see the header comment. The conversion is named so the
          next one can be added deliberately. */
       x2_log_error("crt: format walker met %%%c, which it does not "
                    "implement -- refusing rather than inventing "
                    "output for it\n",
-                   *p ? *p : '?');
+                   type ? type : '?');
       crt_unimpl("_vsnprintf", "unimplemented printf conversion");
       return -1;
     }
-    p++;
-    if (n < 0)
+    if (!ok) {
       return -1;
-    {
-      int i;
-      for (i = 0; i < n; i++) {
-        if (used + 1 < cap)
-          out[used] = tmp[i];
-        used++;
-      }
     }
+    p++;
   }
-  if (cap)
-    out[used < cap ? used : cap - 1] = 0;
-  return (int)used;
+  if (cap) {
+    out[std::min(to.used, cap - 1u)] = 0;
+  }
+  return (int)to.used;
+}
+
+/* No input is this long, and a width at the limit times ten still fits. */
+constexpr int kScanWidthLimit = 100000000;
+
+/* The characters a scanset, `%[abc]` or `%[^\n]`, accepts. `]` is a member
+   right after `[` or `[^`; `end` is the closing one, NULL without one. */
+struct ScanSet {
+  bool has[256] = {};
+  const char *end = NULL;
+};
+
+static ScanSet parse_scan_set(const char *q) {
+  ScanSet set;
+  const bool negated = *q == '^';
+  if (negated)
+    q++;
+  const char *const first = q;
+  while (*q && (*q != ']' || q == first)) {
+    unsigned low = (unsigned char)*q, high = low;
+    if (q[1] == '-' && q[2] && q[2] != ']') {
+      high = (unsigned char)q[2];
+      q += 2;
+    }
+    if (high < low)
+      std::swap(low, high);
+    for (; low <= high; low++)
+      set.has[low] = true;
+    q++;
+  }
+  if (*q == ']')
+    set.end = q;
+  if (negated)
+    for (bool &member : set.has)
+      member = !member;
+  return set;
+}
+
+/* How many leading characters `accepts` takes, up to `width` when given. */
+template <class Accepts>
+static int scan_run(const char *in, int width, Accepts accepts) {
+  int length = 0;
+  while (in[length] && (!width || length < width) &&
+         accepts((unsigned char)in[length]))
+    length++;
+  return length;
+}
+
+/* Straight from the input to the guest's own buffer: the guest chose its size,
+   and no host buffer stands between for a long input to overrun. */
+static void store_scanned(uint32_t to, const char *text, int length) {
+  memmove(guest_memory_pointer(to), text, (size_t)length);
+  WR8(to + (uint32_t)length, 0);
 }
 
 /* ---- the scanf walker --------------------------------------------------
@@ -234,12 +318,7 @@ int guest_vformat(char *out, size_t cap, const char *fmt, uint32_t va) {
 int guest_vsscanf(const char *in, const char *fmt, uint32_t va) {
   int filled = 0, pos = 0, n;
   const char *p = fmt;
-  /* Large enough for a real scanset: the engine parses identifiers with
-     %[_a-zA-Z0-9./\-] spelled out in full, which is 67 characters. At 64
-     this refused with "unterminated scanset" -- the right refusal for the
-     wrong reason, and it would have been read as a malformed format in the
-     game rather than a small buffer here. */
-  char spec[320];
+  char spec[32];
   if (!in || !fmt) {
     crt_unimpl("sscanf", "the input or format pointer is NULL");
     return -1;
@@ -276,7 +355,7 @@ int guest_vsscanf(const char *in, const char *fmt, uint32_t va) {
         p++;
       }
       while (*p >= '0' && *p <= '9')
-        width = width * 10 + (*p++ - '0');
+        width = std::min(width * 10 + (*p++ - '0'), kScanWidthLimit);
       if (p[0] == 'l' && p[1] == 'l') {
         lng = 2;
         p += 2;
@@ -350,44 +429,22 @@ int guest_vsscanf(const char *in, const char *fmt, uint32_t va) {
         break;
       }
       case 's': {
-        char buf[512];
-        snprintf(spec + si, sizeof spec - si, "s%%n");
-        n = sscanf(in + pos, spec, buf, &consumed);
-        if (n < 1)
+        while (isspace((unsigned char)in[pos]))
+          pos++;
+        const int length = scan_run(
+            in + pos, width, [](unsigned char ch) { return !isspace(ch); });
+        if (!length)
           return filled;
-        pos += consumed;
         if (!suppress) {
-          uint32_t dst = va_dword();
-          memcpy(guest_memory_pointer(dst), buf, strlen(buf) + 1);
+          store_scanned(va_dword(), in + pos, length);
           filled++;
         }
+        pos += length;
         break;
       }
       case '[': {
-        /* A scanset, `%[abc]` or `%[^\n]`. The host's sscanf
-           implements these, so the bracket expression is copied
-           through verbatim -- including the two places where a `]` is
-           a literal member rather than the terminator: immediately
-           after `[` and immediately after `[^`. */
-        char buf[512];
-        const char *q = p + 1;
-        int depth_ok = 0;
-        spec[si++] = '[';
-        if (*q == '^')
-          spec[si++] = *q++;
-        if (*q == ']')
-          spec[si++] = *q++;
-        while (*q && *q != ']') {
-          if (si >= (int)sizeof spec - 8)
-            break;
-          spec[si++] = *q++;
-        }
-        if (*q == ']') {
-          spec[si++] = ']';
-          q++;
-          depth_ok = 1;
-        }
-        if (!depth_ok) {
+        const ScanSet set = parse_scan_set(p + 1);
+        if (!set.end) {
           x2_log_error("crt: scanf walker met an unterminated "
                        "%%[ scanset in format \"%s\" -- "
                        "refusing\n",
@@ -395,17 +452,16 @@ int guest_vsscanf(const char *in, const char *fmt, uint32_t va) {
           crt_unimpl("sscanf", "unterminated scanset");
           return -1;
         }
-        snprintf(spec + si, sizeof spec - si, "%%n");
-        n = sscanf(in + pos, spec, buf, &consumed);
-        if (n < 1)
+        const int length = scan_run(
+            in + pos, width, [&set](unsigned char ch) { return set.has[ch]; });
+        if (!length)
           return filled;
-        pos += consumed;
         if (!suppress) {
-          uint32_t dst = va_dword();
-          memcpy(guest_memory_pointer(dst), buf, strlen(buf) + 1);
+          store_scanned(va_dword(), in + pos, length);
           filled++;
         }
-        p = q - 1; /* the switch advances past *p below */
+        pos += length;
+        p = set.end; /* the switch advances past the ']' below */
         break;
       }
       case 'c': {

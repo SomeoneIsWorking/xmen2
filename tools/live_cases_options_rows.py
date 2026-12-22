@@ -29,7 +29,7 @@ PORT_ROWS = {
     "hud": ["hud layout", "health size", "potion size", "portrait size",
             "edge spacing"],
     "controls": ["touch controls"],
-    "gameplay": ["extraction revive", "start at"],
+    "gameplay": ["extraction revive", "lan games", "start at"],
 }
 
 

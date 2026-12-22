@@ -316,8 +316,8 @@ def case_manual_continue(case: Case) -> None:
     code, body = case.http("/key?name=Return&hold=0.4")
     case.check("Return accepted on the menu", code == 200,
                body.decode(errors="replace").strip())
-    case.check("destination map opened",
-               case.wait_log("/maps/act0/tutorial/tutorial1.pkgb", 300))
+    case.check("the save's map opened",
+               case.wait_log("packages/generated/maps/act", 300))
     time.sleep(25)
     case.shot("after-manual-continue")
     report = case.get_text("/input?controller=0")

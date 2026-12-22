@@ -161,6 +161,18 @@ bool build_native(CPU *C) {
       guest_memory_as<uint8_t>(position), guest_memory_as<uint8_t>(colour),
       RD32(exe::g_AutoMapPositionStride), RD32(exe::g_AutoMapColourStride),
       RD32(exe::g_AutoMapVertexCount),    RD32(exe::g_AutoMapVertexCapacity)};
+  /* The writer steps host pointers by strides the guest chose. */
+  const uint64_t vertices =
+      out.capacity > out.count ? out.capacity - out.count : 0u;
+  constexpr uint64_t kSpace = UINT64_C(1) << 32;
+  if (position + vertices * out.position_stride + sizeof(float[3]) > kSpace ||
+      colour + vertices * out.colour_stride + sizeof(uint32_t) > kSpace) {
+    x2_log_error("automap: %u vertices of %u and %u bytes at 0x%08x and "
+                 "0x%08x are not in guest memory.\n",
+                 out.capacity, out.position_stride, out.colour_stride, position,
+                 colour);
+    std::abort();
+  }
   const uint32_t first = out.count;
   build(mesh, fog, out);
   const uint32_t added = out.count - first;

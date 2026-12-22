@@ -17,6 +17,7 @@
 #include "keycap_labels.h"
 #include "keycap_run.h"
 #include "pad_glyph_codes.h"
+#include "process_environment.h"
 #include "prompt_glyph_atlas.h"
 #include "prompt_glyph_draw.h"
 #include "prompt_glyph_metrics.h"
@@ -211,7 +212,7 @@ int main(void) {
   /* The feature gate caches on first read, so it is set before anything calls
      into the subsystem. Without it the override is inert by design and the
      whole test would pass while measuring nothing. */
-  x2::config::guest_environment_set("X2_PROMPT_GLYPHS", "1");
+  process_environment_set("X2_PROMPT_GLYPHS", "1");
   x2::config::runtime_config_init(0, NULL);
 
   if (guest_memory_init() != 0 ||

@@ -264,13 +264,13 @@ jobs:
             - It is ad-hoc signed rather than notarised, so the first open needs right-click -> Open (or Open Anyway in System Settings -> Privacy & Security).
           - **Windows x86-64**: `X-Men-Legends-II-windows-x86_64.zip`
             - A portable folder: unzip it anywhere and run `X-Men Legends II.exe`. SDL3, FFmpeg and FreeType are linked statically, so nothing has to be installed first (Windows 10 or later). The first launch asks for your PC installation with a Browse dialog and accepts a folder, its `XMen2.exe`, or a ZIP of either.
-            - The package is built and its fault reporter run from the unzipped folder on a Windows runner, but a full game run on real Windows hardware has not been made yet.
           - **Android ARM64 (arm64-v8a)**: `X-Men-Legends-II-arm64-v8a.apk`
             - Storage Access Framework setup and touch controls. Signed with the project's long-lived key, so it installs over any earlier release of the same lineage and keeps your imported game installation. Device performance is not yet measured.
           - **Checksums**: `SHA256SUMS.txt`
 
           ### Platform Notes:
-          - **Windows**: the ZIP is a first release of the native host; it runs the game under Wine on Linux but has not been qualified on real Windows hardware. The 2005 retail release still runs on its own there.
+          - **Windows**: the game was played from this package under Wine on Linux. It has not been tried on real Windows hardware yet.
+          - **Online play**: the people you play with can see your internet address, and two players who are both behind strict routers cannot connect.
           - **No Copyrighted Assets**: These packages contain no game content, audio, textures, or retail code. Supply your own legally obtained PC installation of *X-Men Legends II* (folder or ZIP containing `XMen2.exe` and its original DLLs).
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then

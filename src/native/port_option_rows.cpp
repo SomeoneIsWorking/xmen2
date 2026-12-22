@@ -255,6 +255,8 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
         } else if (key == "extraction_revive") {
           s.extraction_revive = static_cast<x2::config::ExtractionRevive>(
               cycle(static_cast<unsigned>(s.extraction_revive), 3u, direction));
+        } else if (key == "lan_games") {
+          s.lan_games ^= 1u;
         } else if (key == "boot") {
           s.boot_mode = static_cast<x2::config::BootMode>(
               cycle(static_cast<unsigned>(s.boot_mode), 3u, direction));
@@ -380,6 +382,9 @@ std::string port_option_value(const PortOptionRow &row) {
   }
   if (key == "extraction_revive") {
     return x2::config::extraction_revive_label(s.extraction_revive);
+  }
+  if (key == "lan_games") {
+    return s.lan_games ? "On" : "Off";
   }
   if (key == "boot") {
     return x2::config::boot_mode_label(s.boot_mode);

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -37,7 +38,12 @@ public:
     std::size_t friends = 0;
   };
 
-  Friends();
+  // Whether the game has this UDP port open now, asked on a friend's reader
+  // thread for every datagram that friend sends: they reach no other port of
+  // this machine.
+  using GamePort = std::function<bool(std::uint16_t port)>;
+
+  explicit Friends(GamePort game_port);
   ~Friends();
   Friends(const Friends &) = delete;
   Friends &operator=(const Friends &) = delete;

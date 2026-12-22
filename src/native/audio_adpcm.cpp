@@ -19,7 +19,7 @@
 
 #include "x86rt_native.h"
 
-#include <cassert>
+#include <algorithm>
 #include <cstdint>
 
 namespace x2::native {
@@ -67,11 +67,11 @@ void decode_stereo(uint32_t out, uint32_t in, int32_t frames,
 
 int32_t ima_adpcm_step(uint32_t nibble, int32_t *predictor,
                        int32_t *step_index) {
-  assert(*step_index >= 0 && *step_index <= 88);
-  const int32_t step = kStep[*step_index];
+  /* The index comes from guest memory. */
+  const int32_t step = kStep[std::clamp(*step_index, 0, 88)];
   const uint32_t mag = nibble & 7u;
 
-  const int32_t advanced = *step_index + kIndex[mag];
+  const int32_t advanced = std::clamp(*step_index, 0, 88) + kIndex[mag];
   *step_index = advanced < 0 ? 0 : advanced > 88 ? 88 : advanced;
 
   int32_t diff = step >> 3;

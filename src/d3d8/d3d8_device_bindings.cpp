@@ -90,7 +90,12 @@ void d3d8_dev_SetTexture(D3D8Object *self, CPU *C) {
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
-  D3D8Object *obj = bound_candidate(&state->texture[stage], tex);
+  D3D8Object *obj = NULL;
+  if (tex != state->texture[stage]) {
+    obj = d3d8_object_from_guest_as(tex, D3D8_IF_IDirect3DTexture8);
+    if (!obj)
+      obj = d3d8_object_from_guest_as(tex, D3D8_IF_IDirect3DCubeTexture8);
+  }
   if (tex && tex != state->texture[stage] && !obj) {
     x2_log_error("d3d8: SetTexture(%u, 0x%08x) -- that is not a texture "
                  "this host made.\n",
@@ -111,10 +116,13 @@ void d3d8_dev_SetStreamSource(D3D8Object *self, CPU *C) {
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
-  D3D8Object *obj = bound_candidate(&state->stream[stream].guest_ptr, buf);
+  D3D8Object *obj =
+      buf != state->stream[stream].guest_ptr
+          ? d3d8_object_from_guest_as(buf, D3D8_IF_IDirect3DVertexBuffer8)
+          : NULL;
   if (buf && buf != state->stream[stream].guest_ptr && !obj) {
     x2_log_error("d3d8: SetStreamSource was given 0x%08x, which is not "
-                 "a buffer this host made.\n",
+                 "a vertex buffer this host made.\n",
                  buf);
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
@@ -128,10 +136,13 @@ void d3d8_dev_SetIndices(D3D8Object *self, CPU *C) {
   D3D8State *state = d3d8_device_state();
   uint32_t buf = d3d8_arg(C, 0), base = d3d8_arg(C, 1);
   (void)self;
-  D3D8Object *obj = bound_candidate(&state->indices, buf);
+  D3D8Object *obj =
+      buf != state->indices
+          ? d3d8_object_from_guest_as(buf, D3D8_IF_IDirect3DIndexBuffer8)
+          : NULL;
   if (buf && buf != state->indices && !obj) {
-    x2_log_error("d3d8: SetIndices was given 0x%08x, which is not a "
-                 "buffer this host made.\n",
+    x2_log_error("d3d8: SetIndices was given 0x%08x, which is not an "
+                 "index buffer this host made.\n",
                  buf);
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;

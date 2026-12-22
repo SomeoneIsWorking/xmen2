@@ -56,6 +56,11 @@ D3D8Surface *d3d8_surface_of(D3D8Object *o) {
 
 D3D8Object *d3d8_surface_new(D3D8SurfaceKind kind, uint32_t w, uint32_t h,
                              uint32_t format, uint32_t usage, uint32_t pool) {
+  if (w > D3D8_DIMENSION_MAX || h > D3D8_DIMENSION_MAX) {
+    x2_log_error("d3d8: a %ux%u surface -- REFUSED, over %u.\n", w, h,
+                 D3D8_DIMENSION_MAX);
+    return NULL;
+  }
   D3D8Surface *s = (D3D8Surface *)calloc(1, sizeof *s);
   uint32_t bpp = d3d8_format_bpp(format);
 

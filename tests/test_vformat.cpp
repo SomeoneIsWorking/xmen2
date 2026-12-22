@@ -60,6 +60,14 @@ static void eq(const char *what, const char *got, const char *want) {
   }
 }
 
+static void yes(const char *what, bool held) {
+  checks++;
+  if (!held) {
+    fails++;
+    printf("  FAIL %s\n", what);
+  }
+}
+
 /* A stand-in guest argument list: 4-byte slots, doubles taking two. */
 static uint32_t slots[32];
 static int nslots;
@@ -315,6 +323,71 @@ int main(void) {
     }
   }
 
+  /* ---- input a stranger chose ------------------------------------- */
+  /* Text that came over the network reaches both walkers, so no length in it
+     may be one this side assumed. Longer than any host buffer here. */
+  static char longer[8001];
+  memset(longer, 'a', sizeof longer - 1);
+  {
+    static char copied[sizeof longer + 1];
+    static const char *const formats[] = {"%s", "%[a-z]", "%[^\n]"};
+    for (const char *format : formats) {
+      nslots = 0;
+      push_d(gp(copied));
+      memset(copied, '#', sizeof copied);
+      const int r = x2::native::guest_vsscanf(longer, format, va());
+      yes(format,
+          r == 1 && !strcmp(copied, longer) && copied[sizeof longer] == '#');
+    }
+    nslots = 0;
+    push_d(gp(copied));
+    memset(copied, '#', sizeof copied);
+    yes("%5s stores five and a NUL",
+        x2::native::guest_vsscanf(longer, "%5s", va()) == 1 &&
+            !memcmp(copied, "aaaaa\0#", 7));
+    nslots = 0;
+    push_d(gp(copied));
+    yes("a width past an int is only a limit",
+        x2::native::guest_vsscanf("abc", "%99999999999999999999s", va()) == 1 &&
+            !strcmp(copied, "abc"));
+  }
+  {
+    static char whole[sizeof longer + 8];
+    nslots = 0;
+    push_d(gp(longer));
+    yes("a long %s is measured whole and cut to the buffer",
+        x2::native::guest_vformat(out, sizeof out, "%s", va()) == 8000 &&
+            strlen(out) == sizeof out - 1);
+    nslots = 0;
+    push_d(gp(longer));
+    yes("a long %s arrives whole where it fits",
+        x2::native::guest_vformat(whole, sizeof whole, "<%s>", va()) == 8002 &&
+            whole[0] == '<' && !memcmp(whole + 1, longer, 8000) &&
+            !strcmp(whole + 8001, ">"));
+    nslots = 0;
+    push_d(7);
+    yes("a wide field is padding, not memory",
+        x2::native::guest_vformat(whole, sizeof whole, "%6000d", va()) ==
+                6000 &&
+            strspn(whole, " ") == 5999 && !strcmp(whole + 5999, "7"));
+  }
+  nslots = 0;
+  push_d((uint32_t)-700);
+  push_d(2147483647);
+  push_d(gp("x"));
+  yes("star width and precision from the arguments",
+      x2::native::guest_vformat(out, sizeof out, "%*.*s", va()) == 700 &&
+          out[0] == 'x' && out[1] == ' ');
+  nslots = 0;
+  push_d(5);
+  yes("a run of flags and digits longer than any directive",
+      x2::native::guest_vformat(
+          out, sizeof out,
+          "%-----------------------------------------------------------"
+          "-----000000000000000000000000000000000000000000000000000003d|",
+          va()) == 4);
+  eq("  and it still means what it says", out, "5  |");
+
   /* XMen2.exe's own format: MSVCR71 classifies '[' as CH_OTHER, which ends
      the directive and prints the character, so "%[" is a literal '['. */
   nslots = 0;
@@ -365,9 +438,9 @@ void x86_guest_addr_of(uint32_t addr, const char **mod, uint32_t *guest) {
   fprintf(stderr, "test_vformat: x86_guest_addr_of reached\n");
   abort();
 }
-const char *win_path(const char *in) {
+const char *win_path_to_write(const char *in) {
   (void)in;
-  fprintf(stderr, "test_vformat: win_path reached\n");
+  fprintf(stderr, "test_vformat: win_path_to_write reached\n");
   abort();
 }
 const char *x86_native_name_at(uint32_t a) {

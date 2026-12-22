@@ -76,9 +76,10 @@ static void exercise_pages(void) {
   check(guest_memory_init() == 0, "initializes the reserved arena");
   check(guest_memory_init() == 0 && queries == 1 && mappings == 1,
         "initialization queries and reserves once");
-  check(reserved_length == (UINT64_C(1) << 32) + (uint64_t)host_page_size &&
-            guest_memory_window().guard_above == (uint32_t)host_page_size,
-        "reserves one host page above the space and reports it as the guard");
+  check(reserved_length == (UINT64_C(1) << 32) + (UINT64_C(2) << 20) &&
+            guest_memory_window().guard_above == 1u << 20,
+        "reserves 1 MB on either side of the space and reports the upper as "
+        "the guard");
   check(guest_memory_map_fixed(0x80000u, 4096,
                                x2::native::kProtRead |
                                    x2::native::kProtWrite) == 0,

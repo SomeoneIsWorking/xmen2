@@ -82,6 +82,8 @@ D3D8Surface *d3d8_surface_of(D3D8Object *o);
 /* Bytes per pixel for a D3D8 format, or 0 if this host does not know it --
    which is refused at the call site rather than defaulted to 4. */
 uint32_t d3d8_format_bpp(uint32_t format);
+/* The widest a texture or surface is made, past any GPU's own limit. */
+inline constexpr uint32_t D3D8_DIMENSION_MAX = 16384u;
 
 /* How many surfaces exist, for the shutdown report. */
 void d3d8_surface_report(void);

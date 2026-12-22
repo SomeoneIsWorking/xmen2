@@ -2189,6 +2189,10 @@ is the retail "dropped" path); and no run has crossed two physical machines or
 real LAN hardware. Issue [#188](issues/0188-lan-multiplayer-has-no-route-without-gamespy.md)
 holds the recovered flow.
 
+Options > Gameplay > LAN Games says anyone on the same network can join, and
+Off leaves only friends added by code (`src/net/lan_access.hpp`, issue
+[#230](issues/0230-online-play-could-reach-the-players-machine.md)).
+
 ### S026 — friends added by code from the game's own online menu: verified
 
 The online lobby (`campaign_lobby`) has two rows under Host Game and Join
@@ -2255,6 +2259,10 @@ every test with no warnings. Under Wine 11:
 - The `build-windows` job in `release.yml` builds the ZIP on `windows-2025`,
   unzips it and runs `--fault-selftest` from the folder, then publishes it.
   It passed in release run `37798996880`, and the ZIP ships in v0.3.0.
+
+- The v0.5.3 ZIP under Wine 11, started with the install folder as its argument as RecompLauncher
+  starts it, continued a save into `act1/insect/insect2` and drew the level (2026-12-22, issue
+  [#146](issues/0146-native-windows-host-boundary.md)).
 
 The project owner accepts the Wine runs as qualification (2026-10-08); no run
 on Windows hardware has been made. Issue

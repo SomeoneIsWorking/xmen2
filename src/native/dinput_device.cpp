@@ -210,11 +210,11 @@ static void m_SetDataFormat(CPU *C) {
     return;
   }
   d->data_size = RD32(df + 12u);
-  if (!d->data_size) {
-    x2_log_error("DINPUT8: SetDataFormat on the %s declared a zero-byte "
-                 "state. Refusing: GetDeviceState would then fill "
-                 "nothing and the game would read its own stack.\n",
-                 dinput_device_kind_name(d->kind));
+  if (!d->data_size || d->data_size > 272u /* DIJOYSTATE2 */) {
+    x2_log_error("DINPUT8: SetDataFormat on the %s declared a state of %u "
+                 "bytes. Refusing: no device has that.\n",
+                 dinput_device_kind_name(d->kind), d->data_size);
+    d->data_size = 0;
     ret_com(C, DIERR_INVALIDPARAM, 1);
     return;
   }

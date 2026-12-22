@@ -18,6 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <atomic>
+
 /* ---- setjmp / longjmp --------------------------------------------------
  *
  * The host setjmp is NOT taken here. The guest execution boundary records it
@@ -65,6 +67,8 @@ typedef struct {
   CPU regs;    /* the guest register file at the setjmp */
   jmp_buf buf; /* the host frame to resume into */
   uint32_t caller;
+  uint64_t thread; /* the host thread that took it */
+  unsigned frame;  /* its x86_setjmp_frame_enter depth */
   int used;
   int resumable; /* 0 for a buffer recorded by the stub below */
 } JmpSlot;
@@ -79,6 +83,30 @@ static unsigned long g_jmp_reclaimed, g_jmp_taken;
    more than one jmp_buf. */
 static int g_jmp_active = -1;
 static unsigned long g_jmp_resumes;
+
+/* A number no other thread has or ever had, unlike a pthread id. */
+static uint64_t this_thread(void) {
+  static std::atomic<uint64_t> threads;
+  static thread_local const uint64_t mine = ++threads;
+  return mine;
+}
+static thread_local unsigned t_frame;
+
+/* Gives back this thread's buffers taken in frame `first` or a deeper one:
+   those host frames are gone, or are about to be. */
+static void drop_frames_from(unsigned first) {
+  const uint64_t thread = this_thread();
+  for (int i = 0; i < g_jmp_cap; i++)
+    if (g_jmp[i].used && g_jmp[i].thread == thread && g_jmp[i].frame >= first)
+      g_jmp[i].used = 0;
+}
+
+unsigned x86_setjmp_frame_enter(void) { return ++t_frame; }
+
+void x86_setjmp_frame_leave(unsigned frame) {
+  drop_frames_from(frame);
+  t_frame = frame - 1u;
+}
 
 void x86_setjmp_report(void) {
   if (g_jmp_resumes)
@@ -229,6 +257,8 @@ jmp_buf *x86_setjmp_buf(CPU *C) {
   g_jmp[i].env = env;
   g_jmp[i].regs = *C;
   g_jmp[i].caller = RD32(C->reg[kX86pEsp]);
+  g_jmp[i].thread = this_thread();
+  g_jmp[i].frame = t_frame;
   g_jmp[i].used = 1;
   g_jmp[i].resumable = 1;
   /* A marker rather than MSVC's layout: visible in a memory dump, and it
@@ -319,6 +349,8 @@ void imp_MSVCR71__setjmp3(CPU *C) {
   g_jmp[i].env = env;
   g_jmp[i].regs = *C;
   g_jmp[i].caller = RD32(C->reg[kX86pEsp]);
+  g_jmp[i].thread = this_thread();
+  g_jmp[i].frame = t_frame;
   g_jmp[i].used = 1;
   g_jmp[i].resumable = 0;
   if (env)
@@ -338,7 +370,10 @@ void imp_MSVCR71_longjmp(CPU *C) {
     if (g_jmp[i].used && g_jmp[i].env == env)
       slot = i;
 
-  if (slot >= 0 && g_jmp[slot].resumable) {
+  if (slot >= 0 && g_jmp[slot].resumable &&
+      g_jmp[slot].thread == this_thread()) {
+    drop_frames_from(g_jmp[slot].frame + 1u);
+    t_frame = g_jmp[slot].frame;
     /* The guest-call frame that took this setjmp is still on the host stack;
        jumping unwinds every frame between here and it. value 0 must arrive
        as 1, exactly as longjmp specifies. */
@@ -351,13 +386,14 @@ void imp_MSVCR71_longjmp(CPU *C) {
       "this host cannot resume.\n"
       "    That buffer %s\n",
       env, value,
-      slot < 0 ? "was NEVER recorded, so the guest may be unwinding to a "
-                 "frame that never ran."
-               : "was recorded by the IMPORT STUB, not by the title call "
-                 "loop, so no host frame was captured with it.\n"
-                 "    That means the call reached _setjmp3 indirectly, or "
-                 "the call did not cross the inline setjmp boundary\n"
-                 "    that owns the live host frame.");
+      slot < 0 ? "was NEVER recorded, or its frame has returned."
+      : g_jmp[slot].resumable
+          ? "was recorded by ANOTHER thread, whose stack is not this one's."
+          : "was recorded by the IMPORT STUB, not by the title call "
+            "loop, so no host frame was captured with it.\n"
+            "    That means the call reached _setjmp3 indirectly, or "
+            "the call did not cross the inline setjmp boundary\n"
+            "    that owns the live host frame.");
   say_where("longjmp", RD32(C->reg[kX86pEsp]));
   if (slot >= 0)
     say_where("the setjmp it unwinds to", g_jmp[slot].caller);

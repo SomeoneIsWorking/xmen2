@@ -9,6 +9,7 @@
 #include "../src/native/platform_socket.h"
 #include "../src/native/winsock_host.h"
 #include "../src/native/winsock_resolve.h"
+#include "../src/net/lan_access.hpp"
 
 #include <stdio.h>
 #include <string.h>
@@ -268,7 +269,92 @@ static void adapter_bind(void) {
   CHECK(x2::native::winsock_close((uint32_t)stranger, &error));
 }
 
+/* With the LAN closed a datagram from another machine's address is never the
+   game's to see, however it reads; one from this machine is. */
+static void closed_lan(void) {
+  uint32_t local[x2::native::WINSOCK_HOST_ADDRESSES], error = 0;
+  if (!x2::native::winsock_local_addresses(local, 1)) {
+    printf("  closed LAN: NOT RUN, this host has no adapter address\n");
+    return;
+  }
+  const uint32_t game =
+      (uint32_t)x2::native::winsock_socket_open(2, 2, 0, &error);
+  const uint32_t peer =
+      (uint32_t)x2::native::winsock_socket_open(2, 2, 0, &error);
+  struct sockaddr_in any, at;
+  memset(&any, 0, sizeof any);
+  any.sin_family = AF_INET;
+  CHECK(x2::native::winsock_bind(game, &any, &error));
+  CHECK(x2::native::winsock_getsockname(game, &at, &error));
+  /* Bound to the adapter's address, `stranger` sends from it: to the game that
+     is a machine on the network. */
+  const x2::native::Socket stranger =
+      x2::native::socket_open(AF_INET, SOCK_DGRAM, 0);
+  struct sockaddr_in from_lan = any;
+  from_lan.sin_addr.s_addr = local[0];
+  CHECK(x2::native::socket_bind(stranger, (struct sockaddr *)&from_lan,
+                                sizeof from_lan) == 0);
+  at.sin_addr.s_addr = local[0];
+  const auto from_stranger = [&] {
+    return x2::native::socket_sendto(stranger, "attack", 6, 0, &at) == 6;
+  };
+  char buffer[8] = {0};
+
+  x2::net::lan_set_open(true);
+  CHECK(from_stranger());
+  CHECK(x2::native::winsock_recv(game, buffer, sizeof buffer, 0, &error) == 6);
+
+  x2::net::lan_set_open(false);
+  memset(buffer, 0, sizeof buffer);
+  CHECK(from_stranger());
+  /* A blocking socket is not left waiting. */
+  CHECK(x2::native::winsock_recv(game, buffer, sizeof buffer, 0, &error) < 0 &&
+        error == x2::native::WINSOCK_EWOULDBLOCK && buffer[0] == 0);
+  CHECK(x2::native::winsock_set_blocking(game, 0, &error));
+  CHECK(from_stranger() && from_stranger());
+  CHECK(x2::native::winsock_recvfrom(game, buffer, sizeof buffer, MSG_PEEK,
+                                     NULL, &error) < 0 &&
+        error == x2::native::WINSOCK_EWOULDBLOCK && buffer[0] == 0);
+  struct sockaddr_in here = loopback(0);
+  here.sin_port = at.sin_port;
+  CHECK(from_stranger());
+  CHECK(x2::native::winsock_sendto(peer, "friend", 6, 0, &here, &error) == 6);
+  CHECK(x2::native::winsock_recv(game, buffer, sizeof buffer, 0, &error) == 6 &&
+        memcmp(buffer, "friend", 6) == 0);
+  /* And the game's own query stays on this machine. */
+  struct sockaddr_in everyone = at;
+  everyone.sin_addr.s_addr = htonl(INADDR_BROADCAST);
+  CHECK(x2::native::winsock_sendto(peer, "query", 5, 0, &everyone, &error) ==
+        5);
+  x2::net::lan_set_open(true);
+  CHECK(x2::native::winsock_recv(game, buffer, sizeof buffer, 0, &error) < 0);
+  x2::native::socket_close(stranger);
+  CHECK(x2::native::winsock_close(game, &error));
+  CHECK(x2::native::winsock_close(peer, &error));
+}
+
+/* The ports a friend may reach: the game's datagram sockets, while open. */
+static void datagram_ports(void) {
+  uint32_t error = 0;
+  const uint32_t game =
+      (uint32_t)x2::native::winsock_socket_open(2, 2, 0, &error);
+  const uint32_t stream =
+      (uint32_t)x2::native::winsock_socket_open(2, 1, 0, &error);
+  struct sockaddr_in at = loopback(0), stream_at = loopback(0);
+  CHECK(!x2::native::winsock_datagram_port_open(0));
+  CHECK(x2::native::winsock_bind(game, &at, &error) &&
+        x2::native::winsock_getsockname(game, &at, &error));
+  CHECK(x2::native::winsock_bind(stream, &stream_at, &error) &&
+        x2::native::winsock_getsockname(stream, &stream_at, &error));
+  CHECK(x2::native::winsock_datagram_port_open(ntohs(at.sin_port)));
+  CHECK(!x2::native::winsock_datagram_port_open(ntohs(stream_at.sin_port)));
+  CHECK(x2::native::winsock_close(game, &error));
+  CHECK(!x2::native::winsock_datagram_port_open(ntohs(at.sin_port)));
+  CHECK(x2::native::winsock_close(stream, &error));
+}
+
 int main(void) {
+  x2::net::lan_set_open(true);
   errors();
   addresses();
   dotted();
@@ -276,6 +362,8 @@ int main(void) {
   datagrams();
   names();
   adapter_bind();
+  datagram_ports();
+  closed_lan();
   CHECK(!x2::native::winsock_is_socket(0) &&
         !x2::native::winsock_is_socket(0xffffffffu));
   printf("winsock host: %d check(s), %d failure(s)\n", g_checks, g_failed);

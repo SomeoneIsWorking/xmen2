@@ -537,7 +537,7 @@ static void ds_CreateSoundBuffer(CPU *C) {
 
 static void ds_GetCaps(CPU *C) {
   uint32_t p = A(1), size = p ? RD32(p) : 0;
-  if (!p || size < 24u) {
+  if (size < 24u || size > 96u /* DSCAPS */) {
     ret_com(C, DSERR_INVALIDPARAM, 1);
     return;
   }

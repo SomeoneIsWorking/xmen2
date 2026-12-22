@@ -121,7 +121,13 @@ void imp_MSVCR71_fopen(CPU *C) {
 
 void imp_MSVCR71_fclose(CPU *C) {
   uint32_t h = A(0);
-  int rc = fclose(x2::native::crt_file(h));
+  FILE *f = x2::native::crt_file(h);
+  /* The standard streams are the host's own and have no slot here. */
+  if (x2::native::crt_console_is(f) || f == stdin) {
+    ret_c(C, 0);
+    return;
+  }
+  int rc = fclose(f);
   g_files[h - 1] = NULL;
   ret_c(C, (uint32_t)rc);
 }
@@ -141,7 +147,7 @@ void imp_MSVCR71_ftell(CPU *C) {
 }
 
 void imp_MSVCR71__mkdir(CPU *C) {
-  const char *path = win_path(ACS(0));
+  const char *path = win_path_to_write(ACS(0));
   int rc = x2::native::host_mkdir(path, 0777);
   host_dir_forget_for(path);
   ret_c(C, (uint32_t)rc);

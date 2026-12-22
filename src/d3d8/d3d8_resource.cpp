@@ -18,6 +18,7 @@
 #include "d3d8_com.h"
 #include "d3d8_resource.h"
 #include "d3d8_surface.h"
+#include "d3d8_texture_layout.h"
 #include "d3d8_texture_luma.h"
 #include "d3d8_types.h"
 
@@ -160,54 +161,12 @@ static GpuFormat gpu_format_of(uint32_t d3dfmt) {
   }
 }
 
-/* Bytes for one mip level, and 0 if the format's size cannot be computed. */
-static uint32_t level_bytes(uint32_t fmt, uint32_t w, uint32_t h) {
-  uint32_t blocks;
-  switch (fmt) {
-  case D3DFMT_R8G8B8:
-    return w * h * 3u;
-  case D3DFMT_A8R8G8B8:
-  case D3DFMT_X8R8G8B8:
-    return w * h * 4u;
-  case D3DFMT_DXT1:
-    blocks = ((w + 3u) / 4u) * ((h + 3u) / 4u);
-    return blocks * 8u;
-  case D3DFMT_DXT2:
-  case D3DFMT_DXT3:
-  case D3DFMT_DXT4:
-  case D3DFMT_DXT5:
-    blocks = ((w + 3u) / 4u) * ((h + 3u) / 4u);
-    return blocks * 16u;
-  default:
-    return 0;
-  }
-}
-
-static uint32_t row_pitch(uint32_t fmt, uint32_t w) {
-  switch (fmt) {
-  case D3DFMT_R8G8B8:
-    return w * 3u;
-  case D3DFMT_A8R8G8B8:
-  case D3DFMT_X8R8G8B8:
-    return w * 4u;
-  case D3DFMT_DXT1:
-    return ((w + 3u) / 4u) * 8u;
-  case D3DFMT_DXT2:
-  case D3DFMT_DXT3:
-  case D3DFMT_DXT4:
-  case D3DFMT_DXT5:
-    return ((w + 3u) / 4u) * 16u;
-  default:
-    return 0;
-  }
-}
-
 /* ---- addressing one mip level of one face ------------------------------ */
 
 static uint32_t level_offset(Resource *r, uint32_t level) {
   uint32_t off = 0, lw = r->w, lh = r->h, i;
   for (i = 0; i < level; i++) {
-    off += level_bytes(r->format, lw ? lw : 1, lh ? lh : 1);
+    off += x2::d3d8::d3d8_level_bytes(r->format, lw ? lw : 1, lh ? lh : 1);
     lw >>= 1;
     lh >>= 1;
   }
@@ -258,7 +217,6 @@ static D3D8Object *texture_new(uint32_t w, uint32_t h, uint32_t levels,
                                uint32_t faces) {
   GpuFormat gf = gpu_format_of(format);
   Resource *r;
-  uint32_t total = 0, lw = w, lh = h, i;
   const char *who = (faces == 6) ? "CreateCubeTexture" : "CreateTexture";
 
   if (!gf) {
@@ -268,26 +226,16 @@ static D3D8Object *texture_new(uint32_t w, uint32_t h, uint32_t levels,
                  who, format, format);
     return NULL;
   }
-  if (!w || !h) {
-    x2_log_error("d3d8: %s was asked for a %ux%u texture.\n", who, w, h);
+  const x2::d3d8::D3D8MipChain chain =
+      x2::d3d8::d3d8_mip_chain(format, w, h, levels, faces);
+  if (!chain.levels) {
+    x2_log_error("d3d8: %s of %ux%u with %u level(s) -- REFUSED, no texture "
+                 "is that.\n",
+                 who, w, h, levels);
     return NULL;
   }
-  if (!levels) {
-    /* 0 means "the full chain" in D3D8. */
-    levels = 1;
-    while ((w >> levels) || (h >> levels))
-      levels++;
-  }
-  for (i = 0; i < levels; i++) {
-    uint32_t b = level_bytes(format, lw ? lw : 1, lh ? lh : 1);
-    if (!b) {
-      x2_log_error("d3d8: cannot size level %u\n", i);
-      return NULL;
-    }
-    total += b;
-    lw >>= 1;
-    lh >>= 1;
-  }
+  levels = chain.levels;
+  const uint32_t total = chain.bytes * faces;
   r = (Resource *)calloc(1, sizeof *r);
   if (!r)
     return NULL;
@@ -301,8 +249,7 @@ static D3D8Object *texture_new(uint32_t w, uint32_t h, uint32_t levels,
   r->faces = faces;
   x2::d3d8::d3d8_texture_provenance_init(&r->provenance, w, h, format, levels,
                                          faces);
-  r->chain_bytes = total;
-  total *= faces;
+  r->chain_bytes = chain.bytes;
   r->gtex = (faces == 6) ? gpu_texture_create_cube(w, gf, levels)
                          : gpu_texture_create(w, h, gf, levels);
   if (!r->gtex) {
@@ -534,7 +481,7 @@ static void tex_GetLevelDesc(D3D8Object *self, CPU *C) {
   d[1] = D3DRTYPE_TEXTURE;
   d[2] = r->usage;
   d[3] = r->pool;
-  d[4] = level_bytes(r->format, lw, lh);
+  d[4] = x2::d3d8::d3d8_level_bytes(r->format, lw, lh);
   d[5] = 0; /* D3DMULTISAMPLE_NONE */
   d[6] = lw;
   d[7] = lh;
@@ -554,7 +501,7 @@ static void lock_sub(D3D8Object *self, CPU *C, uint32_t face, uint32_t level,
   }
   sub = sub_index(r, face, level);
   sub_dims(r, sub, &lw, &lh);
-  lr[0] = row_pitch(r->format, lw);
+  lr[0] = x2::d3d8::d3d8_row_pitch(r->format, lw);
   lr[1] = r->guest_bytes + sub_offset(r, sub);
   if (rect) {
     /* (left, top, right, bottom); the pointer is the first pixel inside
@@ -635,7 +582,8 @@ static void get_surface_sub(D3D8Object *self, CPU *C, uint32_t face,
     sub_dims(r, sub, &lw, &lh);
     r->level_surface[sub] = x2::d3d8::d3d8_surface_new_texlevel(
         self, sub, lw, lh, r->format, r->usage, r->pool,
-        row_pitch(r->format, lw), level_bytes(r->format, lw, lh),
+        x2::d3d8::d3d8_row_pitch(r->format, lw),
+        x2::d3d8::d3d8_level_bytes(r->format, lw, lh),
         r->guest_bytes + sub_offset(r, sub));
     if (!r->level_surface[sub]) {
       WR32(out, 0);
@@ -667,7 +615,7 @@ void d3d8_texture_level_unlocked(D3D8Object *tex, uint32_t sub) {
   }
   sub_dims(r, sub, &lw, &lh);
   bytes = guest_memory_const_pointer(r->guest_bytes + sub_offset(r, sub));
-  byte_count = level_bytes(r->format, lw, lh);
+  byte_count = x2::d3d8::d3d8_level_bytes(r->format, lw, lh);
   /* The unlock is the only moment the guest's writes are known to be
      finished, so it is where the upload happens. */
   if (!gpu_texture_upload_face(r->gtex, sub / r->levels, sub % r->levels, bytes,
@@ -685,7 +633,7 @@ void d3d8_texture_level_unlocked(D3D8Object *tex, uint32_t sub) {
       x2_log_error("d3d8: texture %u uploaded face %u level %u of %u "
                    "(%ux%u, %u bytes)\n",
                    r->gtex, sub / r->levels, sub % r->levels, r->levels, lw, lh,
-                   level_bytes(r->format, lw, lh));
+                   x2::d3d8::d3d8_level_bytes(r->format, lw, lh));
   }
   x2::d3d8::d3d8_texture_provenance_uploaded(
       &r->provenance, sub / r->levels, sub % r->levels, bytes, byte_count);
@@ -697,7 +645,7 @@ void d3d8_texture_level_unlocked(D3D8Object *tex, uint32_t sub) {
       (r->format == D3DFMT_A8R8G8B8 || r->format == D3DFMT_X8R8G8B8))
     x2::media::fmv_probe_upload(static_cast<const uint8_t *>(bytes), byte_count,
                                 static_cast<int>(lw), static_cast<int>(lh),
-                                row_pitch(r->format, lw));
+                                x2::d3d8::d3d8_row_pitch(r->format, lw));
   r->uploads++;
   r->last_upload_level = sub % r->levels;
 }
@@ -766,7 +714,7 @@ static void cube_GetLevelDesc(D3D8Object *self, CPU *C) {
   d[1] = D3DRTYPE_CUBETEXTURE;
   d[2] = r->usage;
   d[3] = r->pool;
-  d[4] = level_bytes(r->format, lw, lh);
+  d[4] = x2::d3d8::d3d8_level_bytes(r->format, lw, lh);
   d[5] = 0; /* D3DMULTISAMPLE_NONE */
   d[6] = lw;
   d[7] = lh;

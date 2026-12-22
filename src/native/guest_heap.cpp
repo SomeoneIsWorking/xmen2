@@ -94,7 +94,20 @@ static uint32_t *free_footer(uint32_t b) {
   return word(b + HDR + blk_size(b) - 4u);
 }
 
+static void die(const char *what, uint32_t a) {
+  x2_log_error("guest_heap: %s (guest pointer 0x%08x)\n", what, a);
+  /* Report before stopping: abort() skips atexit, and without this the stop
+     diagnostics are silent on exactly the failures worth reading. Same fix as
+     the kernel32 and runtime stop paths. */
+  x86_diag_dump();
+  abort();
+}
+
+/* The size may be a block header's, which is guest memory: one no block has
+   must not become a bin beside the table. */
 static unsigned bin_of(uint32_t size) {
+  if (size < MIN_PAYLOAD)
+    die("a block header with an impossible size", size);
   if (size <= SMALL_MAX) {
     return size / ALIGN - 2u;
   }
@@ -187,15 +200,6 @@ int guest_heap_init(uint32_t base, uint32_t size) {
   memset(g_binmap, 0, sizeof g_binmap);
   make_free(g_base, size - HDR);
   return 0;
-}
-
-static void die(const char *what, uint32_t a) {
-  x2_log_error("guest_heap: %s (guest pointer 0x%08x)\n", what, a);
-  /* Report before stopping: abort() skips atexit, and without this the stop
-     diagnostics are silent on exactly the failures worth reading. Same fix as
-     the kernel32 and runtime stop paths. */
-  x86_diag_dump();
-  abort();
 }
 
 static void report_exhausted(uint32_t n) {
