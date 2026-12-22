@@ -1,5 +1,6 @@
 #include "continue_policy.h"
 
+#include <initializer_list>
 #include <stdio.h>
 
 static int checks;
@@ -19,48 +20,42 @@ int main(void) {
   unsigned slot = 99u;
   unsigned i;
 
-  x2::save::continue_menu_plan(0, 0, &plan);
-  CHECK(plan.text[0] == x2::save::MainMenuText::NewGame);
-  CHECK(plan.text[4] == x2::save::MainMenuText::Options);
-  CHECK(plan.show_last_row); /* Play Online leads to LAN play */
-  CHECK(plan.danger_row == 2u);
-  CHECK(!plan.disable_online_special);
-  for (i = 0; i < x2::save::kMainMenuRows; i++)
+  using Text = x2::save::MainMenuText;
+  const auto rows = [&](int has_save, int has_lan_game,
+                        std::initializer_list<Text> expected) {
+    x2::save::continue_menu_plan(has_save, has_lan_game, &plan);
+    CHECK(plan.rows == expected.size());
+    i = 0;
+    for (const Text text : expected)
+      CHECK(plan.text[i++] == text);
+    CHECK(plan.text[plan.danger_row] == Text::DangerRoom);
+    CHECK(plan.text[plan.online_row] == Text::PlayOnline);
+    CHECK(plan.command_source[plan.online_row] == 5u);
+  };
+
+  rows(0, 0,
+       {Text::NewGame, Text::LoadGame, Text::DangerRoom, Text::Review,
+        Text::Options, Text::PlayOnline});
+  for (i = 0; i < plan.rows; i++)
     CHECK(plan.command_source[i] == i);
 
-  x2::save::continue_menu_plan(1, 0, &plan);
-  CHECK(plan.text[0] == x2::save::MainMenuText::Continue);
-  CHECK(plan.text[1] == x2::save::MainMenuText::NewGame);
-  CHECK(plan.text[2] == x2::save::MainMenuText::LoadGame);
-  CHECK(plan.text[3] == x2::save::MainMenuText::DangerRoom);
-  CHECK(plan.text[4] == x2::save::MainMenuText::Review);
-  CHECK(plan.text[5] == x2::save::MainMenuText::Options);
-  CHECK(plan.show_last_row);
-  CHECK(plan.danger_row == 3u);
-  CHECK(plan.disable_online_special);
-  for (i = 0; i < x2::save::kMainMenuRows; i++)
-    CHECK(plan.command_source[i] == (i ? i - 1u : 6u));
+  rows(1, 0,
+       {Text::Continue, Text::NewGame, Text::LoadGame, Text::DangerRoom,
+        Text::Review, Text::Options, Text::PlayOnline});
+  for (i = 0; i < plan.rows; i++)
+    CHECK(plan.command_source[i] ==
+          (i ? i - 1u : x2::save::kMenuCommandContinue));
 
-  /* A LAN game leads; Play Online, then Review, make room for it. */
-  x2::save::continue_menu_plan(0, 1, &plan);
-  CHECK(plan.text[0] == x2::save::MainMenuText::JoinLan);
+  rows(0, 1,
+       {Text::JoinLan, Text::NewGame, Text::LoadGame, Text::DangerRoom,
+        Text::Review, Text::Options, Text::PlayOnline});
   CHECK(plan.command_source[0] == x2::save::kMenuCommandJoinLan);
-  CHECK(plan.text[1] == x2::save::MainMenuText::NewGame);
-  CHECK(plan.text[4] == x2::save::MainMenuText::Review);
-  CHECK(plan.text[5] == x2::save::MainMenuText::Options);
-  CHECK(plan.command_source[5] == 4u);
-  CHECK(plan.danger_row == 3u);
-  CHECK(plan.disable_online_special);
 
-  x2::save::continue_menu_plan(1, 1, &plan);
-  CHECK(plan.text[0] == x2::save::MainMenuText::JoinLan);
-  CHECK(plan.text[1] == x2::save::MainMenuText::Continue);
+  /* With both, Review makes room. */
+  rows(1, 1,
+       {Text::JoinLan, Text::Continue, Text::NewGame, Text::LoadGame,
+        Text::DangerRoom, Text::Options, Text::PlayOnline});
   CHECK(plan.command_source[1] == x2::save::kMenuCommandContinue);
-  CHECK(plan.text[2] == x2::save::MainMenuText::NewGame);
-  CHECK(plan.text[4] == x2::save::MainMenuText::DangerRoom);
-  CHECK(plan.text[5] == x2::save::MainMenuText::Options);
-  CHECK(plan.danger_row == 4u);
-  CHECK(plan.disable_online_special);
 
   CHECK(x2::save::continue_leaf_slot("autosave4.save", &slot) && slot == 0u);
   CHECK(!x2::save::continue_leaf_slot("autosave.save", &slot));

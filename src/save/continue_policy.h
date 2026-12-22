@@ -4,7 +4,9 @@
 
 namespace x2::save {
 
-inline constexpr unsigned kMainMenuRows = 6u;
+/* The retail menu's rows, and the menu's with the port's seventh. */
+inline constexpr unsigned kShippedMenuRows = 6u;
+inline constexpr unsigned kMainMenuRows = 7u;
 
 enum class MainMenuText : int {
   Continue,
@@ -29,9 +31,11 @@ inline constexpr unsigned kMenuCommandJoinLan = 7u;
 struct ContinueMenuPlan {
   MainMenuText text[kMainMenuRows];
   unsigned command_source[kMainMenuRows];
-  int show_last_row;
+  /* Rows used, six or seven; the rest are hidden. */
+  unsigned rows;
+  /* The rows CMenuMain itself acts on. */
   unsigned danger_row;
-  int disable_online_special;
+  unsigned online_row;
 };
 
 struct ContinueTransaction {
@@ -40,8 +44,8 @@ struct ContinueTransaction {
 
 /* command_source is an original shipped row index (0..5), or one of the
    kMenuCommand* port commands. The rows are, in order, Join (when a LAN
-   game is announced), Continue (with a save), then the shipped rows; while
-   more than six remain, Play Online leaves first and Review second. The plan
+   game is announced), Continue (with a save), then the shipped rows; with
+   both, Review makes room. The plan
    never depends on previously-mutated menu state, so repeated Show calls
    cannot progressively shift the rows. */
 void continue_menu_plan(int has_save, int has_lan_game, ContinueMenuPlan *out);

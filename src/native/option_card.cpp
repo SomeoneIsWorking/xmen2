@@ -48,7 +48,8 @@ float on_pixel_edge(float z) {
 } // namespace
 
 void OptionCard::load(guest::GuestCall &call, menu_scene::Vectors &vectors,
-                      bool hinge) {
+                      bool hinge, float hinge_drop) {
+  hinge_drop_ = hinge_drop;
   for (std::size_t i = 0; i < models_.size(); ++i) {
     if (i == kHinge && !hinge) {
       continue;
@@ -88,7 +89,8 @@ void OptionCard::show(guest::GuestCall &call, menu_scene::Vectors &vectors,
       {origin.x, origin.z + on_pixel_edge(panel_z) - panel_z},
       back - kOverFrame, sx, sz);
   put(call, vectors, focused ? kLightOn : kLightOff, origin, back, sx, sz);
-  put(call, vectors, kHinge, origin, back - kOverFrame, sx, sz);
+  put(call, vectors, kHinge, {origin.x, origin.z - hinge_drop_ * sz},
+      back - kOverFrame, sx, sz);
 }
 
 void OptionCard::hide(guest::GuestCall &call) {

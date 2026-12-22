@@ -8,6 +8,7 @@
 #include "guest_memory.h"
 #include "guest_modules.h"
 #include "lan_session.h"
+#include "main_menu_row.hpp"
 #include "save_catalog.h"
 #include "save_directory.h"
 #include "save_trace_runtime.h"
@@ -35,11 +36,8 @@ enum {
   ITEM_COMMAND = 0x24u,
   DANGER_COMPARATOR = 0x002e6628u,
   ONLINE_COMPARATOR = 0x002e662cu,
-  EMPTY_STRING = 0x00281968u,
-  LABEL_OPTION09 = 0x002a1280u,
   LOADGAME_COMMAND = 0x002a385cu,
-  MENU_MODE = 0x003298a8u,
-  LAST_ROW = x2::save::kMainMenuRows - 1u
+  MENU_MODE = 0x003298a8u
 };
 
 /* The command the LAN Join row runs; registered by options_menu.cpp. */
@@ -47,7 +45,8 @@ static const char JOIN_LAN_COMMAND[] = "port_lan_join";
 
 #define PRIMARY_LOCAL_PLAYER 0u
 
-static const uint32_t LABEL_RVA[x2::save::kMainMenuRows] = {
+/* The retail rows' item names in the image; the seventh is the port's. */
+static const uint32_t LABEL_RVA[x2::save::kShippedMenuRows] = {
     0x002a135cu, 0x002a134cu, 0x002a1290u,
     0x002a12d8u, 0x002a133cu, 0x002a1280u};
 static const char *const TEXT[x2::save::kShippedMenuTexts] = {
@@ -56,10 +55,11 @@ static const char *const TEXT[x2::save::kShippedMenuTexts] = {
 
 static uint32_t g_exe;
 static uint32_t g_text[x2::save::kShippedMenuTexts];
+static uint32_t g_seventh_label;
 static uint32_t g_continue_command;
 static uint32_t g_join_command;
 static uint32_t g_join_text;
-static uint32_t g_original_command[x2::save::kMainMenuRows];
+static uint32_t g_original_command[x2::save::kShippedMenuRows];
 static int g_original_commands_ready;
 static char g_latest_leaf[x2::save::kSaveLeafCapacity];
 static int g_strings_ready;
@@ -91,8 +91,18 @@ static int prepare_strings(void) {
   for (i = 0; i < x2::save::kShippedMenuTexts; i++)
     if (!g_text[i])
       return 0;
+  if (!g_seventh_label)
+    g_seventh_label =
+        copy_guest_string(x2::native::kMainMenuSeventhLabel.data());
+  if (!g_seventh_label)
+    return 0;
   g_strings_ready = 1;
   return g_strings_ready;
+}
+
+static uint32_t row_label(unsigned row) {
+  return row < x2::save::kShippedMenuRows ? g_exe + LABEL_RVA[row]
+                                          : g_seventh_label;
 }
 
 /* The engine's interned copy of a command string, as authored rows hold. */
@@ -140,7 +150,7 @@ static uint32_t join_text(const char *label) {
 static uint32_t find_item(const CPU *source, uint32_t menu, unsigned row) {
   CPU call = *source;
   call.reg[kX86pEsp] -= 4u;
-  WR32(call.reg[kX86pEsp], g_exe + LABEL_RVA[row]);
+  WR32(call.reg[kX86pEsp], row_label(row));
   call.reg[kX86pEcx] = menu;
   x86_guest_call_args(&call, g_exe + FN_FIND_ITEM, 4u);
   return call.reg[kX86pEax];
@@ -152,7 +162,7 @@ static void set_visible(const CPU *source, uint32_t menu, unsigned row,
   call.reg[kX86pEsp] -= 4u;
   WR32(call.reg[kX86pEsp], visible != 0);
   call.reg[kX86pEsp] -= 4u;
-  WR32(call.reg[kX86pEsp], g_exe + LABEL_RVA[row]);
+  WR32(call.reg[kX86pEsp], row_label(row));
   call.reg[kX86pEcx] = menu;
   x86_guest_call_args(&call, g_exe + FN_SET_VISIBLE, 8u);
 }
@@ -175,7 +185,7 @@ static void set_text(const CPU *source, uint32_t menu, unsigned row,
   call.reg[kX86pEsp] -= 4u;
   WR32(call.reg[kX86pEsp], display);
   call.reg[kX86pEsp] -= 4u;
-  WR32(call.reg[kX86pEsp], g_exe + LABEL_RVA[row]);
+  WR32(call.reg[kX86pEsp], row_label(row));
   call.reg[kX86pEsp] -= 4u;
   WR32(call.reg[kX86pEsp], menu);
   x86_guest_call_args(&call, g_exe + FN_SET_TEXT, 0u);
@@ -241,32 +251,37 @@ static void apply_menu_plan(const CPU *source, uint32_t menu, int has_save) {
   for (row = 0; row < x2::save::kMainMenuRows; row++)
     item[row] = find_item(source, menu, row);
   for (row = 0; row < x2::save::kMainMenuRows; row++)
-    if (!item[row])
+    if (!item[row]) {
+      x2_log_error("main menu: row %u has no item; the menu stays as shipped\n",
+                   row);
       return;
+    }
   if (!g_original_commands_ready) {
-    for (row = 0; row < x2::save::kMainMenuRows; row++) {
+    for (row = 0; row < x2::save::kShippedMenuRows; row++) {
       g_original_command[row] = RD32(item[row] + ITEM_COMMAND);
     }
     g_original_commands_ready = 1;
   }
 
-  /* The shipped rows, which end in Play Online, are a menu's with neither. */
+  /* The shipped rows, Play Online in its retail place. */
   x2::save::continue_menu_plan(!g_online_offered && has_save &&
                                    g_continue_command != 0u,
                                !g_online_offered && join_label != NULL, &plan);
-  g_continue_command_armed = plan.show_last_row;
-  for (row = 0; row < x2::save::kMainMenuRows; row++) {
+  g_continue_command_armed = 1;
+  for (row = 0; row < plan.rows; row++) {
     WR32(item[row] + ITEM_COMMAND, row_command(plan.command_source[row]));
     set_text(source, menu, row,
              plan.text[row] == x2::save::MainMenuText::JoinLan
                  ? g_join_text
                  : g_text[static_cast<unsigned>(plan.text[row])]);
   }
-  set_visible(source, menu, LAST_ROW,
-              plan.show_last_row && RD32(g_exe + MENU_MODE) != 2u);
-  WR32(g_exe + DANGER_COMPARATOR, g_exe + LABEL_RVA[plan.danger_row]);
-  WR32(g_exe + ONLINE_COMPARATOR,
-       g_exe + (plan.disable_online_special ? EMPTY_STRING : LABEL_OPTION09));
+  for (row = x2::save::kShippedMenuRows - 1u; row < x2::save::kMainMenuRows;
+       row++)
+    set_visible(source, menu, row,
+                row < plan.rows &&
+                    (row != plan.online_row || RD32(g_exe + MENU_MODE) != 2u));
+  WR32(g_exe + DANGER_COMPARATOR, row_label(plan.danger_row));
+  WR32(g_exe + ONLINE_COMPARATOR, row_label(plan.online_row));
 }
 
 namespace x2::native {

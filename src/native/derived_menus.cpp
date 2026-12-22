@@ -2,6 +2,7 @@
 
 #include "friend_code_rows.hpp"
 #include "host_files.h"
+#include "main_menu_row.hpp"
 #include "options_menu_derived.hpp"
 #include "shell32.h"
 #include "win_path.h"
@@ -28,7 +29,8 @@ struct DerivedMenu {
 };
 
 constexpr std::string_view kDerivedDir = "derived";
-constexpr std::array<DerivedMenu, 3> kMenus{{
+constexpr std::array<DerivedMenu, 4> kMenus{{
+    {"ui/menus/main.", "the main menu", derive_main_menu},
     {"ui/menus/campaign_lobby.", "the online lobby", derive_lobby_menu},
     {"ui/menus/options.", "Options", derive_options_menu},
     {"packages/generated/maps/package/menus/options.", "the art of Options",

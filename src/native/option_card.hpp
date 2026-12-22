@@ -15,8 +15,10 @@ namespace x2::native {
 
 class OptionCard {
 public:
-  /* Loads the layers; `hinge` adds the side hinge left of the frame. */
-  void load(guest::GuestCall &call, menu_scene::Vectors &vectors, bool hinge);
+  /* Loads the layers; `hinge` adds the side hinge left of the frame,
+     `hinge_drop` art units under the PDA's. */
+  void load(guest::GuestCall &call, menu_scene::Vectors &vectors, bool hinge,
+            float hinge_drop = 0.0F);
   void release(guest::GuestCall &call);
 
   /* The card with its frame over `frame` and its nearest face at `depth`. */
@@ -43,6 +45,7 @@ private:
            presentation::ScenePoint origin, float depth, float sx, float sz);
 
   std::array<Model, kLayers> models_{};
+  float hinge_drop_ = 0.0F;
 };
 
 } // namespace x2::native

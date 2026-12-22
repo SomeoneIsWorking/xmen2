@@ -12,7 +12,7 @@ struct MenuRow {
   unsigned source;
 };
 
-enum { SHIPPED_REVIEW_ROW = 3u, SHIPPED_ONLINE_ROW = 5u, CANDIDATE_ROWS = 8u };
+enum { SHIPPED_REVIEW_ROW = 3u, CANDIDATE_ROWS = 8u };
 
 unsigned without(MenuRow *rows, unsigned count, unsigned source) {
   unsigned kept = 0;
@@ -37,26 +37,24 @@ void continue_menu_plan(int has_save, int has_lan_game, ContinueMenuPlan *out) {
     rows[count++] = (MenuRow){MainMenuText::JoinLan, kMenuCommandJoinLan};
   if (has_save)
     rows[count++] = (MenuRow){MainMenuText::Continue, kMenuCommandContinue};
-  for (row = 0; row < kMainMenuRows; row++)
+  for (row = 0; row < kShippedMenuRows; row++)
     rows[count++] =
         (MenuRow){static_cast<MainMenuText>(
                       static_cast<unsigned>(MainMenuText::NewGame) + row),
                   row};
   if (count > kMainMenuRows)
-    count = without(rows, count, SHIPPED_ONLINE_ROW);
-  if (count > kMainMenuRows)
     count = without(rows, count, SHIPPED_REVIEW_ROW);
 
   std::memset(out, 0, sizeof *out);
-  out->show_last_row = 1;
-  for (row = 0; row < kMainMenuRows; row++) {
+  out->rows = count;
+  for (row = 0; row < count; row++) {
     out->text[row] = rows[row].text;
     out->command_source[row] = rows[row].source;
     if (rows[row].text == MainMenuText::DangerRoom)
       out->danger_row = row;
+    if (rows[row].text == MainMenuText::PlayOnline)
+      out->online_row = row;
   }
-  out->disable_online_special =
-      rows[kMainMenuRows - 1u].source != SHIPPED_ONLINE_ROW;
 }
 
 int continue_leaf_slot(const char *leaf, unsigned *slot) {

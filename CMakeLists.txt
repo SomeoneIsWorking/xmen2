@@ -2421,6 +2421,7 @@ set(X2_NATIVE_SOURCES
     src/native/heartbeat_reports.cpp
     src/native/heartbeat_stall.cpp
     src/native/host_touch.cpp
+    src/native/main_menu_row.cpp
     src/native/dinput_pad_report.cpp
     src/d3d8/d3d8_com.cpp
     src/d3d8/d3d8_caps.cpp
