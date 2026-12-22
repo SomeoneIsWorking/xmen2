@@ -511,6 +511,9 @@ current movie-rendezvous evidence.
 
 ### S006 — SDL3 input, assignment, and hotswap: partial
 
+A second player on one machine joins with Start and drives their own hero (a
+virtual pad beside the keyboard in `act2/jungle/jungle1`, 2026-12-22).
+
 Observed subset: keyboard and synthetic SDL3 pads enumerate through the game's
 DirectInput 7/8 paths; axes, buttons, triggers, assignments, Start/Pause joins,
 late attach, detach, reconnect, post-save-load polling, and active-source

@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
+import launcher_manifest  # noqa: E402
 import windows_deps  # noqa: E402
 
 SCRATCH = ROOT / "scratch"
@@ -95,6 +96,7 @@ def stage_folder(folder: Path, binary: Path) -> None:
     shutil.copy2(require_file(binary, "native release binary"),
                  folder / f"{PRODUCT}.exe")
     (folder / MARKER).write_text(README, encoding="utf-8", newline="\r\n")
+    launcher_manifest.stage(folder)
     license_file = ROOT / "LICENSE"
     if license_file.is_file():
         shutil.copy2(license_file, folder / "LICENSE.txt")
@@ -143,7 +145,8 @@ def selftest() -> int:
         write_zip(folder, output)
         with zipfile.ZipFile(output) as archive:
             names = set(archive.namelist())
-        expected = {f"{PRODUCT}/{PRODUCT}.exe", f"{PRODUCT}/{MARKER}"}
+        expected = {f"{PRODUCT}/{name}"
+                    for name in (f"{PRODUCT}.exe", MARKER, launcher_manifest.NAME)}
         complete = expected <= names
         no_game = not any(Path(name).name.lower() == "xmen2.exe" for name in names)
         one_folder = all(name.startswith(f"{PRODUCT}/") for name in names)

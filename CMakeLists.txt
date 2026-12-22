@@ -680,6 +680,10 @@ target_include_directories(test_settings PRIVATE src/config)
 target_compile_definitions(test_settings PRIVATE
     X2_TEST_SETTINGS_PATH="${CMAKE_BINARY_DIR}/test-x2native.conf")
 add_test(NAME settings COMMAND test_settings)
+add_test(NAME launcher_manifest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/tools/launcher_manifest.py
+                 --check $<TARGET_FILE:test_settings>)
 
 
 add_executable(test_display_mode_seed tests/test_display_mode_seed.cpp
@@ -2016,6 +2020,7 @@ set(X2_NATIVE_SOURCES
     src/native/sdl_host_setup.cpp
     src/native/install_picker.cpp
     src/native/install_setup.cpp
+    src/native/user_data.cpp
     src/native/install_archive.cpp
     src/native/install_validation.cpp
     src/native/pe_header.cpp

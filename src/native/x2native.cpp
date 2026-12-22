@@ -51,6 +51,7 @@
 #include "runtime_cvars.h"
 #include "shell32.h"
 #include "threads.h"
+#include "user_data.h"
 #include "win32_sdl.h"
 #include "win_path.h"
 #include "windows_package.h"
@@ -1506,6 +1507,8 @@ int main(int argc, char **argv) {
   if (x2::native::x2native_options_uses_project_env(&options) &&
       x2::native::load_project_env(argv[0]) < 0)
     return 2;
+  if (!x2::native::user_data_follow_launcher())
+    return 2;
   x2::diagnostics::Startup::begin(x2::config::config_directory());
   if (!x2::native::sdl_host_setup(options.window))
     return 1;
@@ -1522,7 +1525,9 @@ int main(int argc, char **argv) {
   }
   {
     int r = x2::native::install_setup_resolve_env(
-        options.appimage && options.product, options.install_dir != NULL);
+        options.appimage && options.product, options.install_dir);
+    if (r == x2::native::kInstallRefused)
+      return r;
     if (r)
       return r == 1 ? 0 : 1; /* 1: nothing selected; 2: publish failed */
   }
@@ -1540,7 +1545,8 @@ int main(int argc, char **argv) {
       return 1;
     }
   }
-  dir = options.install_dir;
+  /* A packaged product's installation is the one just published. */
+  dir = options.appimage && options.product ? NULL : options.install_dir;
   window = options.window;
   if (options.unbounded)
     guest_clock_set_unbounded(1);
@@ -1552,15 +1558,8 @@ int main(int argc, char **argv) {
     /* Only when asked; see control_start. */
     const int control_port = control_start(options.control);
 #endif
-    /* A package's recordings live with its user data, not its cwd. */
-    if (options.appimage && x2::config::config_directory_ensure()) {
-      char artifacts[512];
-      const char *config = x2::config::config_directory();
-      snprintf(artifacts, sizeof artifacts, "%s/recordings", config);
-      x2::input::input_record_set_directory(artifacts);
-      snprintf(artifacts, sizeof artifacts, "%s/run", config);
-      x2::native::live_session_set_directory(artifacts);
-    }
+    if (options.appimage)
+      x2::native::user_data_place_artifacts();
     if (lucent_cvar_text("live.directory")[0] != '\0') {
       x2::native::live_session_set_directory(
           lucent_cvar_text("live.directory"));

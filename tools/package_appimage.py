@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import tempfile
 
-
+import launcher_manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "scratch"
@@ -120,6 +120,7 @@ def stage_appdir(appdir: Path, binary: Path) -> None:
     copy_file(PACKAGING / "xmen2-port.svg",
               appdir / "usr/share/icons/hicolor/scalable/apps/xmen2-port.svg",
               "application icon")
+    launcher_manifest.stage(appdir)
     appdir.joinpath("AppRun").chmod(0o755)
     appdir.joinpath("usr/bin/x2native").chmod(0o755)
 
@@ -210,6 +211,7 @@ def selftest() -> int:
         stage_appdir(appdir, binary)
         required = [
             appdir / "AppRun",
+            appdir / launcher_manifest.NAME,
             appdir / "usr/bin/x2native",
             appdir / "usr/share/applications/xmen2-port.desktop",
             appdir / "usr/share/icons/hicolor/scalable/apps/xmen2-port.svg",

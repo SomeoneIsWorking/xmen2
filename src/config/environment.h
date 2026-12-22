@@ -81,6 +81,8 @@ enum class ConfigOverride {
   /* SDL's driver; `dummy` keeps a hidden run on SDL's real-cadence clock. */
   SdlAudioDriver,
   LogDir,
+  /* RecompLauncher's folder for everything this game writes. */
+  LauncherData,
   Count
 };
 

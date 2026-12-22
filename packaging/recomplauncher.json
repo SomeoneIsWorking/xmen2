@@ -1,0 +1,141 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "X-Men Legends II",
+  "repo": "SomeoneIsWorking/xmen2",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your PC installation of X-Men Legends II: Rise of Apocalypse (2005)",
+      "help": "The installed game's folder, the one with XMen2.exe in it.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "XMen2.exe" }
+    }
+  ],
+  "start": {
+    "program": [
+      "X-Men-Legends-II-x86_64.AppImage",
+      "X-Men Legends II.exe",
+      "X-Men Legends II.app"
+    ],
+    "args": ["{input:game}"]
+  },
+  "saves": [
+    "{data}/xmen2/Activision/X-Men Legends 2/Save",
+    "{data}/xmen2/x2native.conf",
+    "{data}/xmen2/registry.txt",
+    "{data}/xmen2/zerotier"
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}/xmen2/Activision/X-Men Legends 2/Save" }],
+    "logs": [{ "path": "{data}/xmen2/logs" }],
+    "reports": [{ "path": "{data}/xmen2/bug-reports" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "reports", "label": "Open Bug Reports Folder", "help": "Reports saved with F8 in the game.", "open": "reports" }
+  ],
+  "exit_codes": {
+    "3": "The game folder is missing files or is not X-Men Legends II for PC. Pick your installation again on the game's page."
+  },
+  "config": [
+    {
+      "format": "ini",
+      "file": [{ "path": "{data}/xmen2/x2native.conf" }],
+      "new": { "video.mode": "borderless" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Video",
+      "help": "Native draws at the size of the screen or window. The others keep the screen's shape.",
+      "choices": [
+        { "label": "Native", "set": { "video.resolution": "native" } },
+        { "label": "720p", "set": { "video.resolution": "720" } },
+        { "label": "1080p", "set": { "video.resolution": "1080" } },
+        { "label": "1440p", "set": { "video.resolution": "1440" } },
+        { "label": "4K (2160p)", "set": { "video.resolution": "2160" } }
+      ],
+      "defaults": { "video.resolution": "native" }
+    },
+    {
+      "id": "window",
+      "label": "Window Mode",
+      "group": "Video",
+      "choices": [
+        { "label": "Borderless", "set": { "video.mode": "borderless" } },
+        { "label": "Fullscreen", "set": { "video.mode": "fullscreen" } },
+        { "label": "Windowed", "set": { "video.mode": "windowed" } }
+      ],
+      "defaults": { "video.mode": "windowed" }
+    },
+    {
+      "id": "shadows",
+      "label": "Dynamic Shadows",
+      "group": "Video",
+      "help": "Characters cast real shadows on the level.",
+      "choices": [
+        { "label": "On", "set": { "video.dynamic_shadows": "1" } },
+        { "label": "Off", "set": { "video.dynamic_shadows": "0" } }
+      ],
+      "defaults": { "video.dynamic_shadows": "1" }
+    },
+    {
+      "id": "shadow_quality",
+      "label": "Shadow Quality",
+      "group": "Video",
+      "help": "Higher is sharper and asks more of the graphics card.",
+      "choices": [
+        { "label": "512", "set": { "video.shadow_resolution": "512" } },
+        { "label": "1024", "set": { "video.shadow_resolution": "1024" } },
+        { "label": "2048", "set": { "video.shadow_resolution": "2048" } },
+        { "label": "4096", "set": { "video.shadow_resolution": "4096" } }
+      ],
+      "defaults": { "video.shadow_resolution": "2048" },
+      "when": { "video.dynamic_shadows": "1" }
+    },
+    {
+      "id": "hud_layout",
+      "label": "HUD Layout",
+      "group": "HUD",
+      "help": "Original keeps the 2005 places, Mobile clears the thumbs.",
+      "choices": [
+        { "label": "Automatic", "set": { "ui.hud.layout": "auto" } },
+        { "label": "Original", "set": { "ui.hud.layout": "retail" } },
+        { "label": "Mobile", "set": { "ui.hud.layout": "mobile" } }
+      ],
+      "defaults": { "ui.hud.layout": "auto" }
+    },
+    {
+      "id": "touch",
+      "label": "Touch Controls",
+      "group": "Controls",
+      "help": "Automatic shows them when a finger is playing.",
+      "choices": [
+        { "label": "Automatic", "set": { "input.touch_controls": "1" } },
+        { "label": "Always", "set": { "input.touch_controls": "2" } },
+        { "label": "Off", "set": { "input.touch_controls": "0" } }
+      ],
+      "defaults": { "input.touch_controls": "1" }
+    },
+    {
+      "id": "revive",
+      "label": "Extraction Revive",
+      "group": "Gameplay",
+      "help": "What an extraction point does for a fallen team. Off is the 2005 game's rule.",
+      "choices": [
+        { "label": "Free Full Restore", "set": { "gameplay.extraction_revive": "free" } },
+        { "label": "Paid Revive", "set": { "gameplay.extraction_revive": "paid" } },
+        { "label": "Off", "set": { "gameplay.extraction_revive": "off" } }
+      ],
+      "defaults": { "gameplay.extraction_revive": "free" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.0" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.0" } },
+    "macos": { "version": "13" }
+  }
+}

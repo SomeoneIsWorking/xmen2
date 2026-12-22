@@ -37,14 +37,13 @@ and makes no claim over the game.
 
 ## Setup and run from a fresh clone
 
-The host and packaging layers exist for Linux x86-64, Apple Silicon macOS, and
-Android ARM64. The x86port ARM64 JIT backend is now present and selected for
-both Apple Silicon and Android; the remaining work on those targets is
-host/ABI, executable-memory, and real-title gameplay qualification. The arm64
+The host and packaging layers exist for Linux x86-64, Windows x86-64, Apple
+Silicon macOS, and Android ARM64. The x86port ARM64 JIT backend serves both
+Apple Silicon and Android. The arm64
 Mach-O keeps the normal 4 GB `__PAGEZERO`; guest addresses are translated into
 a separate reserved 4 GB arena instead of weakening the executable's page-zero
 guard. Neither the test interpreter nor bounded per-block fallback can
-substitute for a missing product backend. Native Windows is not implemented.
+substitute for a missing product backend.
 
 Install `uv`, a C/C++ compiler (GCC or Clang), and the native development
 packages. On Fedora/RHEL-family systems:
@@ -107,6 +106,14 @@ come from the locked environment.
 The Android job deliberately does not compile an APK around a placeholder font
 ratio, and the macOS job does not use the test interpreter as a substitute JIT.
 Local asset-backed verification remains the release authority.
+
+## RecompLauncher
+
+Every desktop download carries a [`recomplauncher.json`](packaging/recomplauncher.json), so
+[RecompLauncher](https://recomplauncher.com) can set the port up: choose the folder of your own
+PC installation (the one with `XMen2.exe`), change the main options on the game's page, and press
+Play. Started that way, the port keeps its saves, settings and logs in the launcher's folder for
+the game (`RECOMPLAUNCHER_DATA`) instead of your per-user folder.
 
 ## Linux AppImage release
 

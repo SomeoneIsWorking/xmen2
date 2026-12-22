@@ -175,14 +175,23 @@ bool ask(std::string &directory) {
 
 } // namespace
 
-int install_setup_resolve_env(int appimage_product, int have_install_dir) {
+int install_setup_resolve_env(int appimage_product, const char *install_dir) {
   const char *current =
       config_override_get(x2::config::ConfigOverride::GamePcDir);
-  if (!appimage_product || have_install_dir || (current && current[0]))
+  const bool given = install_dir && install_dir[0];
+  if (!appimage_product || (!given && current && current[0]))
     return 0;
   char saved[kPathCapacity];
   std::string directory;
-  if (install_picker_saved_directory(saved, sizeof saved)) {
+  if (given) {
+    const std::string executable = std::string{install_dir} + "/XMen2.exe";
+    const std::string why = judge(executable, directory);
+    if (!why.empty()) {
+      x2_log_error("x2native: \"%s\" cannot be played: %s\n", install_dir,
+                   why.c_str());
+      return kInstallRefused;
+    }
+  } else if (install_picker_saved_directory(saved, sizeof saved)) {
     directory = saved;
   } else if (ask(directory)) {
     install_picker_remember_directory(directory.c_str());

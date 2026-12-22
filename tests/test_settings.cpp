@@ -180,12 +180,18 @@ static void check_extraction_revive(const char *path) {
   CHECK(strstr(why, ":1") != NULL);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   const char *path = X2_TEST_SETTINGS_PATH;
   x2::config::Settings saved, loaded, untouched;
   char why[256];
   FILE *file;
 
+  /* tools/launcher_manifest.py: is this file one the port loads? */
+  if (argc > 1) {
+    const int taken = settings_load(&loaded, argv[1], why, (int)sizeof why);
+    printf("%s\n", why);
+    return taken ? 0 : 1;
+  }
   remove(path);
   settings_defaults(&saved);
   CHECK(saved.width == 1280 && saved.height == 720);
