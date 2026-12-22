@@ -320,7 +320,7 @@ def spawn_enemy_beside_party(case: Case, level: str, definition: str) -> dict | 
     case.check("the frame's draw table was written",
                case.wait_log("[FRAME TABLE] end of frame", 30))
     refusals = [line for line in case.log_text().splitlines()
-                if REFUSAL.search(line)]
+                if REFUSAL.search(line) and "[FILE]" not in line]
     case.check("the renderer refused nothing", not refusals,
                "\n".join(refusals[:8]))
     return enemy

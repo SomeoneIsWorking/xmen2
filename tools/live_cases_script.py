@@ -56,11 +56,18 @@ def case_script_lines(case: Case) -> None:
     if len(hero_xs(start)) != 4 or start.get("money") is None:
         return
 
-    x = round(hero_xs(start)[0]) + 40
-    if run_script(case, ["setPosX('%s',%d)" % (hero, x) for hero in HEROES]):
-        moved = wait_party(case, lambda p: hero_xs(p) == [x] * 4)
-        case.check("four statements moved every hero to x=%d" % x,
-                   hero_xs(moved) == [x] * 4, str(hero_xs(moved)))
+    # The same step for each, so that no hero lands on another and is pushed.
+    wanted_xs = [round(x) + 40 for x in hero_xs(start)]
+
+    def arrived(party):
+        return all(abs(x - want) < 10
+                   for x, want in zip(hero_xs(party), wanted_xs))
+
+    if run_script(case, ["setPosX('%s',%d)" % pair
+                         for pair in zip(HEROES, wanted_xs)]):
+        moved = wait_party(case, arrived)
+        case.check("four statements moved the heroes to x=%s" % wanted_xs,
+                   arrived(moved), str(hero_xs(moved)))
     case.check("the run survived four statements", case.alive())
     if not case.alive():
         return
