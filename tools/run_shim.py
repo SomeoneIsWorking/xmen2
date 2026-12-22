@@ -180,6 +180,22 @@ def stop_process(process: subprocess.Popen[bytes], timeout: float = 2.0) -> str:
     return "running"
 
 
+def refuse_links_out(prefix: Path) -> None:
+    """Refuse a prefix whose user folders are links to somewhere else.
+
+    Wine links a new prefix's Documents, Desktop and the like to the folders
+    of the HOME it was made with, so what a run deletes there is gone from
+    the user's own folder.
+    """
+    root = prefix.resolve()
+    for parent, folders, files in (prefix / "drive_c/users").walk():
+        for path in (parent / entry for entry in (*folders, *files)):
+            if path.is_symlink() and not path.resolve().is_relative_to(root):
+                raise BuildRefusal(
+                    f"{path} links to {path.resolve()}, outside the Wine "
+                    "prefix; replace the link with a plain folder")
+
+
 def run(root: Path, name: str, seconds: float, inherited_env: Mapping[str, str]) -> None:
     env = load_environment(root, inherited_env)
     executable = env.get("X2_EXE", "XMen2.exe")
@@ -189,6 +205,9 @@ def run(root: Path, name: str, seconds: float, inherited_env: Mapping[str, str])
         raise BuildRefusal("set WINE_PREFIX in .env (see .env.example)")
     if not prefix.is_dir():
         raise BuildRefusal(f"WINEPREFIX {prefix} missing")
+    refuse_links_out(prefix)
+    home = root / "scratch/wine-home"
+    home.mkdir(parents=True, exist_ok=True)
     for tool in ("Xvfb", "wine", "winepath", "import"):
         if shutil.which(tool) is None:
             raise BuildRefusal(f"required tool {tool} is missing")
@@ -211,6 +230,7 @@ def run(root: Path, name: str, seconds: float, inherited_env: Mapping[str, str])
             {
                 "DISPLAY": f":{display}",
                 "WINEPREFIX": str(prefix),
+                "HOME": str(home),
                 "WINEDEBUG": env.get("X2_WINEDEBUG", "+loaddll"),
                 "WINEDLLOVERRIDES": (
                     f"d3d8,d3d9={env.get('X2_D3D', 'n')};{env.get('X2_MUTE', DEFAULT_MUTE)}"
