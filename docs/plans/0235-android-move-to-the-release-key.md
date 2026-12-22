@@ -26,8 +26,8 @@ again for that phone. Changing the key means removing the app once.
 
 ## Order
 
-1. In the Android emulator: a debug-signed copy with a folder and saves, uninstall, install the
-   published APK, choose the existing folder, continue a save.
+1. Without a rehearsal on another device: the user dropped the emulator on 2026-12-23. Another device
+   is used only if the user names one.
 2. On the phone, with the game closed: copy `saves/` to this PC and compare every file.
 3. **Ask the user before removing the old copy.**
 4. Uninstall, install the published APK, and let the user choose the folder and continue a save.
@@ -36,3 +36,7 @@ again for that phone. Changing the key means removing the app once.
 
 - `tools/android_update_device.py` updates the phone in the meantime. Its check matched the phone's
   certificate and refused the version already installed there.
+- Android emulator, 2026-12-22 to 23, before it was dropped: after the debug-signed copy was
+  uninstalled, `game/` and `saves/` were still in `Documents/X-Men Legends 2`, and a new install's
+  setup could open and select that folder. **Not shown:** the game starting from that folder and
+  continuing a save, and any of this with the published APK.
