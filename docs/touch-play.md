@@ -586,7 +586,8 @@ changing the input action delivered to the guest. The mapping is derived from
 [`xbox_defaults.cpp`](../src/native/xbox_defaults.cpp), not invented per screen. Every
 button is a round icon filling a dark circle with a light ring. A power shows
 its own icon from the hero's atlas. Attack, Smash, Use and Jump
-show the port's own art, `assets/ui/touch_{punch,smash,use,jump}.svg`:
+show the port's own art, `assets/ui/touch_{punch,smash,use,jump}.svg`, built
+into the program with the page's stylesheet:
 neon line icons in the style of the retail pause and team icons (a saturated
 outline, a soft glow and a pale core; orange for the attacks,
 blue for Use and Jump). They are drawn without filters, so SDL_image's SVG
@@ -629,9 +630,12 @@ each cell is cut to its inscribed circle.
 
 Observed 2026-09-24 in the tutorial with Magneto (`input.touch_controls=2`,
 Xvfb): the runtime resolved `textures/ui/magneto_icons1.png` and icons
-`4 -1 -1 -1`, the overlay drew one power button with the game's icon, and
-holding it raised the retail RT ring -- the chord reached the game. That the
-chord casts is C224's evidence (RT+A with the same pad codes).
+`4 -1 -1 -1` and the overlay drew one power button with the game's icon. That
+the chord casts is C224's evidence (RT+A with the same pad codes).
+
+A held power button is RT to the game, which would raise the retail ring over
+the potions, so while touch is the input the same override keeps the ring hidden
+([0227](issues/0227-the-power-ring-covered-the-potions-on-touch.md)).
 
 ## Reaching the guest at all
 

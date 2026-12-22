@@ -18,6 +18,8 @@
  * `iconfile` atlas; the style keeps that name as a string-pool handle at +0x68
  * (FUN_005002c0).
  *
+ * With those buttons on screen the ring itself stays hidden.
+ *
  * The lookups run only while touch is the active input, and the name interning
  * only when the actor or its four slot names changed: assignments change in
  * menus, not per frame.
@@ -39,6 +41,7 @@ enum {
   IMAGE_BASE = 0x00400000u,
   HUD_INPUT_MAP_UPDATE = 0x005a6c60u,
   HUD_PLAYER_INDEX = 0x1cu,
+  HUD_INPUT_MAP_SHOWN = 0x18u, /* byte the ring's draw (FUN_005a70a0) reads */
   HERO_HANDLES = 0x0070b814u,
   RESOLVE_HANDLE = 0x004654b0u, /* this = &handle -> actor */
   ACTOR_CHECK = 0x00402b60u,    /* cdecl(actor) -> actor or 0 */
@@ -191,8 +194,13 @@ static void hud_input_map_update(CPU *cpu) {
   const uint32_t self = cpu->reg[kX86pEcx];
   const CPU entry = *cpu;
   x86_guest_body(cpu, "XMen2.exe", HUD_INPUT_MAP_UPDATE);
-  if (RD32(self + HUD_PLAYER_INDEX) == 0u && x2::input::touch_runtime_active())
+  if (RD32(self + HUD_PLAYER_INDEX) == 0u &&
+      x2::input::touch_runtime_active()) {
     publish(&entry);
+    /* The overlay's power buttons are this ring's slots, and a held one is RT:
+       the ring would draw over the potions the touch HUD keeps there. */
+    WR8(self + HUD_INPUT_MAP_SHOWN, 0u);
+  }
 }
 
 __attribute__((constructor)) static void register_power_slots(void) {
