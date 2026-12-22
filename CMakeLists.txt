@@ -553,6 +553,10 @@ add_executable(test_gpu_index_arena tests/test_gpu_index_arena.cpp
                src/gpu/gpu_index_arena.cpp)
 target_include_directories(test_gpu_index_arena PRIVATE src/gpu)
 add_test(NAME gpu_index_arena COMMAND test_gpu_index_arena)
+add_executable(test_gpu_pipeline_warmup tests/test_gpu_pipeline_warmup.cpp
+               src/gpu/gpu_pipeline_warmup.cpp)
+target_include_directories(test_gpu_pipeline_warmup PRIVATE src/gpu)
+add_test(NAME gpu_pipeline_warmup COMMAND test_gpu_pipeline_warmup)
 
 add_executable(test_d3d8_index_max tests/test_d3d8_index_max.cpp
                src/d3d8/d3d8_draw_range.cpp)
@@ -2501,6 +2505,8 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_index_storage.cpp
     src/gpu/gpu_offscreen.cpp
     src/gpu/gpu_pipeline.cpp
+    src/gpu/gpu_pipeline_store.cpp
+    src/gpu/gpu_pipeline_warmup.cpp
     src/gpu/gpu_texture_format.cpp
     src/gpu/gpu_draw_trace.cpp
     src/gpu/gpu_frame_timing.cpp

@@ -44,7 +44,9 @@ struct PipeKey {
   GpuVsInputLayout vs_inputs;
 };
 
-/* The cached pipeline for this state, built on first use. NULL means it could
+/* The cached pipeline for this state. The first call also starts the thread
+   that builds the ones play has needed before (gpu_pipeline_store.h); one it
+   does not have is built here. NULL means it could
    not be built, and that has been reported. */
 SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k);
 

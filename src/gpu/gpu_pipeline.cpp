@@ -12,6 +12,7 @@
 #ifdef X2_WITH_SDL
 #include "gpu_draw.h"
 #include "gpu_internal.h"
+#include "gpu_pipeline_store.h"
 #include "gpu_shader_data.h"
 
 #include <stdio.h>
@@ -218,25 +219,14 @@ int g_npipes;
  * after the answer was destroyed. This one only ever goes up.
  */
 unsigned long g_pipes_built;
+bool g_building_ahead;
 
-} // namespace
-
-SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k) {
+SDL_GPUGraphicsPipeline *build_pipeline(const PipeKey *k) {
   SDL_GPUGraphicsPipelineCreateInfo ci;
   SDL_GPUColorTargetDescription ct;
   SDL_GPUVertexBufferDescription vb;
   SDL_GPUVertexAttribute at[GPU_VS_INPUTS];
-  int nat, i;
-
-  for (i = 0; i < g_npipes; i++)
-    if (memcmp(&g_pipes[i].key, k, sizeof *k) == 0)
-      return g_pipes[i].pipe;
-  if (g_npipes == MAX_PIPES) {
-    x2_log_error("gpu: more than %d distinct pipeline states.\n", MAX_PIPES);
-    return NULL;
-  }
-  if (!shaders_ready())
-    return NULL;
+  int nat;
 
   memset(&ci, 0, sizeof ci);
   memset(&ct, 0, sizeof ct);
@@ -248,8 +238,6 @@ SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k) {
   vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
   if (k->vs_program) {
-    if (!vs11_shader_ready())
-      return NULL;
     gpu_vs_program_attributes(&k->vs_inputs, at);
     nat = GPU_VS_INPUTS;
   } else {
@@ -314,14 +302,45 @@ SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k) {
     ci.target_info.has_depth_stencil_target = false;
   }
 
-  g_pipes[g_npipes].key = *k;
-  g_pipes[g_npipes].pipe = SDL_CreateGPUGraphicsPipeline(g_gpu, &ci);
-  if (!g_pipes[g_npipes].pipe) {
+  SDL_GPUGraphicsPipeline *pipe = SDL_CreateGPUGraphicsPipeline(g_gpu, &ci);
+  if (!pipe)
     x2_log_error("gpu: SDL_CreateGPUGraphicsPipeline failed: %s\n",
                  SDL_GetError());
+  return pipe;
+}
+
+} // namespace
+
+SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k) {
+  for (int i = 0; i < g_npipes; i++)
+    if (memcmp(&g_pipes[i].key, k, sizeof *k) == 0)
+      return g_pipes[i].pipe;
+  if (g_npipes == MAX_PIPES) {
+    x2_log_error("gpu: more than %d distinct pipeline states.\n", MAX_PIPES);
     return NULL;
   }
+  if (!shaders_ready() || !vs11_shader_ready())
+    return NULL;
+  if (!g_building_ahead) {
+    /* The thread only reads what is made by now: the shaders above and the
+       depth format. */
+    (void)gpu_depth_format();
+    pipeline_store_start(build_pipeline);
+    g_building_ahead = true;
+  }
+
+  SDL_GPUGraphicsPipeline *pipe = pipeline_store_take(*k);
+  if (!pipe) {
+    const Uint64 started = SDL_GetTicksNS();
+    if (!(pipe = build_pipeline(k)))
+      return NULL;
+    x2_log_info("gpu: a pipeline was built during play in %.1f ms\n",
+                (double)(SDL_GetTicksNS() - started) / 1e6);
+    pipeline_store_learn(*k);
+  }
   g_pipes_built++;
+  g_pipes[g_npipes].key = *k;
+  g_pipes[g_npipes].pipe = pipe;
   return g_pipes[g_npipes++].pipe;
 }
 
@@ -380,6 +399,9 @@ void gpu_pipeline_shutdown(void) {
   int i;
   if (!g_gpu)
     return;
+  g_building_ahead = false;
+  for (SDL_GPUGraphicsPipeline *pipe : pipeline_store_stop())
+    SDL_ReleaseGPUGraphicsPipeline(g_gpu, pipe);
   for (i = 0; i < g_npipes; i++)
     if (g_pipes[i].pipe)
       SDL_ReleaseGPUGraphicsPipeline(g_gpu, g_pipes[i].pipe);
