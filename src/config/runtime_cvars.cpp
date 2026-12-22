@@ -128,6 +128,16 @@ lucent::cvar::Var<bool> g_math_animation{"math.animation", true};
  * float that differs. off in normal play. */
 lucent::cvar::Var<bool> g_math_animation_verify{"math.animation_verify", false};
 
+/* on: native overrides for the step of libIGSg's animation decoder and its
+ * question for the poses around a time, enbaya_decoder.cpp. off restores full
+ * guest JIT execution. */
+lucent::cvar::Var<bool> g_animation_decoder{"animation.decoder", true};
+
+/* on: run the guest's body after each of those answers and abort on any
+ * difference. off in normal play. */
+lucent::cvar::Var<bool> g_animation_decoder_verify{"animation.decoder_verify",
+                                                   false};
+
 /* on: native override for the swept-sphere trace against a collision mesh
  * (XMen2.exe 0x005fd0f0), sweep_trace.cpp. off restores full guest JIT
  * execution. */
@@ -394,6 +404,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_vec3_verify);
   lucent::cvar::register_var(g_math_animation);
   lucent::cvar::register_var(g_math_animation_verify);
+  lucent::cvar::register_var(g_animation_decoder);
+  lucent::cvar::register_var(g_animation_decoder_verify);
   lucent::cvar::register_var(g_collision_sweep);
   lucent::cvar::register_var(g_collision_sweep_verify);
   lucent::cvar::register_var(g_automap_mesh);

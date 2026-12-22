@@ -56,7 +56,6 @@ of one build differ by about 2%.
   insertion is the guest's alone now, and the queue is checked when an event is about to run: about
   520,000 instructions per fight frame before, about 240,000 after, of which the insertion's 193,000
   are gone whole. `test_cutscene_event_player` and the `cutscene-skip` live case pass.
-
 - **The map** (`0x0059fa70`, decomp `docs/notes/hud.md` "Minimap"). All of its vertices, about 720 in
   the test fight, are built again on every frame it is on, fighting or not, and each asked the fog up
   to five times and the distance once through calls and x87. Native now (`automap_mesh.cpp`), with the
@@ -64,10 +63,15 @@ of one build differ by about 2%.
   52.1-54.4 M per fight frame before, 48.8 M after; by the ARM estimate 13.8 M to 9.2 M of guest code
   on an idle frame and about 4.6 M less on a fight frame. `automap.mesh_verify` matched 4,194,600
   vertices with the guest's.
-
 - **Quaternions and points** (`ig_animation_math.cpp`: libIGMath's `slerp`, `getRotationMatrix`,
   `transformPoint`, `transformPoints`). Several per bone of every animated character, and per vertex
   of the trails, each up to 130 x87 instructions through a block exit and back. Native, and called
   from inside the translated CALL: 48.8 M main-thread instructions per fight frame before, 44.5 M
   after, 29.3 M to 27.6 M idle; by the ARM estimate 21.1 M of guest code per fight frame to 16.0 M.
   `math.animation_verify` matched 2,097,152 answers with the guest's.
+- **The animation decoder** (`enbaya_decoder.cpp`, decomp `docs/notes/animation.md`). A playing
+  animation moves every track by its velocity on each of its steps, and every bone asks for the two
+  poses around the time. An animation that starts over runs all its steps up to that time in one
+  frame, so its cost comes in lumps. The step and the question are native: by the ARM estimate
+  620,000-940,000 instructions of guest code per fight frame before, 220,000 after.
+  `animation.decoder_verify` matched 1,048,576 answers with the guest's.
