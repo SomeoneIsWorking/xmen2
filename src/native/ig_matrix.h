@@ -22,4 +22,10 @@ namespace x2::native {
 /* `out` must not overlap `a` or `b`. */
 void ig_matrix44_multiply(float out[16], const float a[16], const float b[16]);
 
+/* libIGMath's SSE multiply (0x100192a0), out = a * b in single precision:
+   each element is ((x + y) + z) + w of its row's four products. `out` may be
+   `a` or `b`. */
+void ig_matrix44_multiply_sse(float out[16], const float a[16],
+                              const float b[16]);
+
 } // namespace x2::native

@@ -73,7 +73,38 @@ static void test_extended_partials(void) {
   expect_float("partial sums stay extended", out[0], ldexpf(1.0f, -40));
 }
 
+/* The SSE multiply: every row in the one order x, y, z, w, each product and
+   sum rounded to a float, and an operand overwritten in place. */
+static void test_sse(void) {
+  const float big = ldexpf(1.0f, 70);
+  const float tiny = ldexpf(1.0f, -12);
+  float a[16];
+  float b[16];
+  memset(a, 0, sizeof a);
+  memset(b, 0, sizeof b);
+  b[0] = b[4] = b[8] = b[12] = 1.0f;
+  const float rows[4][4] = {{big, -big, 1.0f, 2.0f},
+                            {big, 1.0f, -big, 1.0f},
+                            {1.0f, ldexpf(1.0f, -40), -1.0f, 0.0f},
+                            {0.0f, 0.0f, 3.0f, 4.0f}};
+  memcpy(a, rows, sizeof a);
+  x2::native::ig_matrix44_multiply_sse(a, a, b);
+  expect_float("sse, the pair cancels first", a[0], 3.0f);
+  expect_float("sse, the 1 is absorbed", a[4], 1.0f);
+  expect_float("sse, a sum is a float", a[8], 0.0f);
+  expect_float("sse, z and w", a[12], 7.0f);
+
+  /* (1 + 2^-12)^2 rounds to 1 + 2^-11; a fused add would keep 2^-24. */
+  memset(a, 0, sizeof a);
+  a[0] = -(1.0f + 2.0f * tiny);
+  a[1] = 1.0f + tiny;
+  b[4] = 1.0f + tiny;
+  x2::native::ig_matrix44_multiply_sse(b, a, b);
+  expect_float("sse, a product is a float", b[0], 0.0f);
+}
+
 int main(void) {
+  test_sse();
 #if X86P_EXACT_LONG_DOUBLE && (defined(__x86_64__) || defined(__i386__))
   if (!x87_exact_host()) {
     fprintf(stderr, "FAIL: an x87 host whose control word is not the "

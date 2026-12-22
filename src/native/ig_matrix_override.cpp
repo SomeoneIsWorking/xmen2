@@ -19,6 +19,8 @@
  * A `this` that partly overlaps an operand reads its own stores in the guest;
  * that runs the guest body.
  *
+ * The SSE multiply (0x100192a0) is here too, with its own smaller contract.
+ *
  * `math.matrix_verify` re-runs the guest body after every native answer and
  * aborts on the first difference in that contract; it needs an exact host.
  * `math.matrix=0` turns the override off.
@@ -157,9 +159,62 @@ static int multiply_leaf(CPU *C) {
   return enabled() && !s_verify && multiply_native(C);
 }
 
+/* cdecl alignedMatrixMultiplySSE(out, a, b) (0x100192a0), the multiply the
+   scene graph and the skinned models use: nothing is stored before the whole
+   product is known, and the registers it leaves are the ABI's scratch. A host
+   without SSE runs its 28 vector operations as calls. */
+static int multiply_sse_native(CPU *C) {
+  if (!enabled()) {
+    return 0;
+  }
+  const uint32_t esp = C->reg[kX86pEsp];
+  const uint32_t out = RD32(esp + 4u);
+  float product[16];
+  x2::native::ig_matrix44_multiply_sse(
+      product, guest_memory_as<const float>(RD32(esp + 8u)),
+      guest_memory_as<const float>(RD32(esp + 12u)));
+  if (s_verify) {
+    static uint64_t checked;
+    CPU guest = *C;
+    float theirs[16];
+    x86_guest_body(&guest, LIBIGMATH, igmath::igMatrix44f_multiplySSE);
+    guest_memory_read(out, theirs, MATRIX_BYTES);
+    if (guest.reg[kX86pEsp] != esp + 4u ||
+        memcmp(theirs, product, MATRIX_BYTES) != 0) {
+      x2_log_error("math.matrix_verify: the native SSE multiply disagrees with "
+                   "the guest body. ig_matrix.cpp is wrong; not "
+                   "continuing.\n");
+      abort();
+    }
+    checked++;
+    if ((checked & (checked - 1u)) == 0u) {
+      x2_log_info("math.matrix_verify: %llu SSE products match the guest "
+                  "body\n",
+                  (unsigned long long)checked);
+    }
+  }
+  guest_memory_write(out, product, MATRIX_BYTES);
+  C->reg[kX86pEsp] = esp + 4u;
+  return 1;
+}
+
+static void override_multiply_sse(CPU *C) {
+  if (!multiply_sse_native(C)) {
+    x86_guest_body(C, LIBIGMATH, igmath::igMatrix44f_multiplySSE);
+  }
+}
+
+static int multiply_sse_leaf(CPU *C) {
+  return enabled() && !s_verify && multiply_sse_native(C);
+}
+
 __attribute__((constructor)) static void ig_matrix_register_overrides(void) {
   x86_register_override("libIGMath.dll", igmath::igMatrix44f_multiply,
                         x2_override_10019520);
   x86_register_override_leaf("libIGMath.dll", igmath::igMatrix44f_multiply,
                              multiply_leaf);
+  x86_register_override("libIGMath.dll", igmath::igMatrix44f_multiplySSE,
+                        override_multiply_sse);
+  x86_register_override_leaf("libIGMath.dll", igmath::igMatrix44f_multiplySSE,
+                             multiply_sse_leaf);
 }

@@ -41,6 +41,17 @@ of one build differ by about 2%.
 | v0.5.0 | 34.8-37.9 M | 79.1-79.2 M |
 | with the native sweep | 33.5-34.0 M | 52.1-53.2 M |
 
+## What the ARM64 translator still sends to calls
+
+Guest instructions that reach a host call on ARM64, counted from the fight's block entries (the x64
+profile, `jit_arm64_*.c` at `9a1ad55`). A fight frame runs about 3.0 M guest instructions, and before
+the SSE multiply below went native it made about 49,000 such calls, 33,000 of them that one
+function's MULPS and ADDPS. Left: ADC/SBB about 3,000-4,000, FILD about 2,000, IMUL whose flags are
+live (at most 8,000), DIV 400-1,300, REP MOVS 400, FSQRT 400, FSIN and FCOS 200 each. The game uses
+no FCOMI. The larger cost is not a call: each inline x87 form reads its operands from the guest's
+register file and writes the result back, about 43 instructions, where x64 keeps them in host
+registers.
+
 ## Causes removed
 
 - **The swept collision trace** (`0x005fd0f0`, decomp `docs/notes/collision.md`). Every character
@@ -75,3 +86,7 @@ of one build differ by about 2%.
   frame, so its cost comes in lumps. The step and the question are native: by the ARM estimate
   620,000-940,000 instructions of guest code per fight frame before, 220,000 after.
   `animation.decoder_verify` matched 1,048,576 answers with the guest's.
+- **The SSE matrix multiply** (`0x100192a0`, `ig_matrix.cpp`), used by every bone and transform node.
+  x64 runs it as is; on ARM64 each of its 28 vector operations was a call and its other vector moves
+  went a word at a time. About 1,170 multiplies per fight frame, so about 33,000 calls per frame
+  before and none after. `math.matrix_verify` matched 2,097,152 products with the guest's.
