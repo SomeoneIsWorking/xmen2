@@ -16,6 +16,7 @@
   "start": {
     "program": [
       "X-Men-Legends-II-x86_64.AppImage",
+      "AppRun",
       "X-Men Legends II.exe",
       "X-Men Legends II.app"
     ],
