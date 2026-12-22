@@ -113,7 +113,8 @@ Every desktop download carries a [`recomplauncher.json`](packaging/recomplaunche
 [RecompLauncher](https://recomplauncher.com) can set the port up: choose the folder of your own
 PC installation (the one with `XMen2.exe`), change the main options on the game's page, and press
 Play. Started that way, the port keeps its saves, settings and logs in the launcher's folder for
-the game (`RECOMPLAUNCHER_DATA`) instead of your per-user folder.
+the game (`RECOMPLAUNCHER_DATA`) instead of your per-user folder. The first start there begins
+with a copy of the saves you already have.
 
 ## Linux AppImage release
 

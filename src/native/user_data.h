@@ -2,7 +2,8 @@
 
 namespace x2::native {
 
-/* Keep the port's files in the folder RecompLauncher names, when it does.
+/* Keep the port's files in the folder RecompLauncher names, when it does; one
+ * with no saves starts from a copy of the player's own.
  * Returns 0 when it names one that is not an absolute path. */
 int user_data_follow_launcher();
 

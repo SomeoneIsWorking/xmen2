@@ -23,6 +23,8 @@ website entry is handled outside this repository.
   published as the installation, without being remembered. A refusal exits with 3, which the file explains.
 - `RECOMPLAUNCHER_DATA` moves the whole user-data directory: saves, settings, logs, bug reports,
   recordings and the friends identity (`config_directory_use`).
+- A launcher folder with no saves starts from a copy of the player's own (`save_adoption`): whole or
+  not at all, never over a save, the originals only read.
 - The launcher edits `x2native.conf`. The `launcher_manifest` test gives every value it can write
   to the port's settings parser. A first start is borderless, so Big Picture gets a full screen.
 - The port has no updater, so `RECOMPLAUNCHER=1` changes nothing.
@@ -30,4 +32,5 @@ website entry is handled outside this repository.
 ## Progress
 
 - [x] File, data folder, installation argument and packaging.
+- [x] The player's existing saves are there on the first start.
 - [ ] A release that carries it, installed and played through the launcher.

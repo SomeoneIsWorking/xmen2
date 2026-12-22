@@ -1538,6 +1538,11 @@ add_test(NAME autosave_policy COMMAND test_autosave_policy)
 
 add_executable(test_continue_policy
     tests/test_continue_policy.cpp src/save/continue_policy.cpp
+add_executable(test_save_adoption
+    tests/test_save_adoption.cpp src/save/save_adoption.cpp)
+target_include_directories(test_save_adoption PRIVATE src/save)
+add_test(NAME save_adoption COMMAND test_save_adoption ${CMAKE_BINARY_DIR})
+
     src/save/save_catalog.cpp)
 target_include_directories(test_continue_policy PRIVATE src/save)
 add_test(NAME continue_policy COMMAND test_continue_policy)
@@ -2149,6 +2154,7 @@ set(X2_NATIVE_SOURCES
     src/save/autosave_format.cpp
     src/save/continue_policy.cpp
     src/save/save_trace.cpp
+    src/save/save_adoption.cpp
     src/save/load_game_menu_policy.cpp
     src/native/autosave_runtime.cpp
     src/native/map_load_runtime.cpp
