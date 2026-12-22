@@ -12,7 +12,7 @@ updated: 2026-12-23
 # 0237: an abort after the last line of a run
 
 `x2native --no-window --vk-selftest` on a Wayland desktop, with an empty driver cache and two copies
-running at once, aborted in 7 of 15 runs of the build before issue 0236's change and in 8 of 15 after
+running at once, aborted in 9 of 20 runs of the build before issue 0236's change and in 10 of 20 after
 it. All 16 self-tests had passed.
 
 The stack is SDL's Wayland event thread in `wl_display_read_events`, which libwayland aborts for an

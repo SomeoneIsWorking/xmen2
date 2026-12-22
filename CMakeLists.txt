@@ -1673,6 +1673,13 @@ add_test(NAME android_release
                  PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools
                  ${Python3_EXECUTABLE}
                  ${CMAKE_SOURCE_DIR}/tests/test_android_release.py)
+add_test(NAME package_macos
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/tools/package_macos.py --selftest)
+add_test(NAME hidden_setup
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/tests/test_hidden_setup.py
+                 $<TARGET_FILE:x2native>)
 add_test(NAME android_update_device
          COMMAND ${CMAKE_COMMAND} -E env
                  PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools

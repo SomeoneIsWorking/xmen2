@@ -120,7 +120,8 @@ This digest is published in the public
 
 Release `v0.5.6` (run `51170724828`, 2026-12-22, from `6f274f9a`) is the latest: AppImage, macOS ZIP,
 Windows ZIP and APK with `SHA256SUMS.txt`, all matching. The downloaded AppImage and, under Wine, the
-Windows ZIP each continued a save into its level. The APK and the macOS app have not been started.
+Windows ZIP each continued a save into its level. The macOS app started on
+an M2 Mac without game files and passed its graphics self-tests; the APK has not been started.
 
 Release `v0.5.5` (run `51150314516`, 2026-12-22, from `801b6e93`): AppImage, macOS ZIP,
 Windows ZIP and APK with `SHA256SUMS.txt`, all matching. The downloaded AppImage continued a save into

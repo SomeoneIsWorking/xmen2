@@ -19,7 +19,7 @@ game; they ask for your copy on the first start and leave it unchanged.
 |---|---|---|
 | Linux (x86-64) | `X-Men-Legends-II-x86_64.AppImage` | Mark it executable and open it |
 | Windows 10 or later (x86-64) | `X-Men-Legends-II-windows-x86_64.zip` | Unzip it anywhere and run `X-Men Legends II.exe` |
-| macOS 13 or later (Apple Silicon) | `X-Men-Legends-II-macos-arm64.zip` | Unzip it, then right-click the app and choose Open the first time |
+| macOS 15 or later (Apple Silicon) | `X-Men-Legends-II-macos-arm64.zip` | Unzip it and open the app. macOS blocks it the first time: open System Settings > Privacy & Security and press **Open Anyway** |
 | Android (ARM64) | `X-Men-Legends-II-arm64-v8a.apk` | Install the APK |
 
 3. Press **Choose installation** and pick the `XMen2.exe` of your installed game, or a ZIP of its
@@ -81,8 +81,8 @@ files and the rest of your computer; keep it up to date before playing online.
   take half a minute or more.
 - **Windows**: we check it under Wine on Linux, not on a Windows PC. If something goes wrong there,
   please send a report.
-- **macOS**: we have not been able to try the app on a Mac yet. It is not
-  notarised, so macOS asks for the right-click the first time.
+- **macOS**: the app starts on a Mac, but nobody has played the game there yet. It is not notarised,
+  so macOS blocks it until you allow it as described above.
 - A dropped item can sometimes be picked up without being visible.
 - A rare crash can happen when many enemies die at once.
 

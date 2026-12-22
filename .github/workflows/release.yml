@@ -261,7 +261,7 @@ jobs:
             - Automatically verifies legal PC install and stores path in OS user config.
           - **macOS Apple Silicon (ARM64)**: `X-Men-Legends-II-macos-arm64.zip`
             - A self-contained `X-Men Legends II.app`: it carries SDL3, SDL3_image, FreeType, FFmpeg and its own Vulkan loader with MoltenVK, so nothing has to be installed first. Unzip it, move it to Applications and open it; the first launch asks for your PC installation with a Browse dialog and accepts a folder, its `XMen2.exe`, or a ZIP of either.
-            - It is ad-hoc signed rather than notarised, so the first open needs right-click -> Open (or Open Anyway in System Settings -> Privacy & Security).
+            - It is ad-hoc signed rather than notarised, so macOS blocks the first open: open System Settings -> Privacy & Security and press Open Anyway. macOS 15 or later.
           - **Windows x86-64**: `X-Men-Legends-II-windows-x86_64.zip`
             - A portable folder: unzip it anywhere and run `X-Men Legends II.exe`. SDL3, FFmpeg and FreeType are linked statically, so nothing has to be installed first (Windows 10 or later). The first launch asks for your PC installation with a Browse dialog and accepts a folder, its `XMen2.exe`, or a ZIP of either.
           - **Android ARM64 (arm64-v8a)**: `X-Men-Legends-II-arm64-v8a.apk`
@@ -270,7 +270,7 @@ jobs:
 
           ### Platform Notes:
           - **Windows**: the game was played from this package under Wine on Linux. It has not been tried on real Windows hardware yet.
-          - **macOS**: nobody has reported starting this app on a Mac yet, so treat it as untested.
+          - **macOS**: v0.5.6 started on an M2 Mac and passed its graphics self-tests there; nobody has played the game on one yet.
           - **Online play**: the people you play with can see your internet address, and two players who are both behind strict routers cannot connect.
           - **No Copyrighted Assets**: These packages contain no game content, audio, textures, or retail code. Supply your own legally obtained PC installation of *X-Men Legends II* (folder or ZIP containing `XMen2.exe` and its original DLLs).
           EOF

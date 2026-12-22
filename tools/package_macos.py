@@ -25,9 +25,12 @@ import argparse
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
+
+from build_android import source_version
 
 
 
@@ -36,8 +39,11 @@ SCRATCH = ROOT / "scratch"
 BUILD = ROOT / "build"
 PACKAGING = ROOT / "packaging"
 
-BUNDLE_ID = "ch.cdi.xmen2.port"
+BUNDLE_ID = "com.someoneisworking.xmen2"
 BUNDLE_NAME = "X-Men Legends II"
+# The oldest macOS the bundle runs on: that of the Homebrew libraries on the
+# machine that packages it. The README's table states the same.
+MINIMUM_MACOS = "15.0"
 
 # Everything under these prefixes belongs to macOS and must NOT be copied: it
 # is present on every machine, and a bundled copy of a system library is the
@@ -213,17 +219,49 @@ def stage_vulkan(frameworks: Path, resources: Path) -> None:
         '}\n', encoding="ascii")
 
 
+def minimum_macos(load_commands: str) -> str:
+    """The oldest macOS a Mach-O runs on, from its `otool -l`."""
+    found = re.search(
+        r"cmd LC_BUILD_VERSION\n(?:.*\n){2}\s*minos ([\d.]+)|"
+        r"cmd LC_VERSION_MIN_MACOSX\n.*\n\s*version ([\d.]+)", load_commands)
+    if not found:
+        refuse("a bundled file does not say which macOS it needs")
+    return found[1] or found[2]
+
+
+def newer(version: str, than: str) -> bool:
+    return ([int(part) for part in version.split(".")]
+            > [int(part) for part in than.split(".")])
+
+
+def require_stated_macos(files: list[Path]) -> None:
+    for path in files:
+        needed = minimum_macos(run(["otool", "-l", str(path)]))
+        if newer(needed, MINIMUM_MACOS):
+            refuse(f"{path.name} needs macOS {needed}, and the app states "
+                   f"{MINIMUM_MACOS}")
+
+
+def bundle_version(source: str) -> str:
+    """The release a tree is at or after: macOS takes three numbers only."""
+    found = re.match(r"\d+\.\d+\.\d+", source)
+    if not found:
+        refuse(f"no release version in {source!r}")
+    return found[0]
+
+
 def info_plist(executable: str) -> bytes:
+    version = bundle_version(source_version(ROOT))
     return plistlib.dumps({
         "CFBundleName": BUNDLE_NAME,
         "CFBundleDisplayName": BUNDLE_NAME,
         "CFBundleIdentifier": BUNDLE_ID,
         "CFBundleExecutable": executable,
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.1.4",
-        "CFBundleVersion": "0.1.4",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version,
         "CFBundleIconFile": "AppIcon",
-        "LSMinimumSystemVersion": "13.0",
+        "LSMinimumSystemVersion": MINIMUM_MACOS,
         "LSApplicationCategoryType": "public.app-category.games",
         "NSHighResolutionCapable": True,
         # The picker opens a file dialog over the user's own disk; macOS shows
@@ -290,6 +328,7 @@ def stage_bundle(app: Path, binary: Path,
     rewrite(executable, staged, is_binary=True)
     for library in sorted(frameworks.glob("*.dylib")):
         rewrite(library, staged, is_binary=False)
+    require_stated_macos([executable, *sorted(frameworks.glob("*.dylib"))])
     stage_icon(resources)
     # Ad-hoc, last: every load command must already be final, because signing
     # covers them and install_name_tool would invalidate the signature.
@@ -347,14 +386,29 @@ def selftest() -> int:
                     and plist["CFBundleIdentifier"] == BUNDLE_ID)
         filtered = (not bundled_library("/usr/lib/libSystem.B.dylib")
                     and not bundled_library("/System/Library/Frameworks/A")
-                    and not bundled_library("@rpath/libSDL3.0.dylib")
+                    and bundled_library("@rpath/libSDL3.0.dylib")
                     and bundled_library("/opt/homebrew/lib/libSDL3.0.dylib"))
+        built = ("cmd LC_BUILD_VERSION\n cmdsize 32\n platform 1\n"
+                 "    minos 15.0\n      sdk 15.5\n")
+        older = "cmd LC_VERSION_MIN_MACOSX\n cmdsize 16\n  version 12.0\n"
+        stated = (minimum_macos(built) == "15.0"
+                  and minimum_macos(older) == "12.0"
+                  and newer("15.1", "15.0") and not newer("12.0", "15.0")
+                  and plist["LSMinimumSystemVersion"] == MINIMUM_MACOS
+                  and f"macOS {MINIMUM_MACOS.split('.')[0]} or later"
+                  in (ROOT / "README.md").read_text(encoding="utf-8"))
+        versioned = (bundle_version("0.5.7") == "0.5.7"
+                     and bundle_version("0.5.7-3-gabc-dirty") == "0.5.7"
+                     and plist["CFBundleShortVersionString"]
+                     == bundle_version(source_version(ROOT)))
         root = ROOT / "x.app/Contents/MacOS/x2native"
         print("package_macos selftest: "
               f"complete={complete} no-game-files={no_game} "
               f"launches={launches} library-filter={filtered} "
+              f"macos-stated={stated} version={versioned} "
               f"bundle-root-shape={root.name == 'x2native'}")
-        return 0 if (complete and no_game and launches and filtered) else 1
+        return 0 if (complete and no_game and launches and filtered
+                     and stated and versioned) else 1
     finally:
         shutil.rmtree(temporary)
 

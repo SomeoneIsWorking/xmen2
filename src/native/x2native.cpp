@@ -1525,7 +1525,8 @@ int main(int argc, char **argv) {
   }
   {
     int r = x2::native::install_setup_resolve_env(
-        options.appimage && options.product, options.install_dir);
+        options.appimage && options.product, options.install_dir,
+        !options.window);
     if (r == x2::native::kInstallRefused)
       return r;
     if (r)

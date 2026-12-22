@@ -176,7 +176,8 @@ bool ask(std::string &directory) {
 
 } // namespace
 
-int install_setup_resolve_env(int appimage_product, const char *install_dir) {
+int install_setup_resolve_env(int appimage_product, const char *install_dir,
+                              bool hidden) {
   const char *current =
       config_override_get(x2::config::ConfigOverride::GamePcDir);
   const bool given = install_dir && install_dir[0];
@@ -194,6 +195,12 @@ int install_setup_resolve_env(int appimage_product, const char *install_dir) {
     }
   } else if (install_picker_saved_directory(saved, sizeof saved)) {
     directory = saved;
+  } else if (hidden) {
+    x2_log_error("x2native: no PC installation is chosen, and a --no-window "
+                 "run does not open the setup screen to ask for one. Start it "
+                 "once with its window, or give the folder that holds "
+                 "XMen2.exe.\n");
+    return kInstallRefused;
   } else if (ask(directory)) {
     install_picker_remember_directory(directory.c_str());
   } else {
