@@ -118,6 +118,12 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
+Release `v0.5.5` (run `51150314516`, 2026-12-22, from `801b6e93`) is the latest: AppImage, macOS ZIP,
+Windows ZIP and APK with `SHA256SUMS.txt`, all matching. The downloaded AppImage continued a save into
+its level and opened Play Online with a save; the Windows ZIP under Wine continued a save as a user
+named Łukasz. A debug-signed build of the same commit reached the main menu on the Huawei tablet. The
+macOS app has not been started.
+
 Release `v0.5.4` (run `51139708483`, 2026-12-22, from `068b9230`): AppImage, macOS ZIP, Windows ZIP
 and APK with `SHA256SUMS.txt`, all matching. The downloaded AppImage and, under Wine, the Windows ZIP
 each continued a save into its level, started as RecompLauncher starts them.
