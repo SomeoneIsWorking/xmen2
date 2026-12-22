@@ -15,7 +15,7 @@ website entry is handled outside this repository.
 
 ## Design
 
-- `packaging/recomplauncher.json` is the one source; `tools/launcher_manifest.py` stages it into
+- `recomplauncher.json` is the one source; `tools/launcher_manifest.py` stages it into
   the AppDir root and the Windows folder, and the release workflow puts it beside the `.app`.
   It asks for the folder of the player's PC installation, checked by `XMen2.exe`, and passes it as
   the port's one positional argument.
@@ -27,6 +27,9 @@ website entry is handled outside this repository.
   not at all, never over a save, the originals only read.
 - The launcher edits `x2native.conf`. The `launcher_manifest` test gives every value it can write
   to the port's settings parser. A first start is borderless, so Big Picture gets a full screen.
+- Its `dumps` list is the one table of accepted game files (CRC32): the build puts it on the desktop
+  and Android setup screens, and the `launcher_manifest` test holds the README to it. The port does
+  not refuse other copies, whose files it has not seen.
 - The port has no updater, so `RECOMPLAUNCHER=1` changes nothing.
 
 ## Progress

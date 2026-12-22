@@ -48,6 +48,10 @@ def releaseKeystoreFile = releaseSigned ? file(releaseKeystore) : null
 if (releaseSigned && !releaseKeystoreFile.isFile()) {
     throw new GradleException("Release keystore is missing: ${releaseKeystoreFile}")
 }
+/* The setup screen's list of accepted game files, the launcher file's own. */
+def acceptedGameFiles = new groovy.json.JsonSlurper()
+    .parse(file("${rootDir}/../recomplauncher.json")).inputs[0].dumps
+    .collect { "${it.name}: CRC32 ${it.crc32.toUpperCase()}" }.join("\\n")
 def versionCodeValue = (System.getenv("X2_ANDROID_VERSION_CODE") ?: "2").toInteger()
 def versionNameValue = System.getenv("X2_ANDROID_VERSION_NAME") ?: "0.2.0"
 def sdkPath = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
@@ -107,6 +111,7 @@ android {
         targetSdk = 36
         versionCode = versionCodeValue
         versionName = versionNameValue
+        buildConfigField "String", "ACCEPTED_GAME_FILES", "\"${acceptedGameFiles}\""
     }
     buildTypes {
         debug { minifyEnabled = false }

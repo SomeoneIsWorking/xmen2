@@ -88,7 +88,7 @@ jobs:
           cd build/release
           mkdir macos-zip
           ditto "X-Men Legends II.app" "macos-zip/X-Men Legends II.app"
-          cp ../../packaging/recomplauncher.json macos-zip/
+          cp ../../recomplauncher.json macos-zip/
           ditto -c -k --sequesterRsrc macos-zip X-Men-Legends-II-macos-arm64.zip
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -270,6 +270,7 @@ jobs:
 
           ### Platform Notes:
           - **Windows**: the game was played from this package under Wine on Linux. It has not been tried on real Windows hardware yet.
+          - **macOS**: nobody has reported starting this app on a Mac yet, so treat it as untested.
           - **Online play**: the people you play with can see your internet address, and two players who are both behind strict routers cannot connect.
           - **No Copyrighted Assets**: These packages contain no game content, audio, textures, or retail code. Supply your own legally obtained PC installation of *X-Men Legends II* (folder or ZIP containing `XMen2.exe` and its original DLLs).
           EOF

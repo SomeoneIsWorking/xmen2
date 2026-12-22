@@ -40,7 +40,7 @@ SHARED_REPOS = (
     SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
                "9b48caa4ee3da8ac8b47fa1e5c625b8b1455143d", "tools/android_port.py"),
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",
-               "70474ea3f4f2732f3f0bf6d951c2d88f681ebe94", "include/setup_ui/setup_ui.h"),
+               "f6d3e6da460951976657dd9a80ed61aa3deff82c", "include/setup_ui/setup_ui.h"),
     SharedRepo("bug-report", "https://github.com/SomeoneIsWorking/bug-report.git",
                "44dc636a7858e5791f93bd4c839c95971746987f",
                "include/bug_report/form.h"),

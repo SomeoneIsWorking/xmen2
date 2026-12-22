@@ -30,4 +30,8 @@ static const char *const x2_install_required_content[] = {
 #define X2_INSTALL_REQUIRED_CONTENT_COUNT \
     ((unsigned)(sizeof x2_install_required_content / sizeof x2_install_required_content[0]))
 
+/* The game files the port is made for, one line each with its CRC32
+ * (recomplauncher.json's list), each after a line break. */
+#define X2_ACCEPTED_GAME_FILES "@X2_ACCEPTED_GAME_FILES@"
+
 #endif /* X2_INSTALL_REQUIREMENTS_H */

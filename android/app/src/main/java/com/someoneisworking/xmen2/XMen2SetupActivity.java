@@ -222,7 +222,8 @@ public final class XMen2SetupActivity extends Activity {
     private void showChoices() {
         status.setText("Choose a folder for X-Men Legends II, for example Documents/X-Men Legends 2."
                 + " The game and your saves are kept there, so they survive reinstalling the app."
-                + " After a reinstall, choose the same folder with Use existing install folder.");
+                + " After a reinstall, choose the same folder with Use existing install folder."
+                + "\n\n" + BuildConfig.ACCEPTED_GAME_FILES);
         setFolderChoices();
         importNotification.stop();
     }

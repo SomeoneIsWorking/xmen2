@@ -201,6 +201,15 @@ def debug_apk(root: Path, abi: str) -> Path:
     return candidates[0]
 
 
+def source_version(root: Path) -> str:
+    """The version a build of this tree shows: the last release, and the
+    commits and changes since it."""
+    described = subprocess.run(
+        ["git", "-C", str(root), "describe", "--tags", "--match", "v*", "--dirty"],
+        check=True, capture_output=True, text=True).stdout.strip()
+    return described.removeprefix("v")
+
+
 def apk_version_code(apk: Path) -> int:
     """The versionCode the built APK actually declares."""
     aapt2 = apksigner_path().parent / "aapt2"
@@ -376,6 +385,8 @@ def main() -> int:
     if not args.no_assemble:
         assert gradle_java is not None
         gradle_environment = os.environ.copy()
+        if not gradle_environment.get("X2_ANDROID_VERSION_NAME"):
+            gradle_environment["X2_ANDROID_VERSION_NAME"] = source_version(root)
         task = ":app:assembleDebug" if args.debug else ":app:assembleRelease"
         if args.debug:
             print(f"+ ./gradlew --no-daemon {task}")

@@ -1868,6 +1868,21 @@ set(X2_INSTALL_REQUIRED_CONTENT
     UI/fonts/fonts.XMLB)
 list(JOIN X2_INSTALL_REQUIRED_CONTENT "\",\n    \""
      X2_INSTALL_REQUIRED_CONTENT_LITERAL)
+# The game files the port is made for, by CRC32: the launcher's file lists them,
+# and the setup screens and README show the same list.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_SOURCE_DIR}/recomplauncher.json")
+file(READ "${CMAKE_SOURCE_DIR}/recomplauncher.json" _x2_launcher)
+string(JSON _x2_dumps GET "${_x2_launcher}" inputs 0 dumps)
+string(JSON _x2_dump_count LENGTH "${_x2_dumps}")
+math(EXPR _x2_dump_last "${_x2_dump_count} - 1")
+set(X2_ACCEPTED_GAME_FILES "")
+foreach(i RANGE ${_x2_dump_last})
+    string(JSON _x2_name GET "${_x2_dumps}" ${i} name)
+    string(JSON _x2_crc GET "${_x2_dumps}" ${i} crc32)
+    string(TOUPPER "${_x2_crc}" _x2_crc)
+    string(APPEND X2_ACCEPTED_GAME_FILES "\\n${_x2_name}: CRC32 ${_x2_crc}")
+endforeach()
 configure_file(src/native/install_requirements.h.in
                ${CMAKE_BINARY_DIR}/install_requirements.h @ONLY)
 # Pin the exact RmlUi revision and its maintained SDL3/SDL_GPU backend. Pin
@@ -2406,6 +2421,7 @@ set(X2_NATIVE_SOURCES
     src/native/friend_code_rows.cpp
     src/native/host_clipboard.cpp
     src/native/lobby_friend_cards.cpp
+    src/native/main_menu_row.cpp
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
     src/native/port_option_catalog.cpp
@@ -2421,7 +2437,6 @@ set(X2_NATIVE_SOURCES
     src/native/heartbeat_reports.cpp
     src/native/heartbeat_stall.cpp
     src/native/host_touch.cpp
-    src/native/main_menu_row.cpp
     src/native/dinput_pad_report.cpp
     src/d3d8/d3d8_com.cpp
     src/d3d8/d3d8_caps.cpp

@@ -17,7 +17,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "recomplauncher.json"
-SOURCE = ROOT / "packaging" / NAME
+SOURCE = ROOT / NAME
 
 
 def stage(folder: Path) -> None:
@@ -37,7 +37,14 @@ def written_values(manifest: dict) -> list[tuple[str, str]]:
 
 
 def check(test_settings: str) -> int:
-    values = written_values(json.loads(SOURCE.read_text(encoding="utf-8")))
+    manifest = json.loads(SOURCE.read_text(encoding="utf-8"))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for dump in manifest["inputs"][0]["dumps"]:
+        row = f"| {dump['name']} | {dump['size']:,} | `{dump['crc32'].upper()}` |"
+        if row not in readme:
+            print(f"README.md does not list this accepted game file: {row}")
+            return 1
+    values = written_values(manifest)
     with tempfile.TemporaryDirectory(prefix="xmen2-launcher-") as raw:
         conf = Path(raw) / "x2native.conf"
         for key, value in values:

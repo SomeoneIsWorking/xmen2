@@ -9,7 +9,8 @@
       "label": "Your PC installation of X-Men Legends II: Rise of Apocalypse (2005)",
       "help": "The installed game's folder, the one with XMen2.exe in it.",
       "formats": [{ "type": "folder" }],
-      "check": { "file": "XMen2.exe" }
+      "check": { "file": "XMen2.exe" },
+      "dumps": [{ "name": "XMen2.exe of the 2005 PC release", "size": 3129344, "crc32": "38335bcf" }]
     }
   ],
   "start": {

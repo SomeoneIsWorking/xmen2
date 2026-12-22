@@ -6,6 +6,7 @@
 #include "../config/environment.h"
 #include "android_bridge.h"
 #include "install_picker.h"
+#include "install_requirements.h"
 #include "x2_log.h"
 
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
@@ -78,7 +79,7 @@ setup_ui::Config screen_config() {
   config.title = "X-Men Legends II";
   config.message = "Choose your PC installation of X-Men Legends II.";
   config.hint = "XMen2.exe, the folder that holds it, or a ZIP containing "
-                "exactly one XMen2.exe.";
+                "exactly one XMen2.exe." X2_ACCEPTED_GAME_FILES;
   config.footer = "Unofficial native port. No game files are included; use "
                   "your own legally obtained copy.";
   config.files = {{"install", "", "PC installation"}};

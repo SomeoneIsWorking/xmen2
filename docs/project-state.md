@@ -118,7 +118,11 @@ configuration path, executable validation, and transactional replacement seams.
 This digest is published in the public
 [`v0.1.3` AppImage release](https://github.com/SomeoneIsWorking/xmen2/releases/tag/v0.1.3).
 
-Release `v0.5.0` (run `51070293307`, 2026-12-22, from `09b30b35`) is the latest: AppImage, macOS ZIP,
+Release `v0.5.4` (run `51139708483`, 2026-12-22, from `068b9230`): AppImage, macOS ZIP, Windows ZIP
+and APK with `SHA256SUMS.txt`, all matching. The downloaded AppImage and, under Wine, the Windows ZIP
+each continued a save into its level, started as RecompLauncher starts them.
+
+Release `v0.5.0` (run `51070293307`, 2026-12-22, from `09b30b35`): AppImage, macOS ZIP,
 Windows ZIP and APK with `SHA256SUMS.txt`; all four passed their checksums and the AppImage's
 `--no-window --selftest` exits 77 (no install).
 

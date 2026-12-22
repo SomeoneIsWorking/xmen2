@@ -142,7 +142,7 @@ def test_repository_workflow_passes_production_policy():
     assert ci_support.workflow_violations(workflow) == []
 
 
-def test_readme_support_matrix_tracks_the_ci_authority():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_support_matrix_tracks_the_ci_authority():
+    page = (ROOT / "docs" / "development.md").read_text(encoding="utf-8")
     for row in ci_support.markdown_support_rows():
-        assert row in readme
+        assert row in page
