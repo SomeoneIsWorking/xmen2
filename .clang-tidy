@@ -1,6 +1,7 @@
 ---
 Checks: >-
   -*,
+  clang-analyzer-*,
   bugprone-suspicious-string-compare,
   bugprone-swapped-arguments,
   bugprone-sizeof-expression,

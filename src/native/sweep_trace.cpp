@@ -235,8 +235,8 @@ void test_face(const SweepVec3 &a, const SweepVec3 &b, const SweepVec3 &c,
 
 bool sweep_misses_box(const SweepState &state, const float min[3],
                       const float max[3]) {
-  const float *box_min = &state.box_min.x;
-  const float *box_max = &state.box_max.x;
+  const float box_min[3] = {state.box_min.x, state.box_min.y, state.box_min.z};
+  const float box_max[3] = {state.box_max.x, state.box_max.y, state.box_max.z};
   for (unsigned i = 0; i < 3u; i++) {
     if (max[i] < box_min[i] || min[i] > box_max[i]) {
       return true;

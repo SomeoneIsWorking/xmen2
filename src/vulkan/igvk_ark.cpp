@@ -183,8 +183,8 @@ void ark_ret(CPU *C, uint32_t eax, int stack_args) {
  */
 #define MAX_VT 8
 static struct {
-  uint32_t va;
   const char *owner;
+  uint32_t va;
   int nslots;
 } g_vt[MAX_VT];
 static int g_nvt;

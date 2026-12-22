@@ -85,6 +85,10 @@ libzt, for the embedded ZeroTier node, is built by `tools/libzt_deps.py` into
 Windows and Android builds and CI provision it, and a hand-configured tree
 passes that prefix in `CMAKE_PREFIX_PATH`.
 
+Before tagging a release, run the full static check, analyzer included, over
+what changed since the last tag and fix what it finds:
+`python3 ~/repo/shared/re-harness/tools/tidy_cache.py release . -p build/native`.
+
 Build the release AppImage with
 `uv run --frozen python tools/appimage_container.py` (podman; CI passes
 `--engine docker`). It runs in the shared Ubuntu 22.04 image of the pinned

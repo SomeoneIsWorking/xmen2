@@ -449,7 +449,9 @@ int dsound_mixer_selftest(void) {
   /* Loading the tutorial uses more than 256 COM buffer objects. This drives
      the exact old failure class instead of testing a tiny happy path. */
   if (g_nbuf != 0) {
-    fails++;
+    x2_log_info("DSOUND mixer selftest: FAILED -- it needs an empty voice "
+                "registry\n");
+    return fails + 1;
   }
   for (i = 0; i < 300; i++) {
     if (!dsound_mixer_alloc_voice()) {

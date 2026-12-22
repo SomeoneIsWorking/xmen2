@@ -46,11 +46,11 @@
 #endif
 
 typedef struct {
-  int used;
 #ifdef X2_WITH_SDL
   SDL_Gamepad *gp;
   SDL_JoystickID id;
 #endif
+  int used;
   unsigned char inst[16]; /* unique live-run DirectInput identity */
   unsigned char prod[16]; /* product GUID -- the PIDVID form */
   char name[128];
