@@ -310,6 +310,24 @@ static void test_early_insertion_binding(void) {
   cutscene_event_player_unwatch_insertions(&window);
 }
 
+/* With no cutscene watching, an insertion is the retail body alone: even a
+   queue the ownership checks would refuse reaches it. */
+static void test_unwatched_insertion_is_retail(void) {
+  unsigned long faults = cutscene_event_player_insertion_faults();
+  unsigned before_super;
+
+  reset_owner();
+  WR32(OWNER + HEAP_COUNT, kCapacity + 1u);
+  super_mode = 0;
+  before_super = super_calls;
+  invoke_insert(20u, 1.0f);
+  super_mode = 1;
+  CHECK(super_calls == before_super + 1u,
+        "an unwatched insertion did not run the retail body once");
+  CHECK(cutscene_event_player_insertion_faults() == faults,
+        "an unwatched insertion was checked for ownership");
+}
+
 static void test_strict_ordinary_pump(void) {
   static const float deadlines[] = {4.0f, 5.0f};
   static const uint32_t slots[] = {2u, 3u};
@@ -592,6 +610,7 @@ int main(void) {
             registered_fn(FN_EVENT_PUMP),
         "event insertion/pump overrides did not self-register");
   test_early_insertion_binding();
+  test_unwatched_insertion_is_retail();
   test_strict_ordinary_pump();
   test_window_claim_selection_and_followup();
   test_arbitrary_heap_removal();

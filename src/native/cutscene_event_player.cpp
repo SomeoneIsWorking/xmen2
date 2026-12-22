@@ -241,9 +241,20 @@ void execute_entry(CPU *cpu, std::uint32_t base, const ValidatedEvents *events,
              events->owner, 1, slot);
 }
 
+/* The pump's whole question on nearly every frame, from the heap's first entry:
+   the queue is checked only when an event is about to run. */
+bool earliest_is_due(std::uint32_t owner, float now) {
+  std::uint32_t count;
+  EventEntry earliest;
+  return guest_memory_try_read32(owner + HEAP_COUNT, &count) && count != 0u &&
+         read_entry(owner, 0u, &earliest) && deadline_value(&earliest) < now;
+}
+
 CutsceneEventPlayerStep step_due(CPU *cpu, std::uint32_t base,
                                  std::uint32_t owner, float now) {
   ValidatedEvents events;
+  if (!earliest_is_due(owner, now))
+    return CutsceneEventPlayerStep::None;
   if (!validate_events(owner, &events))
     return CutsceneEventPlayerStep::Refused;
   if (events.count == 0u || !(deadline_value(&events.entry[0]) < now))
@@ -449,6 +460,13 @@ void override_004b2b40(CPU *cpu) {
   CutsceneEventOwnershipWindow *destination = nullptr;
   std::uint32_t owner, new_slot = 0;
   int owned = 0;
+  /* Only a watched cutscene asks which insertion made which event; a fight
+     queues hundreds with nobody watching. */
+  if (cpu && !watched_window) {
+    captured_owner.store(cpu->reg[kX86pEcx], std::memory_order_relaxed);
+    x86_guest_body(cpu, "XMen2.exe", FN_EVENT_INSERT);
+    return;
+  }
   if (!cpu ||
       !(causal_depth ? validate_events_with_inflight(
                            cpu->reg[kX86pEcx], causal_inflight_slot, &before)
@@ -499,15 +517,12 @@ void override_004b2d70(CPU *cpu) {
   float now;
   if (cpu && (base = x2::native::guest_exe_base()) &&
       guest_memory_try_read32(cpu->reg[kX86pEsp] + 4u, &now_bits)) {
-    ValidatedEvents events;
+    CutsceneEventPlayerStep result;
     std::memcpy(&now, &now_bits, sizeof now);
-    if (validate_events(cpu->reg[kX86pEcx], &events)) {
-      CutsceneEventPlayerStep result;
-      captured_owner.store(cpu->reg[kX86pEcx], std::memory_order_relaxed);
-      do {
-        result = step_due(cpu, base, cpu->reg[kX86pEcx], now);
-      } while (result == CutsceneEventPlayerStep::Ran);
-    }
+    captured_owner.store(cpu->reg[kX86pEcx], std::memory_order_relaxed);
+    do {
+      result = step_due(cpu, base, cpu->reg[kX86pEcx], now);
+    } while (result == CutsceneEventPlayerStep::Ran);
   }
   if (cpu)
     cpu->reg[kX86pEsp] += 8u; /* RET 4: return address plus float argument. */

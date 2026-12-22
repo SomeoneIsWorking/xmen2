@@ -49,3 +49,10 @@ of one build differ by about 2%.
   override now, box walk and triangle test, with the guest keeping what a hit does.
   `collision.sweep_verify` matched every box, every walk without a hit and 8,388,608 triangles of the
   fight against the guest's bodies, bit for bit.
+- **The scripted-event queue's bookkeeping** (`cutscene_event_player.cpp`). Every effect, sound and
+  delayed hit of a fight goes into it. Each insertion read and checked the whole queue twice and
+  compared the two lists pair by pair, for a cutscene watcher that only exists during a cutscene, and
+  every frame checked the whole queue again before asking whether anything was due. An unwatched
+  insertion is the guest's alone now, and the queue is checked when an event is about to run: about
+  520,000 instructions per fight frame before, about 240,000 after, of which the insertion's 193,000
+  are gone whole. `test_cutscene_event_player` and the `cutscene-skip` live case pass.
