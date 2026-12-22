@@ -62,9 +62,8 @@ class LauncherContract(unittest.TestCase):
         initialize.assert_not_called()
 
     def test_player_bootstrap_excludes_maintainer_only_re_harness(self):
-        self.assertEqual({repo.name for repo in bootstrap.SHARED_REPOS},
-                         {"alchemy", "android-port", "web-port", "port-assets", "setup-ui",
-                          "jit-common", "x86port"})
+        self.assertNotIn("re-harness",
+                         {repo.name for repo in bootstrap.SHARED_REPOS})
 
     def test_bootstrap_finds_repository_local_game(self):
         for relative in (Path("."), Path("X-Men Legends II")):

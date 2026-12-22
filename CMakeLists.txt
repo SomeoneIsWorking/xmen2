@@ -1609,7 +1609,8 @@ set_tests_properties(appimage_env PROPERTIES
 
 add_test(NAME android_release
          COMMAND ${CMAKE_COMMAND} -E env
-                 PYTHONPATH=${CMAKE_SOURCE_DIR} ${Python3_EXECUTABLE}
+                 PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools
+                 ${Python3_EXECUTABLE}
                  ${CMAKE_SOURCE_DIR}/tests/test_android_release.py)
 set_tests_properties(android_release PROPERTIES
                      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
@@ -1622,7 +1623,9 @@ set_tests_properties(android_qualify PROPERTIES
 
 add_test(NAME launcher
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_launcher.py)
-set_tests_properties(launcher PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(launcher PROPERTIES
+                     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                     ENVIRONMENT "PYTHONPATH=${CMAKE_SOURCE_DIR}/tools")
 
 # The browser touch driver reads the product's own touch census out of the
 # console, so its reader is checked against the text the product prints --
@@ -1682,7 +1685,8 @@ add_test(NAME port_tool_migrations
                  ${CMAKE_SOURCE_DIR}/tests/test_port_tool_migrations.py)
 set_tests_properties(port_tool_migrations PROPERTIES
                      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-                     ENVIRONMENT "PYTHONPATH=${CMAKE_SOURCE_DIR}")
+                     ENVIRONMENT
+                     "PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools")
 
 add_test(NAME runtime_boundary_source
          COMMAND ${Python3_EXECUTABLE}

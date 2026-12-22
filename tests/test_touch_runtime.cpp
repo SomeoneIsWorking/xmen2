@@ -732,7 +732,9 @@ int main() {
   }
 
   /* Runs it for real: a report that throws or prints nothing is not an
-     instrument, and nothing else in the suite calls it. */
+     instrument, and nothing else in the suite calls it. The gate line is read
+     during play, so the HUD has just drawn. */
+  x2_gameplay_control_hud_drawn(g_frame);
   x2::input::touch_runtime_report("");
 
   std::printf("touch runtime: %d check(s), %d failure(s)\n", g_checks,

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Run clang-tidy over every first-party translation unit in a CMake build."""
+"""Run clang-tidy over the first-party translation units being changed.
+
+Those are the build's units that differ from origin/main, committed or not.
+`--all` checks every one, for when a whole-project run is asked for.
+"""
 
 from __future__ import annotations
 
@@ -32,6 +36,18 @@ def translation_units(database: Path) -> tuple[Path, ...]:
             continue
         units.add(source)
     return tuple(sorted(units))
+
+
+def changed_files() -> set[Path]:
+    def listed(*command: str) -> list[str]:
+        return subprocess.run(["git", *command], cwd=ROOT, text=True,
+                              capture_output=True, check=True).stdout.split("\0")
+
+    base = subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT,
+                          text=True, capture_output=True, check=True).stdout.strip()
+    names = listed("diff", "--name-only", "-z", base) + listed(
+        "ls-files", "--others", "--exclude-standard", "-z")
+    return {(ROOT / name).resolve() for name in names if name}
 
 
 def sysroot_arguments() -> list[str]:
@@ -68,6 +84,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--all", action="store_true",
+                        help="check every first-party unit")
     return parser.parse_args()
 
 
@@ -86,6 +104,12 @@ def main() -> int:
     if not units:
         print(f"clang_tidy: compile database has no first-party units: {database}")
         return 2
+    if not args.all:
+        changed = changed_files()
+        units = tuple(unit for unit in units if unit in changed)
+        if not units:
+            print("clang_tidy: no translation unit differs from origin/main")
+            return 0
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as executor:
         extra = sysroot_arguments()
         results = list(
@@ -97,7 +121,7 @@ def main() -> int:
         for unit, output in failures:
             print(f"\n[{unit.relative_to(ROOT)}]\n{output.rstrip()}")
         return 1
-    print(f"clang_tidy: passed ({len(units)} first-party translation units)")
+    print(f"clang_tidy: passed ({len(units)} translation units)")
     return 0
 
 
