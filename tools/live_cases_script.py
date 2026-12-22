@@ -60,11 +60,13 @@ def case_script_lines(case: Case) -> None:
     wanted_xs = [round(x) + 40 for x in hero_xs(start)]
 
     def arrived(party):
-        return all(abs(x - want) < 10
-                   for x, want in zip(hero_xs(party), wanted_xs))
+        xs = hero_xs(party)
+        return len(xs) == 4 and all(
+            abs(x - want) < 10
+            for x, want in zip(xs, wanted_xs, strict=True))
 
     if run_script(case, ["setPosX('%s',%d)" % pair
-                         for pair in zip(HEROES, wanted_xs)]):
+                         for pair in zip(HEROES, wanted_xs, strict=True)]):
         moved = wait_party(case, arrived)
         case.check("four statements moved the heroes to x=%s" % wanted_xs,
                    arrived(moved), str(hero_xs(moved)))
