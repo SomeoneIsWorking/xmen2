@@ -10,11 +10,13 @@
 #include <lucent/cvar_c.h>
 
 #include <algorithm>
+#include <array>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 
-#define X2_MAX_OVERRIDE_LEAVES 16
+#define X2_MAX_OVERRIDE_LEAVES 64
 
 /* Counted without atomics: a leaf runs in guest code, which one guest lock
    serializes across every guest thread. */
@@ -138,32 +140,16 @@ static X86pJitLeafFn import_stub_leaf_at(uint32_t target) {
   return import_stub_leaf;
 }
 
-#define X2_LEAF_SLOT(n)                                                        \
-  static int leaf_slot_##n(X86pCpu *cpu) { return run_slot(n##u, cpu); }
-X2_LEAF_SLOT(0)
-X2_LEAF_SLOT(1)
-X2_LEAF_SLOT(2)
-X2_LEAF_SLOT(3)
-X2_LEAF_SLOT(4)
-X2_LEAF_SLOT(5)
-X2_LEAF_SLOT(6)
-X2_LEAF_SLOT(7)
-X2_LEAF_SLOT(8)
-X2_LEAF_SLOT(9)
-X2_LEAF_SLOT(10)
-X2_LEAF_SLOT(11)
-X2_LEAF_SLOT(12)
-X2_LEAF_SLOT(13)
-X2_LEAF_SLOT(14)
-X2_LEAF_SLOT(15)
-#undef X2_LEAF_SLOT
-
-static const X86pJitLeafFn kLeafSlots[X2_MAX_OVERRIDE_LEAVES] = {
-    leaf_slot_0,  leaf_slot_1,  leaf_slot_2,  leaf_slot_3,
-    leaf_slot_4,  leaf_slot_5,  leaf_slot_6,  leaf_slot_7,
-    leaf_slot_8,  leaf_slot_9,  leaf_slot_10, leaf_slot_11,
-    leaf_slot_12, leaf_slot_13, leaf_slot_14, leaf_slot_15,
-};
+template <unsigned Slot> static int leaf_slot(X86pCpu *cpu) {
+  return run_slot(Slot, cpu);
+}
+template <unsigned... Slots>
+static constexpr std::array<X86pJitLeafFn, sizeof...(Slots)>
+leaf_slots(std::integer_sequence<unsigned, Slots...>) {
+  return {leaf_slot<Slots>...};
+}
+static constexpr auto kLeafSlots =
+    leaf_slots(std::make_integer_sequence<unsigned, X2_MAX_OVERRIDE_LEAVES>());
 
 void x86_register_override_leaf(const char *module, uint32_t linked_ep,
                                 x86_override_leaf_fn leaf) {
@@ -177,8 +163,7 @@ void x86_register_override_leaf(const char *module, uint32_t linked_ep,
   }
   if (g_nleaf == X2_MAX_OVERRIDE_LEAVES) {
     x2_log_error("x86_register_override_leaf: the table holds %d and is "
-                 "full; %s 0x%08x has no leaf. Raise X2_MAX_OVERRIDE_LEAVES "
-                 "and add its slot.\n",
+                 "full; %s 0x%08x has no leaf. Raise X2_MAX_OVERRIDE_LEAVES.\n",
                  X2_MAX_OVERRIDE_LEAVES, module, linked_ep);
     abort();
   }

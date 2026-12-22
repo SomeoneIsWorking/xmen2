@@ -64,3 +64,10 @@ of one build differ by about 2%.
   52.1-54.4 M per fight frame before, 48.8 M after; by the ARM estimate 13.8 M to 9.2 M of guest code
   on an idle frame and about 4.6 M less on a fight frame. `automap.mesh_verify` matched 4,194,600
   vertices with the guest's.
+
+- **Quaternions and points** (`ig_animation_math.cpp`: libIGMath's `slerp`, `getRotationMatrix`,
+  `transformPoint`, `transformPoints`). Several per bone of every animated character, and per vertex
+  of the trails, each up to 130 x87 instructions through a block exit and back. Native, and called
+  from inside the translated CALL: 48.8 M main-thread instructions per fight frame before, 44.5 M
+  after, 29.3 M to 27.6 M idle; by the ARM estimate 21.1 M of guest code per fight frame to 16.0 M.
+  `math.animation_verify` matched 2,097,152 answers with the guest's.

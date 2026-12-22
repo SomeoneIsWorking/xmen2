@@ -1385,6 +1385,11 @@ add_executable(test_automap_mesh tests/test_automap_mesh.cpp
 target_include_directories(test_automap_mesh PRIVATE src/native)
 target_link_libraries(test_automap_mesh PRIVATE x86port_runtime)
 add_test(NAME automap_mesh COMMAND test_automap_mesh)
+add_executable(test_ig_animation_math tests/test_ig_animation_math.cpp
+               src/native/ig_animation_math.cpp)
+target_include_directories(test_ig_animation_math PRIVATE src/native)
+target_link_libraries(test_ig_animation_math PRIVATE x86port_runtime)
+add_test(NAME ig_animation_math COMMAND test_ig_animation_math)
 add_executable(test_sweep_trace tests/test_sweep_trace.cpp
                src/native/sweep_trace.cpp)
 target_include_directories(test_sweep_trace PRIVATE src/native)
@@ -2061,6 +2066,8 @@ set(X2_NATIVE_SOURCES
     src/native/vec3_override.cpp
     src/native/automap_mesh.cpp
     src/native/automap_mesh_override.cpp
+    src/native/ig_animation_math.cpp
+    src/native/ig_animation_math_override.cpp
     src/native/sweep_trace.cpp
     src/native/sweep_trace_override.cpp
     src/native/x86_engine_jit_diag.cpp

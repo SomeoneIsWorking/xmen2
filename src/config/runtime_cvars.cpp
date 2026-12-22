@@ -119,6 +119,15 @@ lucent::cvar::Var<bool> g_math_vec3{"math.vec3", true};
  * or x87 state. off in normal play. */
 lucent::cvar::Var<bool> g_math_vec3_verify{"math.vec3_verify", false};
 
+/* on: native overrides and JIT leaves for libIGMath's quaternion blend, its
+ * rotation matrix and the point transforms, ig_animation_math.cpp. off
+ * restores full guest JIT execution. */
+lucent::cvar::Var<bool> g_math_animation{"math.animation", true};
+
+/* on: run the guest's body after each of those answers and abort on any
+ * float that differs. off in normal play. */
+lucent::cvar::Var<bool> g_math_animation_verify{"math.animation_verify", false};
+
 /* on: native override for the swept-sphere trace against a collision mesh
  * (XMen2.exe 0x005fd0f0), sweep_trace.cpp. off restores full guest JIT
  * execution. */
@@ -383,6 +392,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_invert_verify);
   lucent::cvar::register_var(g_math_vec3);
   lucent::cvar::register_var(g_math_vec3_verify);
+  lucent::cvar::register_var(g_math_animation);
+  lucent::cvar::register_var(g_math_animation_verify);
   lucent::cvar::register_var(g_collision_sweep);
   lucent::cvar::register_var(g_collision_sweep_verify);
   lucent::cvar::register_var(g_automap_mesh);
