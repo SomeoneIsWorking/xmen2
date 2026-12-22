@@ -1,11 +1,13 @@
 #pragma once
 
+#include "../native/dinput_pad.h"
+
 #include <cstdint>
 
 namespace x2::input {
 
 inline constexpr int kDirectInputAxisCount = 6;
-inline constexpr int kDirectInputButtonCount = 10;
+inline constexpr int kDirectInputButtonCount = DINPUT_PAD_BUTTONS;
 
 /* One latched host-controller snapshot before either the retained DirectInput
  * writer or the shared Alchemy adapter interprets it. Keeping this as a value

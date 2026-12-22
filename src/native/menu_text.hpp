@@ -76,11 +76,11 @@ void line(guest::GuestCall &call, std::uint32_t item, std::uint32_t box,
           const input::SceneBox &area, float scale, std::uint32_t align,
           std::uint32_t colour, std::uint32_t text);
 
-/* `text` on one line of `area` through `host`'s text box, shrunk as far as it
-   needs to fit and cut there if that is not enough. */
+/* `text` on one line of `area` through `host`'s text box at `scale`, shrunk
+   as far as it needs to fit and cut there if that is not enough. */
 void fitted_line(guest::GuestCall &call, std::uint32_t host,
                  const input::SceneBox &area, std::string_view text,
-                 std::uint32_t align, std::uint32_t colour);
+                 float scale, std::uint32_t align, std::uint32_t colour);
 
 /* A card's label at its left and value at its right, through `host`'s text
    box in `self`'s style lit when `focused`, both at the one scale that fits

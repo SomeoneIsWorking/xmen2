@@ -37,6 +37,10 @@ enum {
   DINPUT_PAD_AXIS_COUNT
 };
 
+/* The ten buttons of a 360 pad on DirectInput, then the left and the right
+   trigger as buttons (dinput_pad_sample.cpp). */
+#define DINPUT_PAD_BUTTONS 12
+
 /* Start SDL's gamepad subsystem under this layer's input policy (background
    button events allowed, set before init reads it). 1 when it runs, already
    or now; 0 when SDL refused or this build has no SDL. Every path that needs

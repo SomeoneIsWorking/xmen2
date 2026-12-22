@@ -1073,11 +1073,12 @@ endforeach()
 
 set(X2_PROMPT_GLYPH_ATLAS_HEADER
     "${CMAKE_SOURCE_DIR}/src/gen/prompt_glyph_atlas.h")
+set(X2_CONTROLLER_PICTURE "${CMAKE_BINARY_DIR}/ui/controller_picture.png")
 add_custom_command(
-    OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
+    OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_CONTROLLER_PICTURE}"
     COMMAND ${Python3_EXECUTABLE}
             "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
-            "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
+            "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_CONTROLLER_PICTURE}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
             "${CMAKE_SOURCE_DIR}/tools/pad_glyph_manifest.py"
             "${CMAKE_SOURCE_DIR}/tools/shared_dir.py"
@@ -1086,7 +1087,8 @@ add_custom_command(
     COMMENT "x2native: rasterising shared prompt SVGs into the native RGBA atlas"
     VERBATIM)
 add_custom_target(x2_prompt_glyph_atlas
-                  DEPENDS "${X2_PROMPT_GLYPH_ATLAS_HEADER}")
+                  DEPENDS "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
+                          "${X2_CONTROLLER_PICTURE}")
 
 
 # The gamepad inventory, against an SDL virtual pad. dinput_pad.cpp depends on
@@ -1141,7 +1143,8 @@ set_tests_properties(pad_glyphs pad_glyphs_disabled PROPERTIES
 # The glyph-loop detector, against both classes. On the real run it has only
 # ever answered zero; this is where it is made to answer one.
 add_executable(test_prompt_glyph_draw tests/test_prompt_glyph_draw.cpp
-               src/native/prompt_glyph_draw.cpp src/native/prompt_string_census.cpp
+               src/native/prompt_glyph_draw.cpp src/native/controller_picture.cpp
+               src/native/prompt_string_census.cpp
                src/native/prompt_glyphs.cpp
                src/native/prompt_glyph_atlas.cpp
                src/native/prompt_glyph_metrics.cpp
@@ -1490,7 +1493,7 @@ target_include_directories(test_options_catalog PRIVATE
 add_test(NAME options_catalog COMMAND test_options_catalog)
 
 add_executable(test_options_screen_layout tests/test_options_screen_layout.cpp
-    src/input/options_screen_layout.cpp src/input/pad_picture_layout.cpp
+    src/input/options_screen_layout.cpp
     src/input/touch_cards.cpp)
 target_include_directories(test_options_screen_layout PRIVATE
     src/input src/native src/presentation)
@@ -2065,6 +2068,7 @@ set(X2_NATIVE_SOURCES
     src/native/dialog_selection_scale_policy.cpp
     src/native/text_caller_probe.cpp
     src/native/prompt_glyph_draw.cpp
+    src/native/controller_picture.cpp
     src/native/prompt_string_census.cpp
     src/native/prompt_glyph_atlas.cpp
     src/native/prompt_glyph_batch.cpp
@@ -2080,7 +2084,7 @@ set(X2_NATIVE_SOURCES
     src/input/binding_capture.cpp
     src/input/pad_binding_rows.cpp
     src/input/seat_devices.cpp
-    src/input/pad_picture_layout.cpp
+   
     src/input/pad_binding_labels.cpp
     src/input/pad_event_code.cpp
     src/input/binding_rows.cpp
@@ -2431,6 +2435,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_present.cpp
     src/gpu/gpu_present_selftest.cpp
     src/gpu/gpu_prompt_glyphs.cpp
+    src/gpu/gpu_controller_picture.cpp
     src/gpu/gpu_outline_text.cpp
     src/gpu/gpu_viewport.cpp
     src/gpu/gpu_host_selftest.cpp

@@ -21,7 +21,8 @@ static int32_t read_axis(int pad, int axis, int32_t lo, int32_t hi,
  * own controller types are written against. Index is the DirectInput button
  * number; the value is the SDL gamepad button.
  */
-static const SDL_GamepadButton BTN[10] = {
+constexpr int kSdlButtons = DINPUT_PAD_BUTTONS - 2;
+static const SDL_GamepadButton BTN[kSdlButtons] = {
     SDL_GAMEPAD_BUTTON_SOUTH,          /* 0  A */
     SDL_GAMEPAD_BUTTON_EAST,           /* 1  B */
     SDL_GAMEPAD_BUTTON_WEST,           /* 2  X */
@@ -57,10 +58,10 @@ static unsigned long g_btn_unreadable;
    never gave us a handle for. Both return the same false. */
 static unsigned long g_btn_no_pad;
 /* Per BUTTON and per AXIS, because "the game read a button" is not "the game
-   read THIS button": one poll reads all ten buttons and six axes out of a
+   read THIS button": one poll reads every button and six axes out of a
    single latch, so a total moves fifteen times over for values nobody asked
    about. A press waiting to be seen has to wait for its own reader. */
-static unsigned long g_btn_reads_by_index[10];
+static unsigned long g_btn_reads_by_index[DINPUT_PAD_BUTTONS];
 static unsigned long g_axis_reads_by_index[X2_DIRECTINPUT_SAMPLE_AXES];
 
 /*
@@ -75,8 +76,8 @@ static unsigned long g_axis_reads_by_index[X2_DIRECTINPUT_SAMPLE_AXES];
  * them.
  *
  * Called from dinput_joystick_state, not from the per-button read: the game
- * asks for ten buttons and six axes per poll, and pumping sixteen times a
- * frame would be doing the same work sixteen times over.
+ * asks for every button and six axes per poll, and pumping for each would be
+ * doing the same work many times over.
  */
 void dinput_pad_poll_counts(struct X2PadPollCounts *out) {
   if (!out) {
@@ -100,7 +101,7 @@ void dinput_pad_refresh_state(void) {
 }
 
 unsigned long dinput_pad_button_read_count(int button) {
-  if (button < 0 || button >= 10) {
+  if (button < 0 || button >= DINPUT_PAD_BUTTONS) {
     return 0;
   }
   return g_btn_reads_by_index[button];
@@ -115,7 +116,7 @@ unsigned long dinput_pad_axis_read_count(int axis) {
 
 int dinput_pad_button(int pad, int button) {
   g_btn_reads++;
-  if (button >= 0 && button < 10) {
+  if (button >= 0 && button < DINPUT_PAD_BUTTONS) {
     g_btn_reads_by_index[button]++;
   }
   return read_button(pad, button, 1);
@@ -124,6 +125,24 @@ int dinput_pad_button(int pad, int button) {
 int dinput_pad_button_uncounted(int pad, int button) {
   return read_button(pad, button, 0);
 }
+
+#ifdef X2_WITH_SDL
+/*
+ * A trigger as a button of its own, after the ten a 360 pad has.
+ *
+ * The game's own press point is 0.75 of the travel, which a light pull never
+ * reaches, and on the Z axis the two triggers share, holding both reads as
+ * neither. The Xbox game had them as two buttons. Pressed and let go of at
+ * different points, so a finger resting between them does not flicker.
+ */
+static int trigger_down(int pad, int trigger) {
+  static const float PRESS = 0.3f, RELEASE = 0.2f;
+  static unsigned char held[DINPUT_PAD_MAX][2];
+  const float pressure = dinput_pad_trigger_pressure(pad, trigger);
+  held[pad][trigger] = pressure > (held[pad][trigger] ? RELEASE : PRESS);
+  return held[pad][trigger];
+}
+#endif
 
 static int read_button(int pad, int button, int counted) {
 #ifdef X2_WITH_SDL
@@ -136,7 +155,7 @@ static int read_button(int pad, int button, int counted) {
     }
     return 0;
   }
-  if (button < 0 || button >= 10)
+  if (button < 0 || button >= DINPUT_PAD_BUTTONS)
     return 0;
   if (slot == x2::native::X2_PAD_SLOT_NO_HANDLE) {
     if (counted) {
@@ -144,7 +163,8 @@ static int read_button(int pad, int button, int counted) {
     }
     return 0;
   }
-  down = SDL_GetGamepadButton(gp, BTN[button]) ? 1 : 0;
+  down = button < kSdlButtons ? (SDL_GetGamepadButton(gp, BTN[button]) ? 1 : 0)
+                              : trigger_down(pad, button - kSdlButtons);
   if (down && counted)
     g_btn_down++;
   return down;

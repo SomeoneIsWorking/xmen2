@@ -542,13 +542,13 @@ game evaluates, and used by gameplay. The active player's last-used assigned
 source selects keyboard or controller prose and prompt art. C187 and C215 pin
 the recovered table and bank semantics; C227 proves the evidenced health-pack
 mapping; C230 and C237 prove composed keycaps and source-sensitive prompt
-selection. The native pixels themselves are covered by S004.
+selection. The native pixels themselves are covered by S004. Each trigger is a
+button of its own, so a light pull registers and both can be held, a deliberate
+delta from retail ([issue 219](issues/0219-controller-buttons-could-not-be-rebound.md)).
 
 Gap: the retained PC action corresponding to Xbox White / Use Energy Pack is
 not yet joined by sufficient PC-and-console evidence, so it remains omitted.
 The entire preset and source policy also retain S006's physical-hardware gap.
-Left and right trigger share one axis, so holding both reads as neither
-([issue 219](issues/0219-controller-buttons-could-not-be-rebound.md)).
 
 ### S008 — Port settings and bindings in retail Options: partial
 

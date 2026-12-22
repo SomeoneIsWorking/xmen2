@@ -11,6 +11,8 @@ UI_FILES = (
     "app_icon.svg",
     # The shared key typeface keyboard prompts are lettered in at runtime.
     "NotoSans-Bold-keys.ttf",
+    # The controller of Options' Buttons page (tools/render_prompt_glyphs.py).
+    "controller_picture.png",
     # The outline faces the game's text is drawn in (assets/fonts).
     "Barlow-BlackItalic.ttf",
     "Barlow-Black.ttf",

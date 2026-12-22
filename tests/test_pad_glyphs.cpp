@@ -206,8 +206,8 @@ int main(int argc, char **argv) {
   x2::config::guest_environment_set("X2_PROMPT_GLYPHS", "1");
   x2::config::runtime_config_init(0, NULL);
   ok = check_call(3, 0x15, 0x80, 0) && /* A */
-       check_call(3, 5, 0x86, 0) &&    /* Z+ = LT */
-       check_call(3, 6, 0x87, 0) &&    /* Z- = RT */
+       check_call(3, 0x1f, 0x86, 0) && /* LT */
+       check_call(3, 0x20, 0x87, 0) && /* RT */
        /* One glyph PER d-pad direction. Checking that each POV code
           returns SOME glyph is what the old single-icon mapping already
           did; what separates the two is that the four must DIFFER (#88). */
@@ -239,7 +239,7 @@ int main(int argc, char **argv) {
     uint8_t seen[256];
     unsigned code, distinct = 0, collisions = 0;
     memset(seen, 0, sizeof seen);
-    for (code = 1u; code <= 0x1eu; code++) {
+    for (code = 1u; code <= 0x20u; code++) {
       uint8_t g = x2::native::pad_glyph_code(code);
       if (!g)
         continue;

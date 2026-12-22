@@ -36,7 +36,7 @@ SHARED_REPOS = (
                "135ffb7d5169b4380c044f4015ba6a8b78b382e2",
                "include/alchemy/input/controller.hpp"),
     SharedRepo("port-assets", "https://github.com/SomeoneIsWorking/port-assets.git",
-               "b4ffd81589d48f8a3dea427697dc1117194c64eb", "sets"),
+               "1e9ffe668169da5c23834ff886156bc84ed71d4e", "sets"),
     SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
                "9b48caa4ee3da8ac8b47fa1e5c625b8b1455143d", "tools/android_port.py"),
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",
@@ -383,19 +383,6 @@ def publish_text(path: Path, content: str) -> bool:
     return True
 
 
-def publish_prompt_glyph_atlas() -> None:
-    """Rasterise the shared prompt SVGs into the port's own atlas header.
-
-    The renderer-side prompt feature draws its glyphs from pixels this port
-    generates at build time -- never from a patched game font. Regenerated
-    every provision so a shared-set update cannot leave a stale atlas
-    committed in the tree looking current.
-    """
-    run_tool([str(ROOT / "tools/render_prompt_glyphs.py"),
-              str(ROOT / "src/gen/prompt_glyph_atlas.h")],
-             "rasterising the prompt glyph atlas")
-
-
 def provision(game: Path) -> None:
     """Publish the portable inputs the launcher's build needs.
 
@@ -403,7 +390,6 @@ def provision(game: Path) -> None:
     read out of the player's images at run time and executed by the engine, so
     the only things published here are derived assets.
     """
-    publish_prompt_glyph_atlas()
     print("bootstrap: native inputs ready")
 
 

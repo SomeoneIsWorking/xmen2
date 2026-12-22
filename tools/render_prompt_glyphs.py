@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rasterise the shared prompt SVGs into a PORT-OWNED atlas header.
 
-    python3 tools/render_prompt_glyphs.py <out-header>
+    python3 tools/render_prompt_glyphs.py <out-header> <out-picture-png>
     python3 tools/render_prompt_glyphs.py --selftest
 
 This is the build-time half of the renderer-side prompt feature: the game's
@@ -41,10 +41,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from pad_glyph_manifest import (ICON_CODEPOINTS, ICONS,          # noqa: E402
-                                KEYCAP_CODEPOINTS, KEYCAP_PARTS,
-                                PICTURE_NAMES, RETAIL_FONT_CODEPOINTS,
+                                KEYCAP_CODEPOINTS, KEYCAP_PARTS, PAD_ICONS,
+                                RETAIL_FONT_CODEPOINTS,
                                 draw_keyboard,
-                                keycap_svg_path, shared_source_paths,
+                                keycap_svg_path, picture_paths,
+                                shared_source_paths,
                                 svg_paths)
 
 from PIL import Image                                            # noqa: E402
@@ -84,8 +85,12 @@ CAP_MIDDLE_UNITS = 4
 KEYCAP_FRAME = ("left", "middle", "right")
 
 ATLAS_W = 512
-# A picture is drawn some twelve capitals tall: this many times an icon's pixels.
-PICTURE_SCALE = 6
+# The controller picture has a sheet of its own, since it is drawn many times an
+# icon's size and with mip levels: each piece starts and ends on a multiple of
+# the coarsest level's texel, with one such texel clear around it.
+PICTURE_W = 960
+PICTURE_LEVELS = 4
+PICTURE_TEXEL = 1 << (PICTURE_LEVELS - 1)
 
 
 def rasterise_icon(src: Path, side: int) -> tuple[bytes, int, int]:
@@ -94,8 +99,52 @@ def rasterise_icon(src: Path, side: int) -> tuple[bytes, int, int]:
             PAD_DRAW_SIZE, PAD_DRAW_SIZE)
 
 
-def icon_side(name: str) -> int:
-    return SOURCE_CELL * SS * (PICTURE_SCALE if name in PICTURE_NAMES else 1)
+def aligned(value: int) -> int:
+    return -(-value // PICTURE_TEXEL) * PICTURE_TEXEL
+
+
+def build_picture() -> tuple[Image.Image, list[dict]]:
+    """The picture's sheet and its pieces: the picture, then each icon's
+    lit layer cut to the pixels it covers. `at` is where a piece lies on the
+    picture, as shares of it from its top left."""
+    paths = picture_paths()
+    box = ElementTree.parse(paths[0]).getroot().get("viewBox", "").split()
+    width = PICTURE_W
+    height = round(width * float(box[3]) / float(box[2]))
+    pieces: list[tuple[str, Image.Image, tuple[int, int, int, int]]] = []
+    for name, path in zip(["picture", *PAD_ICONS], paths, strict=True):
+        image = Image.frombytes("RGBA", (width, height), rasterise_svg(
+            None, path, width, str(path), height))
+        cut = (0, 0, width, height)
+        if name != "picture":
+            left, top, right, bottom = image.getchannel("A").getbbox()
+            cut = (left // PICTURE_TEXEL * PICTURE_TEXEL,
+                   top // PICTURE_TEXEL * PICTURE_TEXEL,
+                   aligned(right), aligned(bottom))
+        pieces.append((name, image.crop(cut), cut))
+    # Tallest first keeps the rows full; the table stays in icon order.
+    order = sorted(range(len(pieces)), key=lambda i: -pieces[i][1].height)
+    spot: dict[int, tuple[int, int]] = {}
+    sheet_w = width + 2 * PICTURE_TEXEL
+    x = y = PICTURE_TEXEL
+    row = 0
+    for i in order:
+        w, h = pieces[i][1].size
+        if x + w + PICTURE_TEXEL > sheet_w:
+            x, y, row = PICTURE_TEXEL, y + row + PICTURE_TEXEL, 0
+        spot[i] = (x, y)
+        x += w + PICTURE_TEXEL
+        row = max(row, h)
+    sheet_h = y + row + PICTURE_TEXEL
+    sheet = Image.new("RGBA", (sheet_w, sheet_h))
+    entries = []
+    for i, (name, image, cut) in enumerate(pieces):
+        sheet.paste(image, spot[i])
+        entries.append({"name": name, "x": spot[i][0], "y": spot[i][1],
+                        "w": image.width, "h": image.height,
+                        "at": (cut[0] / width, cut[1] / height,
+                               cut[2] / width, cut[3] / height)})
+    return sheet, entries
 
 
 def rasterise_svg(svg: str | None, path: Path | None, width: int,
@@ -187,8 +236,7 @@ def stretched_alpha(atlas: bytes, w: int, e: dict, width: int) -> list[int]:
 
 def build() -> tuple[int, int, bytes, list[dict], dict[str, list[dict]]]:
     """Atlas pixels + one entry per published codepoint, in codepoint order."""
-    icons = [rasterise_icon(path, icon_side(name))
-             for name, path in zip(ICONS, svg_paths(), strict=True)]
+    icons = [rasterise_icon(path, SOURCE_CELL * SS) for path in svg_paths()]
     frame = rasterise_keycap_frame(keycap_svg_path())
 
     cell = SOURCE_CELL * SS
@@ -207,7 +255,7 @@ def build() -> tuple[int, int, bytes, list[dict], dict[str, list[dict]]]:
         return px, py
 
     for i, (px, design_w, design_h) in enumerate(icons):
-        side = icon_side(ICONS[i])
+        side = cell
         ax, ay = place(side, side)
         entry = {"name": ICONS[i], "code": ICON_CODEPOINTS[i],
                  "x": ax, "y": ay, "w": side, "h": side,
@@ -215,6 +263,10 @@ def build() -> tuple[int, int, bytes, list[dict], dict[str, list[dict]]]:
                  "advance": PAD_ADVANCE}
         entries.append(entry)
         cells.append((entry, px, side, side))
+    # The picture's glyph lays out as an icon and draws from its own sheet.
+    entries.append({"name": ICONS[-1], "code": ICON_CODEPOINTS[-1],
+                    "x": 0, "y": 0, "w": 0, "h": 0, "design_w": PAD_DRAW_SIZE,
+                    "design_h": PAD_DRAW_SIZE, "advance": PAD_ADVANCE})
     key_h = keycap_cell_height(frame["middle"])
     for index, name in enumerate(KEYCAP_PARTS):
         # Layout only: the key is drawn whole over the span these reserve.
@@ -252,10 +304,14 @@ def with_gaps(entries: list[dict]) -> list[dict]:
             for code in range(first, last + 1)]
 
 
-def emit_header(out: Path) -> tuple[int, int, int]:
-    """Write the one production header and return its atlas summary."""
+def emit_header(out: Path, picture_png: Path) -> tuple[int, int, int]:
+    """Write the production header and the picture's sheet; the atlas summary."""
     w, h, atlas, entries, extras = build()
     entries = with_gaps(entries)
+    sheet, picture = build_picture()
+    picture_w, picture_h = sheet.size
+    picture_png.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(picture_png, optimize=True)
     keyboard = draw_keyboard()
 
     lines = [
@@ -287,7 +343,8 @@ def emit_header(out: Path) -> tuple[int, int, int]:
         "   sheet, UVs, and design width at the 18px source height. A label's",
         "   cell keeps the cap's full height so its letters sit on the cap's",
         "   baseline. */",
-        "enum { X2_KEYCAP_SHEET_ATLAS, X2_KEYCAP_SHEET_LABELS };",
+        "enum { X2_KEYCAP_SHEET_ATLAS, X2_KEYCAP_SHEET_LABELS, "
+        "X2_PICTURE_SHEET };",
         "struct x2_keycap_art {",
         "    float u0, v0, u1, v1;   /* bottom-origin V */",
         "    float design_w;",
@@ -305,6 +362,22 @@ def emit_header(out: Path) -> tuple[int, int, int]:
         f"#define X2_KEYCAP_LABEL_BASELINE {keyboard.LABEL_BASELINE}",
         f"#define X2_KEYCAP_LABEL_MARGIN {keyboard.LABEL_MARGIN}",
         f"#define X2_KEYCAP_INK 0x{keyboard.INK.lstrip('#')}u /* RGB */",
+        "",
+        "/* The controller picture's own sheet, the UI resource",
+        "   controller_picture.png, and the mip levels its layout allows. Piece 0 is the picture; piece 1 + n is the layer that shows",
+        "   the button of glyph n, in the codes' order, lit on it. */",
+        f"#define X2_PICTURE_SHEET_W {picture_w}u",
+        f"#define X2_PICTURE_SHEET_H {picture_h}u",
+        f"#define X2_PICTURE_SHEET_LEVELS {PICTURE_LEVELS}u",
+        f"#define X2_PICTURE_ASPECT "
+        f"{picture[0]['h'] / picture[0]['w']:.6f}f /* height / width */",
+        f"#define X2_PICTURE_PIECES {len(picture)}u",
+        "struct x2_picture_piece {",
+        "    uint8_t code;           /* the glyph whose button it lights */",
+        "    float u0, v0, u1, v1;   /* bottom-origin V */",
+        "    /* where it lies on the picture, shares from its top left */",
+        "    float left, top, right, bottom;",
+        "};",
         "",
         f"#define X2_PROMPT_CELL_COUNT {len(entries)}u",
         f"#define X2_PROMPT_ATLAS_BYTES {len(atlas)}u",
@@ -336,6 +409,18 @@ def emit_header(out: Path) -> tuple[int, int, int]:
                      % (u0, 1.0 - (e["y"] + e["h"]) / h, u1, 1.0 - e["y"] / h,
                         e["design_w"], e["name"]))
     lines.append("};")
+    lines.append("extern const struct x2_picture_piece "
+                 "x2_picture_pieces[X2_PICTURE_PIECES] = {")
+    for e, code in zip(picture, [ICON_CODEPOINTS[-1], *ICON_CODEPOINTS],
+                       strict=False):
+        lines.append(
+            "    { 0x%02x, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, "
+            "%.6ff }, /* %s */"
+            % (code, e["x"] / picture_w,
+               1.0 - (e["y"] + e["h"]) / picture_h,
+               (e["x"] + e["w"]) / picture_w, 1.0 - e["y"] / picture_h,
+               *e["at"], e["name"]))
+    lines.append("};")
     lines.append("")
     lines.append("extern const uint8_t x2_prompt_atlas[X2_PROMPT_ATLAS_BYTES] = {")
     for i in range(0, len(atlas), 20):
@@ -349,6 +434,8 @@ def emit_header(out: Path) -> tuple[int, int, int]:
         "extern const struct x2_keycap_art "
         "x2_keycap_frame[X2_KEYCAP_FRAME_COUNT];",
 
+        "extern const struct x2_picture_piece "
+        "x2_picture_pieces[X2_PICTURE_PIECES];",
         "extern const uint8_t x2_prompt_atlas[X2_PROMPT_ATLAS_BYTES];",
         "#endif",
         "",
@@ -365,8 +452,8 @@ def emit_header(out: Path) -> tuple[int, int, int]:
 def selftest(compiler: str | None) -> int:
     """Exercise rasterisation and the generated header's two-TU C contract."""
     paths = svg_paths()
-    if len(paths) != len(ICONS) or len(rasterise_icon(
-            paths[0], icon_side(ICONS[0]))[0]) == 0:
+    if len(paths) != len(PAD_ICONS) or len(rasterise_icon(
+            paths[0], SOURCE_CELL * SS)[0]) == 0:
         raise SystemExit("pad glyph atlas selftest: icon set broken")
     frame = rasterise_keycap_frame(keycap_svg_path())
     if set(frame) != set(KEYCAP_FRAME):
@@ -374,6 +461,16 @@ def selftest(compiler: str | None) -> int:
     w, h, atlas, entries, extras = build()
     if not any(atlas[i * 4 + 3] for i in range(len(atlas) // 4)):
         raise SystemExit("pad glyph atlas selftest: atlas has no ink")
+    sheet, pieces = build_picture()
+    if any(edge % PICTURE_TEXEL for piece in pieces
+           for edge in (*sheet.size, piece["x"], piece["y"], piece["w"],
+                        piece["h"])):
+        raise SystemExit("pad glyph atlas selftest: a piece of the picture's "
+                         "sheet shares a texel of the coarsest level")
+    for piece in pieces[1:]:
+        if piece["w"] * piece["h"] > pieces[0]["w"] * pieces[0]["h"] // 8:
+            raise SystemExit(f"pad glyph atlas selftest: {piece['name']} lights "
+                             "more of the picture than a button")
     by_name = {e["name"]: e for e in entries}
     middle = extras["frame"][KEYCAP_FRAME.index("middle")]
     body = stretched_alpha(atlas, w, middle, 64)
@@ -428,7 +525,8 @@ def selftest(compiler: str | None) -> int:
                 "pad glyph atlas selftest: transparent keycap slice was accepted"
             )
         header = work / "prompt_glyph_atlas.h"
-        generated_w, generated_h, generated_count = emit_header(header)
+        generated_w, generated_h, generated_count = emit_header(
+            header, work / "controller_picture.png")
         cells = with_gaps(entries)
         if (generated_w, generated_h, generated_count) != (w, h, len(cells)):
             raise SystemExit("pad glyph atlas selftest: emitted summary changed")
@@ -488,12 +586,13 @@ def main() -> int:
     parser.add_argument("--selftest", action="store_true")
     parser.add_argument("--print-inputs", action="store_true")
     parser.add_argument("--cxx", help="C++ compiler command for --selftest")
-    parser.add_argument("out", nargs="?", type=Path)
+    parser.add_argument("out", nargs="*", type=Path,
+                        metavar="HEADER PICTURE")
     args = parser.parse_args()
 
-    choices = int(args.selftest) + int(args.print_inputs) + int(args.out is not None)
+    choices = int(args.selftest) + int(args.print_inputs) + int(len(args.out) == 2)
     if choices != 1:
-        parser.error("choose exactly one output header, --selftest, or --print-inputs")
+        parser.error("choose one output header and picture, --selftest, or --print-inputs")
     if args.cxx and not args.selftest:
         parser.error("--cxx is only valid with --selftest")
     if args.print_inputs:
@@ -502,7 +601,7 @@ def main() -> int:
         return 0
     if args.selftest:
         return selftest(args.cxx)
-    emit_header(args.out)
+    emit_header(*args.out)
     return 0
 
 

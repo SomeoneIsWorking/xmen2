@@ -38,14 +38,14 @@ sys.path.insert(0, shared_dir("port-assets", marker="sets"))
 import port_assets                                             # noqa: E402
 
 
-def load() -> tuple[int, str, list[str], list[dict[str, str]], str, str,
+def load() -> tuple[int, str, list[str], dict[str, str], str, str,
                     list[str], list[int]]:
     data = json.loads(MANIFEST.read_text())
     first = data.get("first_codepoint")
     reserved = data.get("retail_font_codepoints")
     icons = data.get("icons")
     set_name = data.get("set")
-    pictures = data.get("pictures")
+    picture = data.get("picture")
     keyboard_set = data.get("keyboard_set")
     keyboard_source = data.get("keyboard_source")
     keycap_parts = data.get("keycap_parts")
@@ -63,26 +63,27 @@ def load() -> tuple[int, str, list[str], list[dict[str, str]], str, str,
     # refused, and the number is meant to be changed deliberately when the set
     # this port publishes grows. It grew from 14 to 16 when the authored
     # stick-click glyphs were wired into the physical-code path (#90), and to
-    # 24 when the stick DIRECTIONS were, which menu footers bind (#184), and to
-    # 25 with the plain d-pad of Options' controller picture (#218).
-    if len(icons) != 25 or len(set(icons)) != len(icons):
-        raise ValueError(f"needs 25 unique icon names, found {len(icons)} / "
+    # 24 when the stick DIRECTIONS were, which menu footers bind (#184).
+    if len(icons) != 24 or len(set(icons)) != len(icons):
+        raise ValueError(f"needs 24 unique icon names, found {len(icons)} / "
                          f"{len(set(icons))}")
     # Every name must exist in the SHARED set. This is the check that catches a
     # rename over there before it publishes a blank prompt here.
-    available = set(port_assets.names(set_name, start=ROOT))
+    available = set(port_assets.names(set_name))
     missing = [name for name in icons if name not in available]
     if missing:
         raise ValueError(f"the shared set {set_name!r} has no glyph(s) "
                          f"{missing!r}. It has: {', '.join(sorted(available))}")
-    # Art drawn many times a letter's size, so rasterised larger than an icon.
-    if not isinstance(pictures, list):
-        raise ValueError("glyphs.json needs a list of pictures")
-    for picture in pictures:
-        if picture["name"] not in port_assets.names(picture["set"], start=ROOT):
-            raise ValueError(f"the shared set {picture['set']!r} has no glyph "
-                             f"{picture['name']!r}")
-    keyboard_available = set(port_assets.names(keyboard_set, start=ROOT))
+    # The controller of Options' Buttons page (#218), and a layer of the same
+    # name as each icon that shows the icon's button lit on it.
+    if not isinstance(picture, dict):
+        raise ValueError("glyphs.json needs a picture with a set and a name")
+    drawn = set(port_assets.names(picture["set"]))
+    absent = [name for name in [picture["name"], *icons] if name not in drawn]
+    if absent:
+        raise ValueError(f"the shared set {picture['set']!r} has no layer(s) "
+                         f"{absent!r}")
+    keyboard_available = set(port_assets.names(keyboard_set))
     if keyboard_source not in keyboard_available:
         raise ValueError(f"the shared set {keyboard_set!r} has no glyph "
                          f"{keyboard_source!r}. It has: "
@@ -91,9 +92,9 @@ def load() -> tuple[int, str, list[str], list[dict[str, str]], str, str,
     if keycap_parts != expected_parts:
         raise ValueError(f"keycap_parts must be {expected_parts!r}, found "
                          f"{keycap_parts!r}; their metrics are semantic")
-    if first < 0 or first + len(icons) + len(pictures) + len(keycap_parts) + len(reserved) > 256:
+    if first < 0 or first + len(icons) + 1 + len(keycap_parts) + len(reserved) > 256:
         raise ValueError("glyph codepoints do not fit in the game's one-byte text path")
-    return (first, set_name, icons, pictures, keyboard_set, keyboard_source,
+    return (first, set_name, icons, picture, keyboard_set, keyboard_source,
             keycap_parts, reserved)
 
 
@@ -112,10 +113,9 @@ def assign_codepoints(first: int, count: int, reserved: list[int]) -> list[int]:
     return codes
 
 
-(FIRST_CODEPOINT, SET_NAME, _PAD_ICONS, PICTURES, KEYBOARD_SET, KEYBOARD_SOURCE,
+(FIRST_CODEPOINT, SET_NAME, PAD_ICONS, PICTURE, KEYBOARD_SET, KEYBOARD_SOURCE,
  KEYCAP_PARTS, RETAIL_FONT_CODEPOINTS) = load()
-PICTURE_NAMES = [picture["name"] for picture in PICTURES]
-ICONS = _PAD_ICONS + PICTURE_NAMES
+ICONS = [*PAD_ICONS, PICTURE["name"]]
 _CODEPOINTS = assign_codepoints(FIRST_CODEPOINT, len(ICONS) + len(KEYCAP_PARTS),
                                 RETAIL_FONT_CODEPOINTS)
 ICON_CODEPOINTS = _CODEPOINTS[:len(ICONS)]
@@ -128,21 +128,24 @@ if LAST_CODEPOINT >= PRIVATE_END:
 
 
 def svg_paths() -> list[Path]:
-    """Where the art actually is, in codepoint order."""
-    return ([port_assets.path(SET_NAME, name, start=ROOT)
-             for name in _PAD_ICONS]
-            + [port_assets.path(picture["set"], picture["name"], start=ROOT)
-               for picture in PICTURES])
+    """Where the icons' art actually is, in codepoint order."""
+    return [port_assets.path(SET_NAME, name) for name in PAD_ICONS]
+
+
+def picture_paths() -> list[Path]:
+    """The picture, then the lit layer of each icon in codepoint order."""
+    return [port_assets.path(PICTURE["set"], name)
+            for name in [PICTURE["name"], *PAD_ICONS]]
 
 
 def keycap_svg_path() -> Path:
     """Blank shared keycap; this port stretches its straight middle."""
-    return port_assets.path(KEYBOARD_SET, KEYBOARD_SOURCE, start=ROOT)
+    return port_assets.path(KEYBOARD_SET, KEYBOARD_SOURCE)
 
 
 def key_font_path() -> Path:
     """The shared keyboard set's typeface; the runtime letters keys in it."""
-    return port_assets.key_font(start=ROOT)
+    return port_assets.key_font()
 
 
 def draw_keyboard():
@@ -162,7 +165,7 @@ def draw_keyboard():
 
 
 def keyboard_tool_path() -> Path:
-    return port_assets.set_dir(KEYBOARD_SET, start=ROOT).parent.parent / \
+    return port_assets.set_dir(KEYBOARD_SET).parent.parent / \
         "tools" / "draw_keyboard.py"
 
 
@@ -170,9 +173,11 @@ def shared_source_paths() -> list[Path]:
     """Every shared file whose content or declaration controls this atlas."""
     paths = [
         Path(port_assets.__file__).resolve(),
-        port_assets.set_dir(SET_NAME, start=ROOT) / "set.json",
-        port_assets.set_dir(KEYBOARD_SET, start=ROOT) / "set.json",
+        port_assets.set_dir(SET_NAME) / "set.json",
+        port_assets.set_dir(KEYBOARD_SET) / "set.json",
+        port_assets.set_dir(PICTURE["set"]) / "set.json",
         *svg_paths(),
+        *picture_paths(),
         keycap_svg_path(),
         keyboard_tool_path(),
     ]
@@ -228,12 +233,12 @@ def main() -> int:
                         help="print the shared key typeface's path")
     args = parser.parse_args()
     if args.selftest:
-        where = port_assets.set_dir(SET_NAME, start=ROOT)
+        where = port_assets.set_dir(SET_NAME)
         print(f"pad glyph manifest: {len(ICONS)} glyph(s) from {SET_NAME!r} at "
               f"{where}, bytes 0x{ICON_CODEPOINTS[0]:02x}.."
               f"0x{LAST_CODEPOINT:02x} skipping "
               f"{[hex(code) for code in RETAIL_FONT_CODEPOINTS]}")
-        for path in svg_paths():
+        for path in [*svg_paths(), *picture_paths()]:
             if not path.is_file():
                 raise SystemExit(f"pad glyph manifest: {path} vanished between "
                                  f"resolution and use")

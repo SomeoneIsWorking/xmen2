@@ -231,6 +231,31 @@ int main(void) {
   printf("triggers: one shared Z axis, left positive and right negative, "
          "each reaching full scale alone: ok\n");
 
+  /* ---- and each is a button of its own, whatever the other does ---- */
+  {
+    /* Travel of the trigger, 0..1, as the virtual axis's whole range. */
+    const auto pull = [joy](int axis, float travel) {
+      SDL_SetJoystickVirtualAxis(joy, axis,
+                                 (Sint16)(-32768 + (int)(travel * 65535.0f)));
+      SDL_UpdateJoysticks();
+    };
+    CHECK(dinput_pad_button(0, 10) == 0 && dinput_pad_button(0, 11) == 0);
+    pull(5, 0.25f);
+    CHECK(dinput_pad_button(0, 11) == 0);
+    pull(5, 0.35f); /* a light pull is a press... */
+    CHECK(dinput_pad_button(0, 11) == 1 && dinput_pad_button(0, 10) == 0);
+    pull(5, 0.25f); /* ...until it is let go of */
+    CHECK(dinput_pad_button(0, 11) == 1);
+    pull(4, 1.0f);
+    pull(5, 1.0f);
+    CHECK(dinput_pad_button(0, 10) == 1 && dinput_pad_button(0, 11) == 1);
+    pull(4, 0.0f);
+    CHECK(dinput_pad_button(0, 10) == 0 && dinput_pad_button(0, 11) == 1);
+    pull(5, 0.0f);
+    CHECK(dinput_pad_button(0, 11) == 0);
+  }
+  printf("triggers: two buttons, pressed at 0.3 and together: ok\n");
+
   /* ---- buttons, in DirectInput's order for a 360 pad ---- */
   {
     static const struct {
@@ -246,7 +271,7 @@ int main(void) {
       CHECK(dinput_pad_button(0, B[i].di_button) == 1);
       /* And NOTHING ELSE is down. Without this, a mapping that reported
          every button pressed would pass every check above. */
-      for (j = 0; j < 10; j++)
+      for (j = 0; j < dinput_pad_button_count(0); j++)
         if (j != B[i].di_button)
           CHECK(dinput_pad_button(0, j) == 0);
       SDL_SetJoystickVirtualButton(joy, B[i].sdl_button, false);

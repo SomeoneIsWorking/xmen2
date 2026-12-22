@@ -36,7 +36,7 @@ class AlchemyControllerBridge final {
 public:
   AlchemyControllerBridge()
       : verificationEnabled_(lucent_cvar_flag("alchemy.input.verify", 1) != 0),
-        adapter_(IgControllerManagerSettings{verificationEnabled_, 0.5F}) {}
+        adapter_(IgControllerManagerSettings{verificationEnabled_}) {}
 
   void synchronizeInventory() noexcept {
     for (std::size_t slot = 0; slot < devices_.size(); ++slot) {

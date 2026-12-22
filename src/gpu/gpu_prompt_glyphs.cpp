@@ -13,6 +13,7 @@
 #include "gpu_prompt_glyphs.h"
 #include "../native/x2_log.h"
 
+#include "gpu_controller_picture.h"
 #include "gpu_device.h"
 #include "gpu_draw.h"
 #include "gpu_outline_text.h"
@@ -33,10 +34,11 @@ struct PromptVertex {
   float u, v;
 };
 
-static_assert(x2::native::kOutlineTextSheet > X2_KEYCAP_SHEET_LABELS);
+static_assert(x2::native::kOutlineTextSheet > X2_PICTURE_SHEET);
 
 static GpuTexture g_atlas;
 static GpuTexture g_labels;
+static GpuTexture g_picture;
 static std::array<PromptVertex, x2::native::kPromptQuadsMax * 6u> g_staged;
 /* Each quad's sheet, outline glyphs resolved to their page. */
 static std::array<x2::native::PromptQuad, x2::native::kPromptQuadsMax>
@@ -49,19 +51,22 @@ static unsigned long g_frames_ready, g_render_calls, g_drawn, g_refused;
 static void release_resources(void) {
   if (g_vertices)
     gpu_buffer_destroy(g_vertices);
+  if (g_picture)
+    gpu_texture_destroy(g_picture);
   if (g_labels)
     gpu_texture_destroy(g_labels);
   if (g_atlas)
     gpu_texture_destroy(g_atlas);
   gpu_outline_text_shutdown();
   g_vertices = 0;
+  g_picture = 0;
   g_labels = 0;
   g_atlas = 0;
   g_labels_uploaded = 0;
 }
 
 static int ensure_resources(void) {
-  if (g_atlas && g_labels && g_vertices)
+  if (g_atlas && g_labels && g_picture && g_vertices)
     return 1;
   if (!gpu_device_ready())
     return 0;
@@ -75,12 +80,14 @@ static int ensure_resources(void) {
   g_labels =
       gpu_texture_create(x2::native::kKeycapLabelSheetW,
                          x2::native::kKeycapLabelSheetH, GPU_FMT_RGBA8, 1);
+  g_picture = gpu_controller_picture_create();
   g_vertices = gpu_buffer_create(GPU_BUF_VERTEX,
                                  x2::native::kPromptQuadsMax * 6u *
                                      (uint32_t)sizeof(struct PromptVertex));
-  if (!g_atlas || !g_labels || !g_vertices) {
+  if (!g_atlas || !g_labels || !g_picture || !g_vertices) {
     release_resources();
-    x2_log_error("prompt GPU: atlas, label sheet or vertex-buffer creation "
+    x2_log_error("prompt GPU: atlas, label sheet, controller picture or "
+                 "vertex-buffer creation "
                  "failed; native prompt batches will be refused.\n");
     return 0;
   }
@@ -122,7 +129,7 @@ static int draw_sheet(GpuTexture texture, unsigned first, unsigned count,
   draw.texop = GPU_TEXOP_MODULATE;
   draw.alpha_op = GPU_TEXOP_MODULATE;
   draw.texture_clamp = 1;
-  draw.texture_mip = 0;
+  draw.texture_mip = texture == g_picture ? 2 : 0;
   draw.blend_enable = 1;
   draw.src_blend = GPU_BLEND_SRCALPHA;
   draw.dst_blend = GPU_BLEND_INVSRCALPHA;
@@ -164,10 +171,11 @@ void gpu_prompt_glyphs_frame_begin(void) {
 int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
                              unsigned count, const float mvp[16]) {
   /* Outline text first, page by page, then prompt art, then key letters
-     over their caps. */
+     over their caps, then the controller picture. */
   constexpr unsigned kAtlasGroup = x2::native::kOutlinePagesMax;
   constexpr unsigned kLabelGroup = kAtlasGroup + 1u;
-  constexpr unsigned kGroups = kLabelGroup + 1u;
+  constexpr unsigned kPictureGroup = kLabelGroup + 1u;
+  constexpr unsigned kGroups = kPictureGroup + 1u;
   std::array<unsigned, kGroups> first{}, counts{};
   unsigned i, kept = 0, labels = 0;
 
@@ -186,8 +194,9 @@ int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
         continue;
     } else {
       g_resolved[kept] = quads[i];
-      group =
-          quads[i].sheet == X2_KEYCAP_SHEET_LABELS ? kLabelGroup : kAtlasGroup;
+      group = quads[i].sheet == X2_KEYCAP_SHEET_LABELS ? kLabelGroup
+              : quads[i].sheet == X2_PICTURE_SHEET     ? kPictureGroup
+                                                       : kAtlasGroup;
     }
     labels += (unsigned)(group == kLabelGroup);
     g_group[kept++] = (uint8_t)group;
@@ -207,9 +216,10 @@ int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
     return 0;
   }
   for (unsigned k = 0; k < kGroups; k++) {
-    const GpuTexture texture = k == kAtlasGroup   ? g_atlas
-                               : k == kLabelGroup ? g_labels
-                                                  : gpu_outline_text_page(k);
+    const GpuTexture texture = k == kAtlasGroup     ? g_atlas
+                               : k == kLabelGroup   ? g_labels
+                               : k == kPictureGroup ? g_picture
+                                                    : gpu_outline_text_page(k);
     if (!draw_sheet(texture, first[k], counts[k], mvp)) {
       g_refused += count;
       return 0;

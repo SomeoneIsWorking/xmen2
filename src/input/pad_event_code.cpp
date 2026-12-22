@@ -1,5 +1,7 @@
 #include "pad_event_code.hpp"
 
+#include "pad_binding_rows.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <array>
@@ -30,7 +32,7 @@ constexpr std::array<ButtonCode, 14> kButtons = {{
 }};
 
 /* An axis' codes pushed positive and negative; a trigger only goes
-   positive, onto its own end of the axis the two share. */
+   positive. */
 struct AxisCode {
   SDL_GamepadAxis axis;
   std::uint32_t positive;
@@ -39,8 +41,8 @@ struct AxisCode {
 constexpr std::array<AxisCode, 6> kAxes = {{
     {SDL_GAMEPAD_AXIS_LEFTX, 1u, 2u},
     {SDL_GAMEPAD_AXIS_LEFTY, 3u, 4u},
-    {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 5u, 0u},
-    {SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 6u, 0u},
+    {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, kPadLeftTrigger, 0u},
+    {SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, kPadRightTrigger, 0u},
     {SDL_GAMEPAD_AXIS_RIGHTX, 7u, 8u},
     {SDL_GAMEPAD_AXIS_RIGHTY, 9u, 10u},
 }};

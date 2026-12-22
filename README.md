@@ -203,7 +203,11 @@ release does not provide:
   toggles apply and save as you change them.
 - **Rebindable keys and controller buttons** for each player: Options >
   Controls > Player > Keys or Buttons, with the controller drawn beside its
-  buttons. Call Allies can be given a button. Menus keep the standard ones.
+  buttons. Call Allies can be given a button. Sticks and D-pad stay as they
+  are, menus keep the standard buttons, and with Use Powers held each power
+  stays on the button it is drawn on.
+- **Triggers as two buttons**: a light pull registers, and both can be held at
+  once. The original PC game read them as one shared axis.
 - **Native cutscene skipping** that advances the authored cutscene work while
   preserving the guest clock and avoiding stray dialogue/audio presentation.
 - **In-game bug report**: press **F8** and the game holds while a form over it

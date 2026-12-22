@@ -1,6 +1,5 @@
 /* Where Options puts its parts, at the shapes of window it is shown in. */
 #include "options_screen_layout.hpp"
-#include "pad_picture_layout.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -95,36 +94,9 @@ static void a_row_steps_at_its_values_ends() {
   CHECK(bar_share({10.0F, 0.0F, 110.0F, 5.0F}, 500.0F) == 1.0F);
 }
 
-static void one_button_of_the_pad_is_lit() {
-  const SceneBox area{0.0F, 0.0F, 144.0F, 144.0F * kPadPictureAspect};
-  /* Every code an action can have, a stick's directions on their stick. */
-  for (std::uint32_t code = 1u; code <= 0x1eu; ++code) {
-    if (code > 10u && code < 0x11u) {
-      continue;
-    }
-    const auto parts = layout_pad_picture(area, code);
-    int lit = 0;
-    for (std::size_t i = 0; i < parts.size(); ++i) {
-      CHECK(inside(parts[i].box, area));
-      lit += parts[i].lit ? 1 : 0;
-      CHECK(!parts[i].lit || parts[i].code == code);
-      for (std::size_t j = 0; j < i; ++j) {
-        CHECK(apart(parts[i].box, parts[j].box));
-      }
-    }
-    CHECK(lit == 1);
-  }
-  const SceneBox body = pad_picture_body(area);
-  CHECK(body.width() == body.height() && body.left == area.left);
-  for (const PadPicturePart &part : layout_pad_picture(area, 0u)) {
-    CHECK(!part.lit);
-  }
-}
-
 int main() {
   parts_stay_apart();
   the_followed_line_is_shown();
   a_row_steps_at_its_values_ends();
-  one_button_of_the_pad_is_lit();
   std::puts("test_options_screen_layout: passed");
 }

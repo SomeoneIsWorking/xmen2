@@ -8,6 +8,7 @@
 #include "pad_binding_rows.hpp"
 #include "player_participation.h"
 #include "player_participation_policy.h"
+#include "retail_front_end.hpp"
 #include "settings_store.h"
 #include "touch_runtime.h"
 #include "transient_controller_assignment.h"
@@ -139,15 +140,25 @@ void assign_arrived_pads(const x2::config::Settings *settings) {
     g_seen_pads[pad] = present[pad];
 }
 
-/* The buttons `player`'s controller follows. The drawn touch controls press
-   the console layout's own buttons, so while they feed `pad` it keeps that
-   layout whatever the player chose for a controller. */
-const x2::config::PadProfile &pad_layout(const x2::config::Settings &settings,
-                                         unsigned player, int pad) {
-  static const x2::config::PadProfile console{};
+/* The buttons `player`'s controller follows. The menus read the same working
+   set a fight does, so while one is up it holds the console's buttons: A
+   chooses and B goes back whatever they do in a fight. The drawn touch controls
+   press the console layout's own buttons, so while they feed `pad` it keeps
+   that layout whatever the player chose for a controller. With Use Powers held,
+   the four powers are on the buttons they are drawn on. */
+x2::config::PadProfile pad_layout(const x2::config::Settings &settings,
+                                  unsigned player, int pad, bool in_menu) {
   const bool touch = pad >= 0 && x2::input::touch_runtime_active() != 0 &&
                      pad == dinput_pad_virtual_slot();
-  return touch ? console : settings.pad_profile[player];
+  if (touch || in_menu) {
+    return {};
+  }
+  const x2::config::PadProfile &own = settings.pad_profile[player];
+  const uint32_t power = pad_binding_code(own, kPowerRow);
+  const bool casting = pad >= 0 && power >= kFirstButton &&
+                       dinput_pad_button_uncounted(
+                           pad, static_cast<int>(power - kFirstButton)) != 0;
+  return casting ? pad_power_layout(own) : own;
 }
 
 int keyboard_code(const x2::config::Settings *settings, int profile_index,
@@ -225,8 +236,7 @@ void publish_player(CPU *cpu, const x2::config::Settings *settings,
                                 keyboard_code);
     input_bindings_write_player(cpu, player, row, INPUT_BINDING_ALT_SLOT,
                                 pad_code ? pad_kind : 0u, pad_code);
-    /* The menus keep the console's buttons: A chooses and B goes back
-       whatever they do in a fight. */
+    /* What the menus' prompts name. */
     const uint32_t menu_code = pad_kind ? pad_binding_code(console, row) : 0u;
     if (menu_set && menu_code != pad_code) {
       input_bindings_write(cpu, menu_set, row, INPUT_BINDING_ALT_SLOT,
@@ -267,8 +277,9 @@ void player_input_sync(CPU *cpu) {
             memcmp(g_last_controller_slot, controller_slot,
                    sizeof controller_slot) != 0 ||
             memcmp(g_last_keyboard, keyboard, sizeof keyboard) != 0;
+  const bool in_menu = x2::retail::FrontEnd::active_menu_object(*cpu) != 0u;
   for (player = 0; player < INPUT_PLAYERS; player++) {
-    layout[player] = pad_layout(*settings, player, pad[player]);
+    layout[player] = pad_layout(*settings, player, pad[player], in_menu);
   }
   changed |= memcmp(g_last_layout, layout, sizeof layout) != 0;
   if (!changed) {
@@ -287,6 +298,9 @@ void player_input_sync(CPU *cpu) {
     else if (keyboard[player] >= 0 && pad[player] < 0)
       g_last_source_gamepad[player] = 0;
   }
+  const bool moved = !g_have_last || memcmp(g_last_pad, pad, sizeof pad) != 0 ||
+                     memcmp(g_last_controller_slot, controller_slot,
+                            sizeof controller_slot) != 0;
   g_last = *settings;
   memcpy(g_last_layout, layout, sizeof layout);
   memcpy(g_last_pad, pad, sizeof pad);
@@ -294,6 +308,9 @@ void player_input_sync(CPU *cpu) {
   memcpy(g_last_keyboard, keyboard, sizeof keyboard);
   g_have_last = 1;
   sync_participation(cpu, settings, keyboard);
+  if (!moved) {
+    return;
+  }
   x2_log_error("PLAYER-INPUT: published resolved ownership for four "
                "players (host pads %d,%d,%d,%d; guest slots "
                "%d,%d,%d,%d); each physical pad is claimed by at most "

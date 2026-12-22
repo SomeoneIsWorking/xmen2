@@ -26,7 +26,8 @@
  * 360 pad, a layout the game's controller-type enumeration already names.
  * Left stick is X/Y, right stick on Rx/Ry, both triggers COMBINED on Z (left
  * positive, right negative -- the 360's actual DirectInput behaviour, not a
- * simplification), d-pad on POV 0, and ten buttons in the 360's order.
+ * simplification), d-pad on POV 0, and ten buttons in the 360's order, then
+ * the two triggers again as buttons of their own.
  */
 #include "dinput_pad.h"
 
@@ -129,14 +130,15 @@ static void pad_open(SDL_JoystickID id) {
       gp, id, &gu, p->name, same_model_ordinal(p, id), p->inst,
       p->persistent_id, sizeof p->persistent_id);
   /* The DirectInput button order is the fixed 360 mapping below. */
-  p->buttons = 10;
+  p->buttons = DINPUT_PAD_BUTTONS;
   p->xbox_glyphs =
       dinput_pad_type_uses_xbox_glyphs((int)SDL_GetGamepadType(gp));
   g_opens++;
   g_generation++;
   x2_log_error("DINPUT-PAD: pad %d connected -- \"%s\" (vendor 0x%04x "
                "product 0x%04x). Presented to the game as an Xbox 360 "
-               "DirectInput pad: 6 axes, 10 buttons, 1 POV.\n",
+               "DirectInput pad: 6 axes, 10 buttons, the 2 triggers as "
+               "buttons, 1 POV.\n",
                i, p->name, SDL_GetGamepadVendorForID(id),
                SDL_GetGamepadProductForID(id));
 }

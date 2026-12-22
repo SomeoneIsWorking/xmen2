@@ -8,8 +8,8 @@
     "face_a", "face_b", "face_x", "face_y", "lb", "rb", "lt", "rt", "start",
     "back", "ls", "rs", "dpad_up", "dpad_down", "dpad_left", "dpad_right",
     "ls_up", "ls_down", "ls_left", "ls_right", "rs_up", "rs_down", "rs_left",
-    "rs_right", "dpad"
+    "rs_right"
   ],
-  "pictures": [{"set": "devices", "name": "gamepad_body"}],
+  "picture": {"set": "gamepad-picture", "name": "gamepad"},
   "keycap_parts": ["left", "right"]
 }

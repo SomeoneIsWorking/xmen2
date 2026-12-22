@@ -18,7 +18,8 @@ struct PromptQuad {
   float u0, v0, u1, v1;
   std::uint32_t color;
   std::uint16_t codepoint;
-  std::uint8_t sheet; /* X2_KEYCAP_SHEET_*, or kOutlineTextSheet */
+  std::uint8_t sheet; /* X2_KEYCAP_SHEET_*, X2_PICTURE_SHEET or
+                          kOutlineTextSheet */
   std::uint8_t face;
 };
 
@@ -32,7 +33,7 @@ struct PromptVertexKey {
 
 /* Outline text (outline_glyph_atlas.hpp), after the generated prompt atlas
    and the key label sheet. */
-inline constexpr std::uint8_t kOutlineTextSheet = 2u;
+inline constexpr std::uint8_t kOutlineTextSheet = 3u;
 
 /* Every glyph of a dense frame's text, prompts included. */
 inline constexpr unsigned kPromptQuadsMax = 8192u;

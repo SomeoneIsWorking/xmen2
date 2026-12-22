@@ -15,7 +15,7 @@ constexpr std::array<Button, x2::input::kDirectInputButtonCount>
         Button::faceDown,   Button::faceRight,    Button::faceLeft,
         Button::faceUp,     Button::leftShoulder, Button::rightShoulder,
         Button::select,     Button::start,        Button::leftStick,
-        Button::rightStick,
+        Button::rightStick, Button::leftTrigger,  Button::rightTrigger,
 };
 
 float normalizeAxis(std::int32_t value, std::int32_t lo,
@@ -81,8 +81,7 @@ std::uint32_t projectPov(const ControllerState &state) noexcept {
 
 ControllerState
 toAlchemyState(const x2::input::DirectInputControllerSample &sample,
-               std::int32_t lo, std::int32_t hi,
-               float triggerThreshold) noexcept {
+               std::int32_t lo, std::int32_t hi) noexcept {
   ControllerState state;
   for (std::size_t index = 0; index < kDirectInputButtons.size(); ++index) {
     const bool pressed = (sample.buttons & (std::uint16_t{1} << index)) != 0;
@@ -96,9 +95,6 @@ toAlchemyState(const x2::input::DirectInputControllerSample &sample,
                      normalizeAxis(sample.axes[4], lo, hi)});
   state.setPressure(Button::leftTrigger, sample.left_trigger);
   state.setPressure(Button::rightTrigger, sample.right_trigger);
-  state.setPressed(Button::leftTrigger, sample.left_trigger > triggerThreshold);
-  state.setPressed(Button::rightTrigger,
-                   sample.right_trigger > triggerThreshold);
   return state;
 }
 
@@ -158,8 +154,7 @@ DirectInputComparison IgControllerManagerAdapter::publish(
     return {DirectInputField::contract, 0, 1, 0};
   }
 
-  const ControllerState state =
-      toAlchemyState(sample, axisLo, axisHi, settings_.triggerButtonThreshold);
+  const ControllerState state = toAlchemyState(sample, axisLo, axisHi);
   if (!controllers_.publish(device, state)) {
     return {DirectInputField::contract, 0, 1, 0};
   }

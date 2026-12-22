@@ -53,7 +53,7 @@ int main(void) {
     assert(sample.axes[axis] == -900 + axis * 300);
   }
   assert(sample.pov == 4500u);
-  assert(sample.buttons == 0x0155u);
+  assert(sample.buttons == 0x0555u);
   assert(sample.left_trigger == 0.25F);
   assert(sample.right_trigger == 0.75F);
 

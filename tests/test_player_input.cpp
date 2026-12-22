@@ -1,4 +1,5 @@
 #include "player_input.h"
+#include "retail_front_end.hpp"
 
 #include "dinput_pad.h"
 #include "dinput_pad_virtual.h"
@@ -107,6 +108,15 @@ static int touch_active;
 static int virtual_slot = -1;
 int x2::input::touch_runtime_active(void) { return touch_active; }
 int dinput_pad_virtual_slot(void) { return virtual_slot; }
+static uint32_t menu_up;
+uint32_t x2::retail::FrontEnd::active_menu_object(const CPU &) {
+  return menu_up;
+}
+/* Pad 1's right trigger, button 11. */
+static int powers_held;
+int dinput_pad_button_uncounted(int pad, int button) {
+  return pad == 1 && button == 11 && powers_held;
+}
 typedef struct {
   uint32_t row, slot, kind, code;
 } TestBindingWrite;
@@ -174,7 +184,7 @@ int main(void) {
   CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].kind == 4);
   CHECK(slots[2][4][INPUT_BINDING_ALT_SLOT].kind == 3);
   CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
-  CHECK(slots[2][8][INPUT_BINDING_ALT_SLOT].code == 0x06);
+  CHECK(slots[2][8][INPUT_BINDING_ALT_SLOT].code == 0x20);
   CHECK(slots[0][4][0].kind == 1);
   CHECK(slots[1][4][0].kind == 0);
   CHECK(slots[3][4][0].kind == 1);
@@ -245,6 +255,21 @@ int main(void) {
   CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
   touch_active = 0;
   virtual_slot = -1;
+  /* With Use Powers held the powers are where they are drawn, and the
+     player's own buttons come back after it. */
+  powers_held = 1;
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  powers_held = 0;
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x19);
+  /* So do the menus' buttons, which are read from the same set. */
+  menu_up = 1;
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[4 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  menu_up = 0;
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[4 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x19);
   settings.pad_profile[1] = {};
   x2::input::player_input_sync(&cpu);
   CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);

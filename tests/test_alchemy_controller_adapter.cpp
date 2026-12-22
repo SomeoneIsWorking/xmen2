@@ -36,7 +36,7 @@ x2::input::DirectInputControllerSample sample(std::uint32_t device) {
   value.axes[4] = -250;
   value.axes[5] = 0;
   value.pov = 4500;
-  value.buttons = 0x03ff;
+  value.buttons = 0x07ff; /* all ten, and the left trigger */
   value.left_trigger = 0.75F;
   value.right_trigger = 0.0F;
   return value;
@@ -53,7 +53,7 @@ int main() {
   using xmen2::input::IgControllerManagerSettings;
 
   LifecycleRecorder lifecycle;
-  IgControllerManagerAdapter adapter(IgControllerManagerSettings{true, 0.5F},
+  IgControllerManagerAdapter adapter(IgControllerManagerSettings{true},
                                      &lifecycle);
   auto first = sample(41);
   assert(adapter.publish(0, first, -1000, 1000).matches());

@@ -138,7 +138,7 @@ def buttons(case: Case) -> None:
     key_to(case, "buttons")
     key(case, "Return")
     case.shot("buttons")
-    jump = "jump / xtreme"
+    jump = "jump"
     game_button = value(case, jump)
     key_to(case, jump)
     key(case, "Return")
@@ -187,7 +187,9 @@ def case_options_pages(case: Case) -> None:
     boot_to_options(case, "pages", ["video.mode=windowed", "video.width=1600",
                                     "video.height=900"],
                     env={"X2_VIRTUAL_PAD": "1"})
-    case.http("/assignment?player=1&pad=0")
+    # A controller plugged into this machine takes a slot before the virtual pad.
+    for slot in range(6):
+        case.http("/assignment?player=1&pad=%d" % slot)
     seats(case)
     keys(case)
     buttons(case)

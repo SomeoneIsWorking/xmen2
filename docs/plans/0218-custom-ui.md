@@ -34,7 +34,7 @@ One Options screen everywhere. The left rail holds the topics as the PDA's cards
 Camera, HUD, Controls and Gameplay. One panel in the game's own frame shows the topic's page, named
 by the way to it ("Controls > Player 1 > Keys"), with a line of help at its foot. Controls lists the
 four players; a player's page has the keyboard and controller they hold and leads to their Keys and
-their Buttons, grouped as Move, Fight, Team, Camera, Quick Powers and Game. Buttons draws the
+their Buttons. Keys are grouped as Move, Fight, Team, Camera, Quick Powers and Game. Buttons draws the
 controller beside the rows and lights the button of the row in focus. Back goes up one page.
 
 ## Progress
@@ -44,7 +44,16 @@ controller beside the rows and lights the button of the row in focus. Back goes 
   (`tools/live_case.py options-rows`, `options-pages`, `touch-menu`, `touch-pda`, `menu-model`,
   `options-back`, `native-resolution`).
 - The column, the two extra menus and touch's own Options page are deleted.
-- Open: the user's word on the look, and a run on a real controller and a real touchscreen.
+- The controller on the Buttons page is port-assets' `gamepad-picture`, a drawn Xbox pad with the
+  focused action's button lit (the first drawing was rejected 2026-12-22, Fedora PC).
+- Menu text on touch is no smaller, in millimetres, than the touch HUD's labels.
+- Decided 2026-12-22 (Fedora PC): what has a direction is not remappable. The sticks move the hero
+  and the camera, the D-pad picks the hero on that side, and with Use Powers held A, B, X and Y cast
+  the power drawn on their side whatever they do otherwise. The Buttons page offers the rest:
+  Attack, Smash, Jump, Use, Use Powers, Energy Pack, Health Pack, Call Allies, Start / Pause, Stats
+  Menu and Map Toggle. Use Powers cannot go on A, B, X or Y. While a menu is up the console's
+  buttons apply.
+- Open: the user's word on the rest of the look, and a run on a real controller and a real touchscreen.
 
 ## Done when
 

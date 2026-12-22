@@ -15,8 +15,8 @@
 
 #include "../input/menu_touch_gaps.hpp"
 #include "../input/options_screen_layout.hpp"
-#include "../input/pad_picture_layout.hpp"
 #include "../input/touch_runtime.h"
+#include "controller_picture.h"
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
@@ -29,6 +29,7 @@
 #include "pad_glyph_codes.h"
 #include "pad_glyphs.h"
 #include "port_option_rows.hpp"
+#include "prompt_glyph_atlas.h"
 #include "retail_menu_model.hpp"
 #include "touch_menu_source.hpp"
 #include "x86rt.h"
@@ -90,17 +91,20 @@ constexpr int kSaveDraws = 40;
    step not seen in this many draws is given up. */
 constexpr float kHalfStep = 0.05F;
 constexpr int kStepDraws = 30;
-/* How strongly the controller's other buttons show beside the lit one, and
-   a row's button in text heights. */
-constexpr float kDimPart = 0.45F;
-/* The controller's body: dark, its edge and the buttons standing out. */
-constexpr std::array<float, 4> kPadBody{0.20F, 0.24F, 0.30F, 0.95F};
+/* A row's button in text heights. */
 constexpr float kRowGlyph = 1.4F;
+/* On touch the text is this much larger than the game's: at the game's size a
+   phone's is a millimetre tall. */
+constexpr float kTouchText = 1.4F;
+static_assert(X2_PICTURE_ASPECT - x2::input::kOptionsPictureAspect < 1e-4F &&
+              x2::input::kOptionsPictureAspect - X2_PICTURE_ASPECT < 1e-4F);
 /* The gold of the panel's frame, for the headings among its rows; the text's
    colours are packed blue first. */
 constexpr std::array<float, 3> kHeading{0.1F, 0.72F, 1.0F};
 
 bool on_touch() { return x2::input::touch_runtime_active() != 0; }
+
+float text_scale() { return on_touch() ? kTouchText : 1.0F; }
 
 std::string item_text(x2::guest::GuestCall &call, std::uint32_t self) {
   const std::uint32_t at = call.virtual_call(self, item::kSlotText);
@@ -488,8 +492,9 @@ private:
     const SceneBox bar = item::box(screen.title_bar);
     const SceneBox title = item::box(screen.title);
     const SceneBox footer = item::box(screen.footer);
-    screen.text =
+    const float retail =
         menu_text::line_height(call, RD32(screen.title + item::kTextBox));
+    screen.text = text_scale() * retail;
     const std::vector<Row> &rows = screen.shown_rows();
     screen.lines.clear();
     int follow = -1;
@@ -513,10 +518,10 @@ private:
     input.title_left = bar.left;
     input.title_right = bar.right;
     const float title_at = 0.5F * (title.bottom + title.top);
-    input.title_top = title_at + (0.5F + kTitleArt) * screen.text;
-    input.title_bottom = title_at - (0.5F + kTitleArt) * screen.text;
+    input.title_top = title_at + (0.5F + kTitleArt) * retail;
+    input.title_bottom = title_at - (0.5F + kTitleArt) * retail;
     input.footer_top =
-        0.5F * (footer.bottom + footer.top) + (0.5F + kFooterArt) * screen.text;
+        0.5F * (footer.bottom + footer.top) + (0.5F + kFooterArt) * retail;
     input.plane_left = plane.left();
     input.plane_right = plane.left() + plane.width();
     input.text = screen.text;
@@ -613,7 +618,7 @@ private:
     const std::uint32_t plain = colour(false);
     const auto line = [&](const SceneBox &area, const std::string &text,
                           std::uint32_t align, std::uint32_t with) {
-      menu_text::fitted_line(call, screen.title, area, text,
+      menu_text::fitted_line(call, screen.title, area, text, text_scale(),
                              align | menu_text::kAlignMiddle, with);
     };
     for (std::size_t i = 0; i < topics.size(); ++i) {
@@ -642,10 +647,14 @@ private:
       }
       const Row &row = rows[static_cast<std::size_t>(at.row)];
       const std::uint32_t with = &row == focused ? lit : plain;
-      const auto parts =
-          x2::input::options_row_parts(shown.cards[i], screen.text);
-      line(parts.label, label_text(call, row), 0u, with);
+      auto parts = x2::input::options_row_parts(shown.cards[i], screen.text);
       const std::uint8_t glyph = x2::native::port_option_glyph(*row.option);
+      if (glyph != 0u) {
+        /* A button leaves the rest of its value to the label. */
+        parts.label.right = 0.5F * (parts.value.left + parts.value.right) -
+                            kRowGlyph * screen.text;
+      }
+      line(parts.label, label_text(call, row), 0u, with);
       if (glyph != 0u) {
         draw_glyph(call, screen, parts.value, glyph, kRowGlyph * screen.text,
                    with);
@@ -692,29 +701,20 @@ private:
   /* The controller with the focused action's button lit. */
   static void draw_pad(x2::guest::GuestCall &call, menu_scene::Vectors &vectors,
                        const Screen &screen) {
-    if (!(screen.layout.picture.width() > 0.0F)) {
+    const SceneBox &area = screen.layout.picture;
+    if (!(area.width() > 0.0F)) {
       return;
     }
-    const SceneBox body = x2::input::pad_picture_body(screen.layout.picture);
-    draw_glyph(
-        call, screen, body,
-        static_cast<std::uint8_t>(X2_PAD_GLYPH_GAMEPAD_BODY), body.height(),
-        menu_scene::pack_color(call, vectors.put(3, kPadBody[0], kPadBody[1],
-                                                 kPadBody[2], kPadBody[3])));
     const Row *focused = screen.focused_row();
-    const std::uint32_t code =
-        focused != nullptr ? x2::native::port_option_pad_code(*focused->option)
-                           : 0u;
-    for (const auto &part :
-         x2::input::layout_pad_picture(screen.layout.picture, code)) {
-      const std::uint32_t colour = menu_scene::pack_color(
-          call, vectors.put(3, 1.0F, 1.0F, 1.0F, part.lit ? 1.0F : kDimPart));
-      const std::uint8_t glyph =
-          part.code == x2::input::kPadPictureDpad
-              ? static_cast<std::uint8_t>(X2_PAD_GLYPH_DPAD)
-              : x2::native::pad_glyph_code(part.code);
-      draw_glyph(call, screen, part.box, glyph, part.box.height(), colour);
-    }
+    x2::native::controller_picture_light(
+        focused != nullptr
+            ? x2::native::pad_glyph_code(
+                  x2::native::port_option_pad_code(*focused->option))
+            : std::uint8_t{0u});
+    draw_glyph(
+        call, screen, area, static_cast<std::uint8_t>(X2_PAD_GLYPH_GAMEPAD),
+        area.width(),
+        menu_scene::pack_color(call, vectors.put(3, 1.0F, 1.0F, 1.0F, 1.0F)));
   }
 
   static void keep_retail_saved(const CPU &cpu, x2::guest::GuestCall &call,

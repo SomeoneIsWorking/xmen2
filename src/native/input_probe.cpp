@@ -125,9 +125,8 @@
  * half of each DirectInput axis, so one stick costs four codes -- 0x11..0x14
  * are the POV hat's four directions, and 0x15 upward are the 32 buttons of the
  * DIJOYSTATE block in the order DirectInput enumerates them. The Xbox meaning
- * beside each one is this pad's layout (dinput_pad.cpp), not DirectInput's, and
- * the two triggers SHARE the Z axis: left drives it positive, right negative,
- * which is what a 2005 game written against a 360 pad reads.
+ * beside each one is this pad's layout (dinput_pad.cpp), not DirectInput's. The
+ * triggers are the shared Z axis and, for the bindings, buttons 11 and 12.
  */
 #define PAD_CODE_MAX 0x34u /* 0x15 + 32 buttons - 1 */
 
@@ -141,8 +140,9 @@ static const char *pad_code_name(uint32_t code) {
       "Rz+",   "Rz-",   "S0+", "S0-", "S1+", "S1-",
   };
   static const char *const POV[] = {"POV X+", "POV X-", "POV Y+", "POV Y-"};
-  static const char *const BUTTONS[] = {
-      "A", "B", "X", "Y", "LB", "RB", "Back", "Start", "LS click", "RS click"};
+  static const char *const BUTTONS[] = {"A",        "B",        "X",    "Y",
+                                        "LB",       "RB",       "Back", "Start",
+                                        "LS click", "RS click", "LT",   "RT"};
   static char other[16];
 
   if (code >= 1u && code <= 0x10u)

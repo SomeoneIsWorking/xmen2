@@ -178,6 +178,11 @@ private:
         if (std::find(pads.begin(), pads.end(), row) != pads.end()) {
           binding(PortPage::Buttons, kPadBindingRowKey, row, group.heading,
                   "Select, then press a button. Left restores");
+          /* "Attack / Power 1": the power stays with the button's place. */
+          std::string &label = rows_.back().label;
+          if (row >= 4u && row <= 7u) {
+            label.erase(std::min(label.find(" / "), label.size()));
+          }
         }
       }
     }

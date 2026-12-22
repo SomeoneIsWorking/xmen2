@@ -12,6 +12,9 @@
    wide and over them where it is not. Scene units, z up. */
 namespace x2::input {
 
+/* The controller picture's height over its width. */
+inline constexpr float kOptionsPictureAspect = 704.0F / 960.0F;
+
 struct OptionsScreenInput {
   /* The title bar's sides, the top and bottom of its art and the top of the
      footer bar's. */

@@ -110,9 +110,9 @@ uint8_t pad_glyph_code(uint32_t code) {
                                 X2_PAD_GLYPH_DPAD_DOWN, X2_PAD_GLYPH_DPAD_UP};
   if (code >= 0x15u && code < 0x15u + sizeof buttons)
     return buttons[code - 0x15u];
-  if (code == 5u)
+  if (code == 0x1fu)
     return X2_PAD_GLYPH_LT;
-  if (code == 6u)
+  if (code == 0x20u)
     return X2_PAD_GLYPH_RT;
   /* The sticks, one glyph per DIRECTION, in DirectInput's signed-axis order:
      X+ X- Y+ Y- for the left stick at 1..4 and for the right at 7..10, Y+

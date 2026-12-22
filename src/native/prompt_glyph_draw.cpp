@@ -23,6 +23,7 @@
  */
 #include "prompt_glyph_draw.h"
 
+#include "controller_picture.h"
 #include "keycap_labels.h"
 #include "keycap_run.h"
 #include "outline_text.hpp"
@@ -250,6 +251,13 @@ static void intercept_glyph(CPU *C, uint16_t c) {
   }
   close_outline_run();
   read_corners(C, corners);
+  if (c == X2_PAD_GLYPH_GAMEPAD) {
+    struct x2::native::PromptQuad picture[x2::native::kControllerPictureQuads];
+    retain(picture, x2::native::controller_picture_quads(
+                        corners, glyph_color(C), picture));
+    collapse(C);
+    return;
+  }
   q.u0 = cell->u0;
   q.v0 = cell->v0;
   q.u1 = cell->u1;
@@ -366,6 +374,8 @@ plan_string(uint32_t s, const x2::native::OutlineFont *font) {
         plan.unavailable = 1; /* an edge that closes no key */
     } else if (!x2::native::prompt_glyph_cell(c)) {
       plan.unavailable = 1;
+    } else if (c == X2_PAD_GLYPH_GAMEPAD) {
+      plan.native += x2::native::controller_picture_quad_count();
     } else {
       plan.native++;
     }

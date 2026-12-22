@@ -178,13 +178,15 @@ private:
 
   void button(std::uint32_t code) {
     const CaptureTarget target = *target_;
-    target_.reset();
-    releasing_ = Release::PadCode;
-    code_ = code;
     x2::config::Settings *settings = x2::config::settings_store();
     x2::config::PadProfile &profile = settings->pad_profile[target.profile];
     const x2::config::PadProfile before = profile;
-    pad_binding_assign(profile, target.row, code);
+    if (!pad_binding_assign(profile, target.row, code)) {
+      return; /* Not a button this action can have: still waiting. */
+    }
+    target_.reset();
+    releasing_ = Release::PadCode;
+    code_ = code;
     char why[256] = "";
     if (!x2::config::settings_store_save(why, static_cast<int>(sizeof why))) {
       profile = before;

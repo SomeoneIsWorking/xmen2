@@ -13,7 +13,6 @@ namespace xmen2::input {
 
 struct IgControllerManagerSettings {
   bool verifyAgainstDirectInput = true;
-  float triggerButtonThreshold = 0.5F;
 };
 
 enum class DirectInputField : std::uint8_t {

@@ -1,7 +1,5 @@
 #include "options_screen_layout.hpp"
 
-#include "pad_picture_layout.hpp"
-
 #include <algorithm>
 #include <cmath>
 
@@ -29,7 +27,7 @@ constexpr float kArrow = 1.6F;
 /* The controller's share of a wide panel, whose rows then hold only a button
    beside their label, and how much of its height a panel is wide at least to
    hold it at the side. */
-constexpr float kPictureShare = 0.46F;
+constexpr float kPictureShare = 0.52F;
 constexpr float kWidePanel = 0.8F;
 /* The most of a narrow panel's lines the controller takes. */
 constexpr float kPictureTop = 0.42F;
@@ -91,16 +89,16 @@ OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input) {
   if (input.picture) {
     if (out.panel.width() > kWidePanel * out.panel.height()) {
       const float wide = std::min(kPictureShare * area.width(),
-                                  area.height() / kPadPictureAspect);
-      const float tall = kPadPictureAspect * wide;
+                                  area.height() / kOptionsPictureAspect);
+      const float tall = kOptionsPictureAspect * wide;
       const float middle = 0.5F * (area.bottom + area.top);
       out.picture = {area.right - wide, middle - 0.5F * tall, area.right,
                      middle + 0.5F * tall};
       area.right -= wide + input.text;
     } else {
-      const float tall = std::min(kPadPictureAspect * area.width(),
+      const float tall = std::min(kOptionsPictureAspect * area.width(),
                                   kPictureTop * area.height());
-      const float half = 0.5F * tall / kPadPictureAspect;
+      const float half = 0.5F * tall / kOptionsPictureAspect;
       const float middle = 0.5F * (area.left + area.right);
       out.picture = {middle - half, area.top - tall, middle + half, area.top};
       area.top -= tall + 0.5F * input.text;

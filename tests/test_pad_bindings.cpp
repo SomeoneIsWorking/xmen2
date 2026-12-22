@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <set>
 
 using namespace x2::input;
@@ -20,7 +21,8 @@ using namespace x2::input;
   } while (0)
 
 constexpr unsigned kAttack = 4u, kSmash = 5u, kCallAllies = 11u;
-constexpr std::uint32_t kA = 0x15u, kB = 0x16u, kLB = 0x19u, kLT = 5u;
+constexpr std::uint32_t kA = 0x15u, kB = 0x16u, kLB = 0x19u,
+                        kLT = kPadLeftTrigger;
 
 static void trades_lose_no_action() {
   x2::config::PadProfile pad{};
@@ -44,6 +46,38 @@ static void trades_lose_no_action() {
   pad_binding_restore(pad, kAttack);
   CHECK(pad_binding_code(pad, kSmash) == kB);
   CHECK(pad.set[kAttack] == 0u && pad.set[kSmash] == 0u);
+}
+
+static void directions_keep_their_buttons() {
+  x2::config::PadProfile pad{};
+  /* Moving, hero switching and the camera are not a player's to change. */
+  for (const unsigned row : {0u, 3u, 12u, 15u, 19u, 22u}) {
+    CHECK(!pad_binding_assign(pad, row, kLB));
+  }
+  for (const std::uint32_t code : {1u, 5u, 10u, 0x11u, 0x14u, 0x21u}) {
+    CHECK(!pad_binding_assign(pad, kAttack, code));
+  }
+  /* Nor can Use Powers sit on a button that casts one, by a trade either. */
+  CHECK(!pad_binding_assign(pad, kPowerRow, kB));
+  CHECK(!pad_binding_assign(pad, kAttack, kPadRightTrigger));
+  CHECK(pad_binding_assign(pad, kPowerRow, kLT));
+  CHECK(pad_binding_code(pad, 9u) == kPadRightTrigger);
+}
+
+static void a_power_is_cast_by_its_place() {
+  const x2::config::PadProfile console{};
+  x2::config::PadProfile pad{};
+  pad_binding_assign(pad, kAttack, kB);        /* Smash on A */
+  pad_binding_assign(pad, kCallAllies, 0x18u); /* Jump on none */
+  const x2::config::PadProfile casting = pad_power_layout(pad);
+  for (unsigned row = 4u; row <= 7u; ++row) {
+    CHECK(pad_binding_code(casting, row) == pad_binding_code(console, row));
+  }
+  CHECK(pad_binding_code(casting, kCallAllies) == 0u);
+  CHECK(pad_binding_code(casting, kPowerRow) == kPadRightTrigger);
+  /* The console layout casts as it stands. */
+  const x2::config::PadProfile same = pad_power_layout(console);
+  CHECK(std::memcmp(&console, &same, sizeof same) == 0);
 }
 
 static void a_layout_is_saved_with_its_player() {
@@ -86,6 +120,8 @@ static void an_event_names_its_code() {
 
 int main() {
   trades_lose_no_action();
+  directions_keep_their_buttons();
+  a_power_is_cast_by_its_place();
   a_layout_is_saved_with_its_player();
   an_event_names_its_code();
   std::puts("test_pad_bindings: passed");

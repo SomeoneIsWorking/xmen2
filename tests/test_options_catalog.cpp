@@ -5,6 +5,7 @@
 #include "options_menu.h"
 #include "options_menu_derived.hpp"
 #include "options_screen_art.hpp"
+#include "pad_binding_rows.hpp"
 #include "port_option_catalog.hpp"
 
 #include <cstdio>
@@ -90,6 +91,20 @@ static void every_key_is_offered_once() {
   }
 }
 
+/* What a direction chooses stays put: a player's buttons are the actions
+   without one, named without the power their console button casts. */
+static void buttons_have_no_directions() {
+  std::multiset<int> rows;
+  for (const PortOptionRow *row : port_option_rows(PortPage::Buttons)) {
+    const int n = port_row_number(row->key, kPadBindingRowKey);
+    if (n >= 0) {
+      rows.insert(n);
+      CHECK(row->label.find('/') == std::string::npos || n > 7);
+    }
+  }
+  CHECK((rows == std::multiset<int>{4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18}));
+}
+
 static void window_mode_needs_a_window() {
   const auto offered = [] {
     for (const PortOptionRow *row : port_option_rows(PortPage::Video)) {
@@ -159,6 +174,7 @@ static void the_package_gains_the_art() {
 
 int main() {
   every_key_is_offered_once();
+  buttons_have_no_directions();
   window_mode_needs_a_window();
   every_page_is_a_ring();
   another_menu_is_refused();

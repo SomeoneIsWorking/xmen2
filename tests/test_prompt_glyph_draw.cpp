@@ -11,6 +11,7 @@
  * the guest stack ABI, batch-colour pre-read and collapse-plus-super path
  * untested.
  */
+#include "controller_picture.h"
 #include "environment.h"
 #include "guest_memory.h"
 #include "keycap_labels.h"
@@ -18,6 +19,7 @@
 #include "pad_glyph_codes.h"
 #include "prompt_glyph_atlas.h"
 #include "prompt_glyph_draw.h"
+#include "prompt_glyph_metrics.h"
 #include "prompt_glyph_quads.h"
 #include "prompt_string_census.h"
 #include "runtime_cvars.h"
@@ -346,6 +348,41 @@ int main(void) {
       fail("the one-glyph native quad lost geometry or pre-read color");
     else
       ok("the one-glyph native quad keeps geometry and arg2+8 color");
+  }
+
+  {
+    /* The controller picture: whole across the glyph's cell, and each button
+       a player can bind lit inside it; the glyph of no button lights none. */
+    static const uint16_t picture[] = {X2_PAD_GLYPH_GAMEPAD};
+    struct x2::native::PromptQuad quads[x2::native::kPromptQuadsMax];
+    CPU cpu;
+    unsigned lit = 0, buttons = 0;
+    int whole = 1;
+    const uint32_t strings = g_next, stack = g_stack;
+    for (uint8_t code = 0u; code < X2_PAD_GLYPH_GAMEPAD; ++code) {
+      const int button = code >= X2_PAD_GLYPH_FIRST &&
+                         x2::native::prompt_glyph_cell(code) != NULL;
+      x2::native::controller_picture_light(code);
+      x2::native::prompt_quads_reset();
+      const uint32_t start = text_vertex();
+      call_glyph_loop(&cpu, guest_wide(picture, 1));
+      const unsigned count =
+          x2::native::prompt_quads_take_range(TEXT_ARRAY, start, 6u, quads);
+      buttons += (unsigned)button;
+      whole &= count == (button ? 2u : 1u) && quads[0].x0 == 10.0f &&
+               quads[0].x1 == 28.0f;
+      lit +=
+          (unsigned)(count == 2u && quads[1].codepoint == code &&
+                     quads[1].x0 >= quads[0].x0 && quads[1].x1 <= quads[0].x1 &&
+                     quads[1].x1 - quads[1].x0 < 9.0f);
+      g_next = strings;
+      g_stack = stack;
+    }
+    x2::native::controller_picture_light(0u);
+    if (!whole || buttons != 24u || lit != buttons)
+      fail("the controller picture did not light one button inside itself");
+    else
+      ok("the controller picture lights each of its 24 buttons");
   }
 
   {
