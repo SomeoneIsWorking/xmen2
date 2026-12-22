@@ -24,7 +24,7 @@
 #include "skip_document.hpp"
 #include "touch_document.hpp"
 #include "touch_runtime.h"
-#include "ui_resources.h"
+#include "ui_resource_files.hpp"
 #include "x2_log.h"
 
 namespace x2::ui {
@@ -33,6 +33,7 @@ namespace {
 
 std::unique_ptr<SystemInterface_SDL> system_interface;
 std::unique_ptr<x2::ui::IgbTextureRenderInterface> render_interface;
+UiResourceFiles resource_files;
 Rml::Context *context;
 x2::ui::SkipDocument skip_document;
 x2::ui::ExtractionReviveDocument revive_document;
@@ -105,17 +106,17 @@ bool initialize(SDL_GPUDevice *device, SDL_Window *window, unsigned width,
       std::make_unique<x2::ui::IgbTextureRenderInterface>(device, window);
   Rml::SetSystemInterface(system_interface.get());
   Rml::SetRenderInterface(render_interface.get());
+  Rml::SetFileInterface(&resource_files);
   if (!Rml::Initialise()) {
     render_interface.reset();
     system_interface.reset();
     return initialize_failed("Rml::Initialise");
   }
-  const char *regular = x2::ui::ui_resource_path("LatoLatin-Regular.ttf");
-  if (!Rml::LoadFontFace(regular))
-    x2_log_error("RMLUI: could not load font %s\n", regular);
-  const char *bold = x2::ui::ui_resource_path("LatoLatin-Bold.ttf");
-  if (!Rml::LoadFontFace(bold))
-    x2_log_error("RMLUI: could not load font %s\n", bold);
+  for (const char *face : {"LatoLatin-Regular.ttf", "LatoLatin-Bold.ttf"}) {
+    if (!Rml::LoadFontFace(face)) {
+      x2_log_error("RMLUI: could not load font %s\n", face);
+    }
+  }
   context =
       Rml::CreateContext("x2-overlay", Rml::Vector2i((int)width, (int)height));
   if (!context) {

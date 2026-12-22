@@ -1,9 +1,8 @@
 /* What the portable Windows folder tells the port about itself: a double-click
- * supplies no arguments and no environment, and the compile-time UI path names
- * the build tree, so the executable finds its own `ui` folder. */
+ * supplies no arguments and no environment, so the marker beside the executable
+ * is what makes it the packaged product. */
 #include "windows_package.h"
 
-#include "../config/environment.h"
 #include "x2_log.h"
 
 #include <cstddef>
@@ -20,11 +19,6 @@ namespace x2::native {
 namespace {
 
 constexpr std::size_t kPathCapacity = 4096;
-
-bool is_directory(const char *path) {
-  struct stat info;
-  return stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR;
-}
 
 bool is_file(const char *path) {
   struct stat info;
@@ -56,16 +50,6 @@ int windows_package_init_from(const char *executable) {
                 executable, kWindowsPackageMarker);
   if (!is_file(path)) {
     return 0;
-  }
-  std::snprintf(path, sizeof path, "%.*s/ui", static_cast<int>(length),
-                executable);
-  if (!is_directory(path)) {
-    x2_log_error(
-        "windows package: the UI resources are MISSING from this "
-        "package (%s); the touch controls and notices will not draw.\n",
-        path);
-  } else {
-    config_override_set(x2::config::ConfigOverride::UiResourceDir, path, 0);
   }
   x2_log_error("windows package: running as the packaged product from %.*s\n",
                static_cast<int>(length), executable);

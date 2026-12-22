@@ -9,10 +9,12 @@
 namespace x2::ui {
 
 WindowIcon::WindowIcon()
-    : surface_(IMG_Load(ui_resource_path("app_icon.svg"))) {
+    : surface_(
+          IMG_LoadTyped_IO(SDL_IOFromConstMem(ui_resource("app_icon.svg").data,
+                                              ui_resource("app_icon.svg").size),
+                           true, "SVG")) {
   if (!surface_) {
-    x2_log_error("window icon: %s: %s\n", ui_resource_path("app_icon.svg"),
-                 SDL_GetError());
+    x2_log_error("window icon: app_icon.svg: %s\n", SDL_GetError());
   }
 }
 

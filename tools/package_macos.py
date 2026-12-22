@@ -30,7 +30,6 @@ import subprocess
 import tempfile
 
 
-from ui_resource_files import UI_FILES
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "scratch"
@@ -240,14 +239,6 @@ def info_plist(executable: str) -> bytes:
     })
 
 
-def stage_ui(ui_directory: Path, resources: Path) -> None:
-    target = resources / "ui"
-    target.mkdir(parents=True, exist_ok=True)
-    for name in UI_FILES:
-        shutil.copy2(require_file(ui_directory / name, f"UI resource {name}"),
-                     target / name)
-
-
 def stage_icon(resources: Path) -> None:
     """Render the shipped SVG into an .icns, or leave the bundle iconless.
 
@@ -274,7 +265,7 @@ def stage_icon(resources: Path) -> None:
              "-o", str(resources / "AppIcon.icns")])
 
 
-def stage_bundle(app: Path, binary: Path, ui_directory: Path,
+def stage_bundle(app: Path, binary: Path,
                  with_libraries: bool = True) -> None:
     """Create one complete .app; no game directory is an input here."""
     contents = app / "Contents"
@@ -288,7 +279,6 @@ def stage_bundle(app: Path, binary: Path, ui_directory: Path,
     executable.chmod(0o755)
     (contents / "Info.plist").write_bytes(info_plist(executable.name))
     (contents / "PkgInfo").write_text("APPL????", encoding="ascii")
-    stage_ui(ui_directory, resources)
     for name in ("README.md", "LICENSE"):
         source = ROOT / name
         if source.is_file():
@@ -327,11 +317,11 @@ def verify_bundle(app: Path) -> None:
            f"(exit {result.returncode}): {detail}")
 
 
-def build(binary: Path, ui_directory: Path, output: Path) -> None:
+def build(binary: Path, output: Path) -> None:
     if output.exists():
         shutil.rmtree(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    stage_bundle(output, binary, ui_directory)
+    stage_bundle(output, binary)
     verify_bundle(output)
     print(f"macos: created {output}")
 
@@ -343,16 +333,11 @@ def selftest() -> int:
     try:
         binary = temporary / "x2native"
         binary.write_bytes(b"native fixture")
-        ui = temporary / "ui"
-        ui.mkdir()
-        for name in UI_FILES:
-            (ui / name).write_bytes(name.encode())
         app = temporary / "X-Men Legends II.app"
-        stage_bundle(app, binary, ui, with_libraries=False)
+        stage_bundle(app, binary, with_libraries=False)
         required = [
             app / "Contents/Info.plist",
             app / "Contents/MacOS/x2native",
-            app / "Contents/Resources/ui/touch_controls.rcss",
         ]
         complete = all(path.is_file() for path in required)
         no_game = not any(path.name.lower() == "xmen2.exe"
@@ -384,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.selftest:
         return selftest()
     binary = require_file(args.build_dir / "x2native", "build output")
-    build(binary, args.build_dir / "ui", args.output.resolve())
+    build(binary, args.output.resolve())
     return 0
 
 

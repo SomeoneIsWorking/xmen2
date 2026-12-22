@@ -1,10 +1,8 @@
 /* A wrong answer silently turns the portable folder into a developer run
    (project .env, no picker) or a build tree into a package. */
-#include "../src/config/environment.h"
 #include "windows_package.h"
 
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <sys/stat.h>
 
@@ -40,26 +38,9 @@ int main(int, char **argv) {
 
   check(x2::native::windows_package_init_from(exe.c_str()) == 0,
         "no marker is a developer launch");
-  const char *none =
-      config_override_get(x2::config::ConfigOverride::UiResourceDir);
-  check(!none || !none[0], "a developer launch publishes nothing");
-
   touch(marker);
-  MAKE_DIR((root + "/ui").c_str());
   check(x2::native::windows_package_init_from(exe.c_str()) == 1,
         "the marker makes it the package");
-  const char *published =
-      config_override_get(x2::config::ConfigOverride::UiResourceDir);
-  check(published && std::string(published) == root + "/ui",
-        "the ui folder beside the exe is published");
-
-  config_override_set(x2::config::ConfigOverride::UiResourceDir, "/elsewhere",
-                      1);
-  x2::native::windows_package_init_from(exe.c_str());
-  published = config_override_get(x2::config::ConfigOverride::UiResourceDir);
-  check(published && std::strcmp(published, "/elsewhere") == 0,
-        "an existing choice is not overwritten");
-
   check(x2::native::windows_package_init_from("X-Men Legends II.exe") == 0,
         "a bare name has no directory");
   check(x2::native::windows_package_init_from(nullptr) == 0, "null is refused");

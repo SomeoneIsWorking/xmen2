@@ -93,7 +93,6 @@ const char *const k_override_names[] = {
     "X2_TEXTURE_LUMA_ALL",
     "X2_TEXTURE_PROBE",
     "X2_TEXT_SCALE",
-    "X2_UI_RESOURCE_DIR",
     "X2_UNBOUNDED",
     "X2_UNPACED",
     "X2_VERBOSE",

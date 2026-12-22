@@ -20,6 +20,5 @@ target_link_options(x2native PRIVATE
     -sALLOW_TABLE_GROWTH=1 -sEXIT_RUNTIME=1
     -sENVIRONMENT=web,worker
     -sEXPORTED_RUNTIME_METHODS=callMain
-    --emit-symbol-map
-    "--preload-file=${CMAKE_BINARY_DIR}/ui@/ui")
+    --emit-symbol-map)
 set_target_properties(x2native PROPERTIES SUFFIX ".js")

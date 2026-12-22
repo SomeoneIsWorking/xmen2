@@ -62,7 +62,6 @@ enum class ConfigOverride {
   TextureLumaAll,
   TextureProbe,
   TextScale,
-  UiResourceDir,
   Unbounded,
   Unpaced,
   Verbose,

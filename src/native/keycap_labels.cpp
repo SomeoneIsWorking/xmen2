@@ -35,23 +35,23 @@ static unsigned g_count, g_pen_x, g_pen_y;
 static unsigned long g_lettered, g_refused_full, g_refused_font;
 
 static int open_font(void) {
-  const char *path;
   if (g_font_state) {
     return g_font_state > 0;
   }
   g_font_state = -1;
-  path = x2::ui::ui_resource_path(KEY_FONT_FILE);
+  const x2::ui::UiResource font = x2::ui::ui_resource(KEY_FONT_FILE);
   if (FT_Init_FreeType(&g_library)) {
     x2_log_error("KEY LABELS: FreeType could not start; keyboard prompts "
                  "stay the game's [NAME] text.\n");
     return 0;
   }
-  if (FT_New_Face(g_library, path, 0, &g_face) ||
+  if (FT_New_Memory_Face(g_library, (const FT_Byte *)font.data,
+                         (FT_Long)font.size, 0, &g_face) ||
       FT_Set_Pixel_Sizes(g_face, 0,
                          X2_KEYCAP_LABEL_SIZE * ROW_H / X2_KEYCAP_CAP_UNITS)) {
     x2_log_error("KEY LABELS: the shared key typeface %s could not be "
                  "opened; keyboard prompts stay the game's [NAME] text.\n",
-                 path);
+                 KEY_FONT_FILE);
     FT_Done_FreeType(g_library);
     g_library = 0;
     return 0;

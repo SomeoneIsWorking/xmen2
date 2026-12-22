@@ -17,7 +17,6 @@ import subprocess
 import tempfile
 
 
-from ui_resource_files import UI_FILES
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "scratch"
@@ -105,7 +104,7 @@ def extracted_linuxdeploy(linuxdeploy: str, patchelf: str,
     return str(launcher)
 
 
-def stage_appdir(appdir: Path, binary: Path, ui_directory: Path) -> None:
+def stage_appdir(appdir: Path, binary: Path) -> None:
     """Create one complete AppDir; no game directory is an input here."""
     for relative in (
         "usr/bin/x2native",
@@ -121,9 +120,6 @@ def stage_appdir(appdir: Path, binary: Path, ui_directory: Path) -> None:
     copy_file(PACKAGING / "xmen2-port.svg",
               appdir / "usr/share/icons/hicolor/scalable/apps/xmen2-port.svg",
               "application icon")
-    for name in UI_FILES:
-        copy_file(ui_directory / name, appdir / "usr/share/xmen2" / name,
-                  f"UI resource {name}")
     appdir.joinpath("AppRun").chmod(0o755)
     appdir.joinpath("usr/bin/x2native").chmod(0o755)
 
@@ -174,14 +170,14 @@ def verify_runtime_floor(appdir: Path) -> None:
                "tools/appimage_container.py:\n  " + "\n  ".join(failures))
 
 
-def build_appimage(binary: Path, ui_directory: Path, output: Path,
-                   linuxdeploy: str, appimagetool: str, patchelf: str) -> None:
+def build_appimage(binary: Path, output: Path, linuxdeploy: str,
+                   appimagetool: str, patchelf: str) -> None:
     raw = SCRATCH / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix="xmen2-appdir-", dir=raw))
     appdir = temporary / "AppDir"
     try:
-        stage_appdir(appdir, binary, ui_directory)
+        stage_appdir(appdir, binary)
         deployer = extracted_linuxdeploy(linuxdeploy, patchelf, temporary)
         subprocess.run([
             deployer,
@@ -209,25 +205,20 @@ def selftest() -> int:
     temporary = Path(tempfile.mkdtemp(prefix="xmen2-appimage-selftest-", dir=raw))
     try:
         binary = temporary / "x2native"
-        ui = temporary / "ui"
-        ui.mkdir()
         binary.write_bytes(b"native fixture")
-        for name in UI_FILES:
-            (ui / name).write_bytes(name.encode())
         appdir = temporary / "AppDir"
-        stage_appdir(appdir, binary, ui)
+        stage_appdir(appdir, binary)
         required = [
             appdir / "AppRun",
             appdir / "usr/bin/x2native",
             appdir / "usr/share/applications/xmen2-port.desktop",
             appdir / "usr/share/icons/hicolor/scalable/apps/xmen2-port.svg",
-            appdir / "usr/share/xmen2/touch_controls.rcss",
         ]
         complete = all(path.is_file() for path in required)
         no_game = not any(path.name.lower() == "xmen2.exe"
                           for path in appdir.rglob("*"))
         launcher = (appdir / "AppRun").read_text()
-        portable = "X2_UI_RESOURCE_DIR" in launcher and "--appimage" in launcher
+        portable = "--appimage" in launcher
         relative_tool = tool("fixture", os.path.relpath(binary, Path.cwd()))
         tool_is_absolute = Path(relative_tool).is_absolute() and Path(relative_tool) == binary
         preserves_modern_elf = linuxdeploy_environment()["NO_STRIP"] == "1"
@@ -239,7 +230,7 @@ def selftest() -> int:
             "  0x0010: Name: GLIBC_2.34  Flags: none\n  0x0020: Name: GLIBCXX_3.4.30\n")) == []
             and too_new(runtime_versions_needed("Name: GLIBC_2.38\n")) == ["GLIBC_2.38"])
         print("package_appimage selftest: "
-              f"complete={complete} no-game-files={no_game} portable-resources={portable} "
+              f"complete={complete} no-game-files={no_game} portable-launcher={portable} "
               f"absolute-tools={tool_is_absolute} modern-elf={preserves_modern_elf} "
               f"patchelf-version={version_parse and old_patcher_refused} runtime-floor={floor}")
         return 0 if (complete and no_game and portable and tool_is_absolute and
@@ -262,11 +253,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.selftest:
         return selftest()
     binary = require_file(args.build_dir / "x2native", "build output")
-    ui = args.build_dir / "ui"
     linuxdeploy = tool("linuxdeploy", args.linuxdeploy)
     appimagetool = tool("appimagetool", args.appimagetool)
     patchelf = modern_patchelf(tool("patchelf", args.patchelf))
-    build_appimage(binary, ui, args.output.resolve(), linuxdeploy, appimagetool, patchelf)
+    build_appimage(binary, args.output.resolve(), linuxdeploy, appimagetool, patchelf)
     return 0
 
 

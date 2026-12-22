@@ -1,8 +1,8 @@
 /*
  * What a macOS .app has to tell the port about itself.
  *
- * A double-clicked bundle arrives with no arguments, no terminal, no
- * X2_UI_RESOURCE_DIR and no Homebrew on its library path -- the launch shape
+ * A double-clicked bundle arrives with no arguments, no terminal and no
+ * Homebrew on its library path -- the launch shape
  * an AppImage solves with a shell AppRun. A bundle has no equivalent place to
  * put one: its CFBundleExecutable is the process the user sees in the Dock,
  * and wrapping it in a script makes the game a child of the thing macOS is
@@ -11,8 +11,8 @@
  * the packaged product and it publishes its own bundle's resources.
  *
  * Everything published is published WITHOUT overwrite. A developer running the
- * binary out of a bundle with X2_UI_RESOURCE_DIR already exported still gets
- * the directory they asked for; the bundle only fills in what nothing else
+ * binary out of a bundle with a Vulkan driver already chosen still gets
+ * the one they asked for; the bundle only fills in what nothing else
  * has decided.
  *
  * The renderer needs one thing that has no Apple equivalent: SDL_GPU is
@@ -71,11 +71,6 @@ int macos_bundle_root(const char *executable, char *root, unsigned capacity) {
 }
 
 #if defined(__APPLE__)
-static int directory_exists(const char *path) {
-  struct stat info;
-  return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
-}
-
 static int file_exists(const char *path) {
   struct stat info;
   return stat(path, &info) == 0 && S_ISREG(info.st_mode);
@@ -105,14 +100,6 @@ int macos_bundle_init(const char *executable) {
 
   if (!macos_bundle_root(executable, root, sizeof root))
     return 0;
-
-  snprintf(path, sizeof path, "%s/Contents/Resources/ui", root);
-  if (directory_exists(path))
-    config_override_set(x2::config::ConfigOverride::UiResourceDir, path, 0);
-  else
-    x2_log_error("macos bundle: the UI resources are MISSING from this "
-                 "bundle (%s); the touch controls and notices will not draw.\n",
-                 path);
 
   /* VK_DRIVER_FILES is the current name and VK_ICD_FILENAMES the one older
      loaders read; a bundle cannot know which loader a machine will end up

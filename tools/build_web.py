@@ -78,7 +78,7 @@ def main() -> int:
         )
         package = [sys.executable, str(owner / "tools/package.py"),
                    "--destination", str(root / "build/release/web")]
-        for name in ("x2native.js", "x2native.wasm", "x2native.data"):
+        for name in ("x2native.js", "x2native.wasm"):
             package.extend(["--file", f"{name}={build / name}"])
         for name in ("index.html", "app.mjs", "style.css", "manifest.webmanifest"):
             package.extend(["--file", f"{name}={root / 'web' / name}"])

@@ -1,31 +1,30 @@
 #include "ui_resources.h"
-#include "../config/config_directory.h"
-#include "../config/environment.h"
 
-#include <cstdio>
+#include "../native/x2_log.h"
+#include "ui_resources_data.h"
+
+#include <cstdlib>
 
 namespace x2::ui {
 
-#ifndef X2_UI_RESOURCE_DIR
-#define X2_UI_RESOURCE_DIR "."
-#endif
+UiResource find_ui_resource(std::string_view name) {
+  for (std::size_t i = 0; i < kUiResourceCount; i++) {
+    if (name == kUiResources[i].name) {
+      return {kUiResources[i].data, kUiResources[i].size};
+    }
+  }
+  return {nullptr, 0};
+}
 
-const char *ui_resource_path(const char *name) {
-  static char path[4096];
-#if defined(__ANDROID__)
-  const char *directory = x2::config::config_directory();
-  if (!directory || !directory[0])
-    return "";
-  std::snprintf(path, sizeof path, "%s/ui/%s", directory, name ? name : "");
-  return path;
-#else
-  const char *directory =
-      config_override_get(x2::config::ConfigOverride::UiResourceDir);
-  if (!directory || !directory[0])
-    directory = X2_UI_RESOURCE_DIR;
-  std::snprintf(path, sizeof path, "%s/%s", directory, name ? name : "");
-  return path;
-#endif
+UiResource ui_resource(std::string_view name) {
+  const UiResource found = find_ui_resource(name);
+  if (!found.data) {
+    x2_log_error("UI resource %.*s is not built into this program; add it to "
+                 "X2_UI_FILES in CMakeLists.txt.\n",
+                 (int)name.size(), name.data());
+    std::abort();
+  }
+  return found;
 }
 
 } // namespace x2::ui

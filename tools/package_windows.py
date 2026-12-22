@@ -4,8 +4,7 @@
     python3 tools/package_windows.py --build-dir build/windows-x86_64
     python3 tools/package_windows.py --selftest
 
-The ZIP holds one folder: `X-Men Legends II.exe`, the UI resources next to it
-and the marker file that tells the executable it is the packaged product (see
+The ZIP holds one folder: `X-Men Legends II.exe` and the marker file that tells the executable it is the packaged product (see
 src/native/windows_package.h). The build links SDL3, SDL3_image, FreeType, zlib
 and FFmpeg statically, so no DLL ships; the packager reads the executable's
 import table and refuses any import that is not a Windows system library. It
@@ -28,7 +27,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import windows_deps  # noqa: E402
-from ui_resource_files import UI_FILES  # noqa: E402
 
 SCRATCH = ROOT / "scratch"
 BUILD = ROOT / "build"
@@ -51,8 +49,8 @@ Run "{PRODUCT}.exe". The first launch asks for your own PC installation of
 X-Men Legends II: a folder, its XMen2.exe, or a ZIP of either. The game's files
 are not part of this package. Windows 10 or later is required.
 
-Keep this file and the ui folder next to the executable: their presence is how
-the program knows it is running as the packaged product.
+Keep this file next to the executable: its presence is how the program knows
+it is running as the packaged product.
 """
 
 
@@ -91,14 +89,11 @@ def verify_imports(binary: Path, objdump: str) -> list[str]:
     return dlls
 
 
-def stage_folder(folder: Path, binary: Path, ui_directory: Path) -> None:
+def stage_folder(folder: Path, binary: Path) -> None:
     """Create the complete package folder; no game directory is an input."""
-    (folder / "ui").mkdir(parents=True)
+    folder.mkdir(parents=True)
     shutil.copy2(require_file(binary, "native release binary"),
                  folder / f"{PRODUCT}.exe")
-    for name in UI_FILES:
-        shutil.copy2(require_file(ui_directory / name, f"UI resource {name}"),
-                     folder / "ui" / name)
     (folder / MARKER).write_text(README, encoding="utf-8", newline="\r\n")
     license_file = ROOT / "LICENSE"
     if license_file.is_file():
@@ -120,14 +115,14 @@ def write_zip(folder: Path, output: Path) -> None:
             archive.writestr(entry, path.read_bytes())
 
 
-def build(binary: Path, ui_directory: Path, output: Path, objdump: str) -> None:
+def build(binary: Path, output: Path, objdump: str) -> None:
     dlls = verify_imports(binary, objdump)
     raw = SCRATCH / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix="xmen2-windows-", dir=raw))
     try:
         folder = temporary / PRODUCT
-        stage_folder(folder, binary, ui_directory)
+        stage_folder(folder, binary)
         write_zip(folder, output)
     finally:
         shutil.rmtree(temporary)
@@ -142,18 +137,13 @@ def selftest() -> int:
     try:
         binary = temporary / "x2native.exe"
         binary.write_bytes(b"native fixture")
-        ui = temporary / "ui"
-        ui.mkdir()
-        for name in UI_FILES:
-            (ui / name).write_bytes(name.encode())
         folder = temporary / PRODUCT
-        stage_folder(folder, binary, ui)
+        stage_folder(folder, binary)
         output = temporary / ZIP_NAME
         write_zip(folder, output)
         with zipfile.ZipFile(output) as archive:
             names = set(archive.namelist())
-        expected = {f"{PRODUCT}/{PRODUCT}.exe", f"{PRODUCT}/{MARKER}",
-                    *(f"{PRODUCT}/ui/{name}" for name in UI_FILES)}
+        expected = {f"{PRODUCT}/{PRODUCT}.exe", f"{PRODUCT}/{MARKER}"}
         complete = expected <= names
         no_game = not any(Path(name).name.lower() == "xmen2.exe" for name in names)
         one_folder = all(name.startswith(f"{PRODUCT}/") for name in names)
@@ -183,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     objdump = args.objdump or str(
         windows_deps.llvm_mingw_root(args.deps_root.resolve()) / "bin" / tool)
     build_dir = args.build_dir.resolve()
-    build(build_dir / "x2native.exe", build_dir / "ui", args.output.resolve(), objdump)
+    build(build_dir / "x2native.exe", args.output.resolve(), objdump)
     return 0
 
 

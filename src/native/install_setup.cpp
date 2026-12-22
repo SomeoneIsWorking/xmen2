@@ -9,6 +9,7 @@
 #include "x2_log.h"
 
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+#include "../config/config_directory.h"
 #include "../ui/ui_resources.h"
 #include "../ui/window_icon.hpp"
 #include "setup_ui/setup_ui.h"
@@ -19,6 +20,7 @@
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -86,6 +88,37 @@ setup_ui::Config screen_config() {
   return config;
 }
 
+/* The setup screen takes its font as a file and reads it whole when it opens,
+ * so the built-in one is on disk only between these two. */
+class SetupFont {
+public:
+  SetupFont() {
+    if (x2::config::config_directory_ensure() != 0) {
+      return;
+    }
+    path_ = std::filesystem::path{x2::config::config_directory()} /
+            "setup-font.ttf";
+    const x2::ui::UiResource font =
+        x2::ui::ui_resource("LatoLatin-Regular.ttf");
+    std::ofstream file{path_, std::ios::binary};
+    file.write(reinterpret_cast<const char *>(font.data),
+               static_cast<std::streamsize>(font.size));
+  }
+  ~SetupFont() {
+    std::error_code ignored;
+    std::filesystem::remove(path_, ignored);
+  }
+  SetupFont(const SetupFont &) = delete;
+  SetupFont &operator=(const SetupFont &) = delete;
+  SetupFont(SetupFont &&) = delete;
+  SetupFont &operator=(SetupFont &&) = delete;
+
+  std::string path() const { return path_.string(); }
+
+private:
+  std::filesystem::path path_;
+};
+
 bool ask(std::string &directory) {
   setup_ui::Session session(
       screen_config(), setup_ui::SessionOptions{},
@@ -100,7 +133,8 @@ bool ask(std::string &directory) {
   setup_ui::ViewOptions options;
   options.icon = icon.surface();
   options.window_title = "X-Men Legends II setup";
-  options.font_path = x2::ui::ui_resource_path("LatoLatin-Regular.ttf");
+  const SetupFont font;
+  options.font_path = font.path();
   setup_ui::View view(session, options);
   if (!view.open()) {
     x2_log_error("install setup: the setup screen could not open: %s\n",

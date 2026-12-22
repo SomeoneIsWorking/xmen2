@@ -124,8 +124,6 @@ static int run_application(int argc, char **argv) {
     return 1;
   }
   if (config_override_set(x2::config::ConfigOverride::GamePcDir, directory,
-                          1) != 0 ||
-      config_override_set(x2::config::ConfigOverride::UiResourceDir, "/ui",
                           1) != 0) {
     report_setup(
         "The validated installation could not be published to the game.", 1);

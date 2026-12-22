@@ -18,10 +18,7 @@ import io.github.someoneisworking.android.AndroidDocumentTree;
 import io.github.someoneisworking.android.AndroidImportProgress;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Locale;
 
 /**
@@ -123,12 +120,6 @@ public final class XMen2SetupActivity extends Activity {
                 requestPermissions(
                     new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 0x5848);
             }
-        }
-        try {
-            copyAssetTree("ui", new File(getFilesDir(), "ui"));
-        } catch (IOException error) {
-            showError("Could not prepare the built-in UI: " + error.getMessage());
-            return;
         }
         if (launchDebugPrivateInstall()) {
             return;
@@ -550,29 +541,6 @@ public final class XMen2SetupActivity extends Activity {
         }
         startActivity(game);
         finish();
-    }
-
-    // --- Bundled UI assets ---
-
-    private void copyAssetTree(String assetPath, File destination) throws IOException {
-        String[] children = getAssets().list(assetPath);
-        if (children == null || children.length == 0) {
-            try (InputStream input = getAssets().open(assetPath);
-                 OutputStream output = new FileOutputStream(destination)) {
-                byte[] buffer = new byte[64 * 1024];
-                for (int count; (count = input.read(buffer)) >= 0; ) {
-                    if (count > 0) output.write(buffer, 0, count);
-                }
-            }
-            return;
-        }
-        if (!destination.isDirectory() && !destination.mkdirs())
-            throw new IOException("could not create UI directory");
-        for (String child : children) {
-            if (child.indexOf('/') >= 0 || child.indexOf('\\') >= 0)
-                throw new IOException("unsafe bundled asset name: " + child);
-            copyAssetTree(assetPath + "/" + child, new File(destination, child));
-        }
     }
 
     private void showError(String message) {

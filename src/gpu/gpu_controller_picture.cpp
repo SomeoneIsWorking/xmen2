@@ -44,18 +44,20 @@ std::vector<std::uint8_t> half_image(const std::vector<std::uint8_t> &rgba,
 #ifdef X2_WITH_SDL
 namespace {
 
-std::vector<std::uint8_t> read_sheet(const char *path) {
+std::vector<std::uint8_t> read_sheet(const char *name) {
   std::vector<std::uint8_t> out;
-  SDL_Surface *file = SDL_LoadPNG(path);
+  const x2::ui::UiResource sheet = x2::ui::ui_resource(name);
+  SDL_Surface *file =
+      SDL_LoadPNG_IO(SDL_IOFromConstMem(sheet.data, sheet.size), true);
   SDL_Surface *image = file != nullptr
                            ? SDL_ConvertSurface(file, SDL_PIXELFORMAT_RGBA32)
                            : nullptr;
   if (image == nullptr) {
-    x2_log_error("controller picture: %s: %s\n", path, SDL_GetError());
+    x2_log_error("controller picture: %s: %s\n", name, SDL_GetError());
   } else if (image->w != static_cast<int>(X2_PICTURE_SHEET_W) ||
              image->h != static_cast<int>(X2_PICTURE_SHEET_H)) {
     x2_log_error("controller picture: %s is %dx%d, not this build's %ux%u\n",
-                 path, image->w, image->h, X2_PICTURE_SHEET_W,
+                 name, image->w, image->h, X2_PICTURE_SHEET_W,
                  X2_PICTURE_SHEET_H);
   } else {
     const std::size_t row = std::size_t{4u} * X2_PICTURE_SHEET_W;
@@ -77,8 +79,7 @@ std::vector<std::uint8_t> read_sheet(const char *path) {
 
 GpuTexture gpu_controller_picture_create() {
 #ifdef X2_WITH_SDL
-  std::vector<std::uint8_t> level =
-      read_sheet(x2::ui::ui_resource_path("controller_picture.png"));
+  std::vector<std::uint8_t> level = read_sheet("controller_picture.png");
   if (level.empty()) {
     return 0;
   }

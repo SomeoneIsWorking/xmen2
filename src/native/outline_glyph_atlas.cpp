@@ -266,15 +266,16 @@ private:
 
   void open_face(unsigned index) {
     const FaceFile &file = kFaceFiles[index];
-    const char *path = x2::ui::ui_resource_path(file.file);
+    const x2::ui::UiResource font = x2::ui::ui_resource(file.file);
     Face &f = faces_[index];
     FT_BBox box;
     FT_Glyph reference = nullptr;
-    if (FT_New_Face(library_, path, 0, &f.face)) {
+    if (FT_New_Memory_Face(library_, (const FT_Byte *)font.data,
+                           (FT_Long)font.size, 0, &f.face)) {
       f.face = nullptr;
       x2_log_error("OUTLINE TEXT: typeface %s could not be opened; its fonts "
                    "keep the retail glyphs.\n",
-                   path);
+                   file.file);
       unreadable_++;
       return;
     }
@@ -282,7 +283,7 @@ private:
         FT_Get_Glyph(f.face->glyph, &reference)) {
       x2_log_error("OUTLINE TEXT: typeface %s has no reference glyph U+%04X; "
                    "its fonts keep the retail glyphs.\n",
-                   path, file.reference);
+                   file.file, file.reference);
       FT_Done_Face(f.face);
       f.face = nullptr;
       unreadable_++;

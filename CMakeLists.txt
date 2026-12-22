@@ -1061,19 +1061,10 @@ if(NOT X2_KEY_FONT_RESULT EQUAL 0 OR NOT EXISTS "${X2_KEY_FONT}")
         "Refusing configuration: the shared key typeface did not resolve:\n"
         "${X2_KEY_FONT_ERROR}")
 endif()
-configure_file("${X2_KEY_FONT}" "${CMAKE_BINARY_DIR}/ui/NotoSans-Bold-keys.ttf"
-               COPYONLY)
-# The outline faces the game's text is drawn in (assets/fonts, SIL OFL 1.1).
-foreach(x2_outline_font Barlow-BlackItalic.ttf Barlow-Black.ttf
-                        Barlow-OFL.txt DSEG7Classic-BoldItalic.ttf
-                        DSEG-OFL.txt)
-    configure_file("${CMAKE_SOURCE_DIR}/assets/fonts/${x2_outline_font}"
-                   "${CMAKE_BINARY_DIR}/ui/${x2_outline_font}" COPYONLY)
-endforeach()
 
 set(X2_PROMPT_GLYPH_ATLAS_HEADER
     "${CMAKE_SOURCE_DIR}/src/gen/prompt_glyph_atlas.h")
-set(X2_CONTROLLER_PICTURE "${CMAKE_BINARY_DIR}/ui/controller_picture.png")
+set(X2_CONTROLLER_PICTURE "${CMAKE_BINARY_DIR}/ui_resources/controller_picture.png")
 add_custom_command(
     OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_CONTROLLER_PICTURE}"
     COMMAND ${Python3_EXECUTABLE}
@@ -1089,7 +1080,6 @@ add_custom_command(
 add_custom_target(x2_prompt_glyph_atlas
                   DEPENDS "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
                           "${X2_CONTROLLER_PICTURE}")
-
 
 # The gamepad inventory, against an SDL virtual pad. dinput_pad.cpp depends on
 # nothing in the guest runtime -- it is SDL on one side and plain values on the
@@ -1124,7 +1114,7 @@ add_executable(test_pad_glyphs tests/test_pad_glyphs.cpp
                src/native/prompt_glyphs.cpp
                src/native/prompt_labels.cpp src/native/input_binding_sets.cpp
                src/native/keycap_run.cpp src/native/keycap_labels.cpp
-               src/native/prompt_glyph_atlas.cpp src/ui/ui_resources.cpp
+               src/native/prompt_glyph_atlas.cpp
                src/native/input_bindings.cpp
                src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
                tests/native_stubs.cpp)
@@ -1133,12 +1123,10 @@ target_include_directories(test_pad_glyphs PRIVATE src/runtime/x86_abi src/nativ
                                                   src/input src/gen
                                                   ${CMAKE_BINARY_DIR})
 target_compile_definitions(test_pad_glyphs PRIVATE _GNU_SOURCE X86_NATIVE)
-target_link_libraries(test_pad_glyphs PRIVATE m pthread x2_runtime_config
+target_link_libraries(test_pad_glyphs PRIVATE m pthread x2_runtime_config x2_ui_resources
                                               Freetype::Freetype)
 add_test(NAME pad_glyphs COMMAND test_pad_glyphs)
 add_test(NAME pad_glyphs_disabled COMMAND test_pad_glyphs --disabled)
-set_tests_properties(pad_glyphs pad_glyphs_disabled PROPERTIES
-                     ENVIRONMENT "X2_UI_RESOURCE_DIR=${CMAKE_BINARY_DIR}/ui")
 
 # The glyph-loop detector, against both classes. On the real run it has only
 # ever answered zero; this is where it is made to answer one.
@@ -1151,7 +1139,7 @@ add_executable(test_prompt_glyph_draw tests/test_prompt_glyph_draw.cpp
                src/native/text_put.cpp
                src/native/prompt_glyph_quads.cpp
                src/native/keycap_run.cpp
-               src/native/keycap_labels.cpp src/ui/ui_resources.cpp
+               src/native/keycap_labels.cpp
                src/native/outline_text.cpp src/native/outline_glyph_atlas.cpp
                src/native/outline_kerning.cpp
                src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
@@ -1162,11 +1150,9 @@ target_include_directories(test_prompt_glyph_draw
                            PRIVATE src/runtime/x86_abi src/native src/gen
                                    ${CMAKE_BINARY_DIR})
 target_compile_definitions(test_prompt_glyph_draw PRIVATE _GNU_SOURCE X86_NATIVE)
-target_link_libraries(test_prompt_glyph_draw PRIVATE m pthread x2_runtime_config
+target_link_libraries(test_prompt_glyph_draw PRIVATE m pthread x2_runtime_config x2_ui_resources
                                                      Freetype::Freetype)
 add_test(NAME prompt_glyph_draw COMMAND test_prompt_glyph_draw)
-set_tests_properties(prompt_glyph_draw PROPERTIES
-                     ENVIRONMENT "X2_UI_RESOURCE_DIR=${CMAKE_BINARY_DIR}/ui")
 
 # The registry store: unbounded, with stable value addresses as it grows.
 add_executable(test_advapi32_store tests/test_advapi32_store.cpp
@@ -1198,17 +1184,14 @@ add_test(NAME prompt_glyph_metrics COMMAND test_prompt_glyph_metrics)
 add_executable(test_outline_text tests/test_outline_text.cpp
                src/native/outline_text.cpp src/native/outline_glyph_atlas.cpp
                src/native/outline_kerning.cpp
-               src/ui/ui_resources.cpp
                src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
                tests/native_stubs.cpp)
 target_include_directories(test_outline_text
                            PRIVATE src/runtime/x86_abi src/native)
 target_compile_definitions(test_outline_text PRIVATE _GNU_SOURCE X86_NATIVE)
-target_link_libraries(test_outline_text PRIVATE m pthread x2_runtime_config
+target_link_libraries(test_outline_text PRIVATE m pthread x2_runtime_config x2_ui_resources
                                                 Freetype::Freetype)
 add_test(NAME outline_text COMMAND test_outline_text)
-set_tests_properties(outline_text PROPERTIES
-                     ENVIRONMENT "X2_UI_RESOURCE_DIR=${CMAKE_BINARY_DIR}/ui")
 
 add_executable(test_prompt_glyph_batch tests/test_prompt_glyph_batch.cpp
                src/native/prompt_glyph_batch.cpp src/native/prompt_glyph_quads.cpp
@@ -1907,6 +1890,48 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
 endif()
 set_target_properties(rmlui_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# The port's own UI files, built into the program under their own names
+# (src/ui/ui_resources.h): nothing it draws with is read from a package.
+configure_file("${X2_KEY_FONT}"
+               "${CMAKE_BINARY_DIR}/ui_resources/NotoSans-Bold-keys.ttf"
+               COPYONLY)
+configure_file("${CMAKE_SOURCE_DIR}/packaging/xmen2-port.svg"
+               "${CMAKE_BINARY_DIR}/ui_resources/app_icon.svg" COPYONLY)
+set(X2_UI_FILES
+    "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf"
+    "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Bold.ttf"
+    # The shared key typeface keyboard prompts are lettered in at run time.
+    "${CMAKE_BINARY_DIR}/ui_resources/NotoSans-Bold-keys.ttf"
+    # The icon of the windows the port opens.
+    "${CMAKE_BINARY_DIR}/ui_resources/app_icon.svg"
+    # The controller of Options' Buttons page.
+    "${X2_CONTROLLER_PICTURE}"
+    # The outline faces the game's text is drawn in, with their licences.
+    "${CMAKE_SOURCE_DIR}/assets/fonts/Barlow-BlackItalic.ttf"
+    "${CMAKE_SOURCE_DIR}/assets/fonts/Barlow-Black.ttf"
+    "${CMAKE_SOURCE_DIR}/assets/fonts/Barlow-OFL.txt"
+    "${CMAKE_SOURCE_DIR}/assets/fonts/DSEG7Classic-BoldItalic.ttf"
+    "${CMAKE_SOURCE_DIR}/assets/fonts/DSEG-OFL.txt"
+    # The touch buttons.
+    "${CMAKE_SOURCE_DIR}/assets/ui/touch_controls.rcss"
+    "${CMAKE_SOURCE_DIR}/assets/ui/touch_punch.svg"
+    "${CMAKE_SOURCE_DIR}/assets/ui/touch_smash.svg"
+    "${CMAKE_SOURCE_DIR}/assets/ui/touch_use.svg"
+    "${CMAKE_SOURCE_DIR}/assets/ui/touch_jump.svg")
+add_custom_command(
+    OUTPUT "${CMAKE_BINARY_DIR}/ui_resources/ui_resources_data.cpp"
+    COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_SOURCE_DIR}/tools/embed_ui_resources.py"
+            "${CMAKE_BINARY_DIR}/ui_resources/ui_resources_data.cpp"
+            ${X2_UI_FILES}
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/embed_ui_resources.py" ${X2_UI_FILES}
+    COMMENT "x2native: building the port's UI files into the program"
+    VERBATIM)
+add_library(x2_ui_resources STATIC src/ui/ui_resources.cpp
+            "${CMAKE_BINARY_DIR}/ui_resources/ui_resources_data.cpp")
+target_include_directories(x2_ui_resources PUBLIC src/ui)
+set_target_properties(x2_ui_resources PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(x2_rmlui_backend STATIC
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Renderer_SDL_GPU.cpp)
@@ -1918,27 +1943,9 @@ set_target_properties(x2_rmlui_backend PROPERTIES
     POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(x2_rmlui_backend PUBLIC RmlUi::Core ${X2_SDL}
                                             ${X2_SDL_IMAGE})
-file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/ui")
-configure_file(
-    "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf"
-    "${CMAKE_BINARY_DIR}/ui/LatoLatin-Regular.ttf" COPYONLY)
-configure_file(
-    "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Bold.ttf"
-    "${CMAKE_BINARY_DIR}/ui/LatoLatin-Bold.ttf" COPYONLY)
-configure_file("${CMAKE_SOURCE_DIR}/assets/ui/touch_controls.rcss"
-               "${CMAKE_BINARY_DIR}/ui/touch_controls.rcss" COPYONLY)
-# The touch buttons' own art, authored as SVG and rasterized by SDL_image at
-# load time. tools/ui_resource_files.py lists the same files for packaging.
-foreach(x2_touch_icon punch smash use jump)
-    configure_file("${CMAKE_SOURCE_DIR}/assets/ui/touch_${x2_touch_icon}.svg"
-                   "${CMAKE_BINARY_DIR}/ui/touch_${x2_touch_icon}.svg" COPYONLY)
-endforeach()
-# The application icon, for the windows the port opens.
-configure_file("${CMAKE_SOURCE_DIR}/packaging/xmen2-port.svg"
-               "${CMAKE_BINARY_DIR}/ui/app_icon.svg" COPYONLY)
 add_library(x2_rmlui_ui STATIC
     src/ui/rmlui_ui.cpp
-    src/ui/ui_resources.cpp
+    src/ui/ui_resource_files.cpp
     src/ui/rml_text.cpp
     src/ui/touch_document.cpp
     src/ui/skip_document.cpp
@@ -1949,13 +1956,8 @@ add_library(x2_rmlui_ui STATIC
 target_include_directories(x2_rmlui_ui PRIVATE src/native src/config
                                                src/presentation src/input
                                                src/gpu src/save)
-target_compile_definitions(x2_rmlui_ui PRIVATE
-    X2_UI_FONT_PATH="${CMAKE_BINARY_DIR}/ui/LatoLatin-Regular.ttf"
-    X2_UI_FONT_BOLD_PATH="${CMAKE_BINARY_DIR}/ui/LatoLatin-Bold.ttf"
-    X2_UI_RESOURCE_DIR="${CMAKE_BINARY_DIR}/ui"
-    X2_UI_DOCUMENT_URL="${CMAKE_BINARY_DIR}/ui/settings.rml")
 set_target_properties(x2_rmlui_ui PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(x2_rmlui_ui PUBLIC x2_rmlui_backend
+target_link_libraries(x2_rmlui_ui PUBLIC x2_rmlui_backend x2_ui_resources
                                         PRIVATE lucent::lucent bug_report alchemy
                                                 x2_runtime_services)
 
@@ -2691,7 +2693,6 @@ if(ANDROID)
         "x2.ndkVersion=${_x2_android_ndk_version}\n"
         "x2.sdlJavaDir=${X2_SDL_ANDROID_JAVA_DIR}\n"
         "x2.androidFrameworkJavaDir=${X2_ANDROID_FRAMEWORK_JAVA_DIR}\n"
-        "x2.uiDir=${CMAKE_BINARY_DIR}/ui\n"
         "x2.resDir=${_x2_android_res}\n")
     string(JOIN "" _x2_android_properties ${_x2_android_properties})
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/x2-android.properties"

@@ -110,7 +110,7 @@ Re-run either when the launcher, name or icon changes, and `ally` after a new Ap
 Build the Windows portable ZIP on a Windows runner or by cross-building with
 `uv run --frozen python tools/build_windows.py --build-type Release --target x2native`
 followed by `uv run --frozen python tools/package_windows.py --build-dir <that build>`.
-The ZIP holds `X-Men Legends II.exe`, `ui/` and the `xmen2-package.txt` marker whose
+The ZIP holds `X-Men Legends II.exe` and the `xmen2-package.txt` marker whose
 presence makes the executable enter the same first-run picker as the AppImage
 (`src/native/windows_package.h`). The packager refuses any DLL import that is not
 a Windows system library; the build links everything else statically.
@@ -120,7 +120,7 @@ Build the ARM64 APK from a selected Android SDK/NDK with
 the pinned `shared/android-port` prefix under `build/deps/android/`; Android
 CMake never consults host `pkg-config` or fetches title-local SDL/FFmpeg
 sources. The Gradle project consumes the generated
-`x2-android.properties` contract and stages only native code, UI resources,
+`x2-android.properties` contract and stages only native code
 and SDL's Java shell, never game files.
 
 **Published APKs use the existing CI signing identity.** The key is stored as
@@ -233,8 +233,8 @@ install selection; `X2_SAVE_DIR` remains an explicit portable/diagnostic
 override.
 
 The AppImage setup boundary is locally owned: SDL3 dialog/file-picker mechanics
-live in `src/native/install_picker.cpp`, resource location lives in
-`src/ui/ui_resources.cpp`, and release staging lives in
+live in `src/native/install_picker.cpp`, the UI's own files are
+compiled in through `src/ui/ui_resources.cpp`, and release staging lives in
 `tools/package_appimage.py` plus `packaging/`. `x2native.cpp` only composes the
 setup result into the existing asset mapping path.
 

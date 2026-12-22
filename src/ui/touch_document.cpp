@@ -7,7 +7,6 @@
 #include "power_slots.h"
 #include "touch_controls.h"
 #include "touch_runtime.h"
-#include "ui_resources.h"
 
 #include <RmlUi/Core.h>
 
@@ -100,10 +99,6 @@ std::string all_icon_sources() {
   return all;
 }
 
-std::string resource(const std::string &relative) {
-  return x2::ui::ui_resource_path(relative.c_str());
-}
-
 void rebuild() {
   const size_t count = x2::input::touch_runtime_visuals(nullptr, 0);
   visuals.resize(count);
@@ -165,17 +160,11 @@ void place_knob(Rml::Element *zone, const x2::input::TouchVisual &visual) {
 } // namespace
 
 bool touch_document_load(Rml::Context *context) {
-  /* The href is RELATIVE and resolved against `base`, exactly as the
-     settings document does it. An absolute path here lost its leading
-     slash inside RmlUi's path join, so the stylesheet silently failed to
-     load and every zone rendered with no style at all -- present in the
-     document, invisible on screen. */
-  const std::string base = resource("touch_controls.rml");
   const std::string shell =
       "<rml><head><title>Touch Controls</title><link type='text/rcss' "
       "href='touch_controls.rcss' /></head>"
       "<body id='touch-root'></body></rml>";
-  document = context->LoadDocumentFromMemory(shell, base);
+  document = context->LoadDocumentFromMemory(shell, "touch_controls.rml");
   if (!document)
     return false;
   root = document->GetElementById("touch-root");

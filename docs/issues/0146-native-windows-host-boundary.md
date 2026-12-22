@@ -58,12 +58,11 @@ with `cmake/toolchains/llvm-mingw-x86_64.cmake`.
 ## Package
 
 `tools/package_windows.py` stages `X-Men Legends II.exe` (the Release
-`x2native.exe`), `ui/` (the `tools/ui_resource_files.py` list) and the
+`x2native.exe`) and the
 `xmen2-package.txt` marker, and zips them as
 `X-Men-Legends-II-windows-x86_64.zip`. `src/native/windows_package.cpp` reads
-the marker at launch: the compile-time UI path names the build tree, so the
-packaged executable publishes the `ui` folder beside itself and takes the
-first-run picker route. The import table is 27 system libraries (KERNEL32,
+the marker at launch, and the packaged executable takes the first-run picker
+route. The import table is 27 system libraries (KERNEL32,
 USER32, GDI32, ADVAPI32, SHELL32, WS2_32, IPHLPAPI, WINMM, ole32, SETUPAPI,
 the `api-ms-win-crt-*` Universal CRT, ...); the packager refuses anything else.
 Every one is needed by SDL3, the guest import layer or the CRT.
