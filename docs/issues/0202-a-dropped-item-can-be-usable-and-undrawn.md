@@ -6,7 +6,7 @@ symptom: "on the phone, after killing enemies, an item's prompt and pickup worke
 state_items:
 tags: gameplay,render,phone
 created: 2026-11-03
-updated: 2026-11-03
+updated: 2026-12-22
 ---
 
 # 0202 — a dropped item can be usable and undrawn
@@ -40,3 +40,11 @@ the item is on screen, and the run log's `setItem 0x00479cc0` line. A
 `loaded: false` pickup with no log line means something released its model
 after it dropped; `loaded: true` means the model is attached and the draw
 path lost it.
+
+## A second way to be undrawn: under the floor (2026-12-22, desktop)
+
+With the process slowed to 7-10 fps, waves of killed enemies in Dead Zone left some drops below the
+floor with their model loaded: Tech Bits at z -36.2, -10.4, 0.1 and 1.8, where every one rests at
+22.7 at about 95 fps. The pools were far from full and `without_model` stayed 0. A long frame lets
+the drop's fall pass the ground, so the prompt works and nothing is seen. Next: the step that moves
+a drop, and what bounds it at a long frame.

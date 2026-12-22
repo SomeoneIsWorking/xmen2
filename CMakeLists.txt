@@ -1380,6 +1380,12 @@ target_include_directories(test_box_cull PRIVATE src/native)
 target_link_libraries(test_box_cull PRIVATE x86port_runtime)
 add_test(NAME box_cull COMMAND test_box_cull)
 
+add_executable(test_sweep_trace tests/test_sweep_trace.cpp
+               src/native/sweep_trace.cpp)
+target_include_directories(test_sweep_trace PRIVATE src/native)
+target_link_libraries(test_sweep_trace PRIVATE x86port_runtime)
+add_test(NAME sweep_trace COMMAND test_sweep_trace)
+
 add_executable(test_ig_matrix tests/test_ig_matrix.cpp src/native/ig_matrix.cpp
                src/native/x87_exact.cpp)
 target_include_directories(test_ig_matrix PRIVATE src/native)
@@ -2047,8 +2053,9 @@ set(X2_NATIVE_SOURCES
     src/native/ig_matrix_override.cpp
     src/native/ig_matrix_invert.cpp
     src/native/ig_matrix_invert_override.cpp
-    src/native/vec3_math.cpp
     src/native/vec3_override.cpp
+    src/native/sweep_trace.cpp
+    src/native/sweep_trace_override.cpp
     src/native/x86_engine_jit_diag.cpp
     src/native/guest_inspect.cpp
     src/native/x86_engine_x87_census.cpp

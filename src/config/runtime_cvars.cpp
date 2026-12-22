@@ -119,6 +119,17 @@ lucent::cvar::Var<bool> g_math_vec3{"math.vec3", true};
  * or x87 state. off in normal play. */
 lucent::cvar::Var<bool> g_math_vec3_verify{"math.vec3_verify", false};
 
+/* on: native override for the swept-sphere trace against a collision mesh
+ * (XMen2.exe 0x005fd0f0), sweep_trace.cpp. off restores full guest JIT
+ * execution. */
+lucent::cvar::Var<bool> g_collision_sweep{"collision.sweep", true};
+
+/* on: check every box and triangle the native sweep answers, and every walk
+ * that hits nothing, against the guest's own bodies and abort on any
+ * difference. off in normal play. */
+lucent::cvar::Var<bool> g_collision_sweep_verify{"collision.sweep_verify",
+                                                 false};
+
 /* on: native override for the per-frame audio channel poll (XMen2.exe
  * 0x00594500). off restores full guest JIT execution of the 24-channel
  * completion sweep. */
@@ -364,6 +375,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_invert_verify);
   lucent::cvar::register_var(g_math_vec3);
   lucent::cvar::register_var(g_math_vec3_verify);
+  lucent::cvar::register_var(g_collision_sweep);
+  lucent::cvar::register_var(g_collision_sweep_verify);
   lucent::cvar::register_var(g_audio_channel_poll);
   lucent::cvar::register_var(g_audio_channel_poll_verify);
   lucent::cvar::register_var(g_native_fmv);
