@@ -1669,6 +1669,11 @@ add_test(NAME android_release
                  PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools
                  ${Python3_EXECUTABLE}
                  ${CMAKE_SOURCE_DIR}/tests/test_android_release.py)
+add_test(NAME android_update_device
+         COMMAND ${CMAKE_COMMAND} -E env
+                 PYTHONPATH=${CMAKE_SOURCE_DIR}:${CMAKE_SOURCE_DIR}/tools
+                 ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/tests/test_android_update_device.py)
 set_tests_properties(android_release PROPERTIES
                      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 

@@ -218,3 +218,11 @@ the guest, shorter runs, missing scenarios, absent frame samples, a
 non-presenting renderer, or an ambiguous/offline device. The report is release
 evidence, not a release decision: all three named tiers, the signed APK, and
 manual rendering/audio correctness review remain required before publication.
+
+## Updating a debug-signed copy
+
+A phone whose copy was first installed from a debug build takes no update under the release key.
+`tools/android_update_device.py <serial> <release APK>` signs the release with this machine's debug
+key for it and installs it over the copy. It refuses another certificate, a version that is not newer
+and a running game. Moving such a phone to the release key is
+[plan 0235](plans/0235-android-move-to-the-release-key.md).
