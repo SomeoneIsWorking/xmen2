@@ -134,6 +134,21 @@ int main() {
         "the capital stands on the record's baseline at its height");
   check(small.y0 - small.y1 < cap.y0 - cap.y1, "a small capital is smaller");
 
+  /* The emitter's boxes put a small capital's baseline a pixel lower. */
+  put_string(kStringAt, "HhH");
+  pen.begin(kStringAt);
+  box_at(200.0f, 50.0f, at);
+  pen.add(med, 0, at, plane, key, 0u);
+  box_at(216.0f, 53.6f, at);
+  pen.add(med, 1, at, plane, key, 0u);
+  box_at(231.0f, 50.0f, at);
+  pen.add(med, 2, at, plane, key, 0u);
+  pen.close();
+  check(pen.placed()[1].quad.y0 == pen.placed()[0].quad.y0 &&
+            pen.placed()[2].quad.y0 == pen.placed()[0].quad.y0,
+        "the letters of a run share one baseline");
+  pen.clear_placed();
+
   /* One line, "HH HH HH": retail capitals 16 apart, an 8-unit space. */
   put_string(kStringAt, "HH HH HH");
   pen.begin(kStringAt);

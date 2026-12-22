@@ -332,8 +332,10 @@ bool OutlinePen::add(const OutlineFont &font, unsigned index,
   Pending p{};
   p.placed.key = key;
   PromptQuad &q = p.placed.quad;
-  q.y0 = line;
-  q.y1 = line - units * scale.y;
+  /* The run stands on its first glyph's baseline: retail places each glyph's
+     box by its own baseline, and small capitals round to another pixel row. */
+  q.y0 = line_;
+  q.y1 = line_ - units * scale.y;
   q.x1 = across * scale.x; /* the cap width until close() */
   q.color = color;
   q.codepoint = drawn_code(font, c);
