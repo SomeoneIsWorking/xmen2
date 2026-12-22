@@ -35,7 +35,8 @@ again for that phone. Changing the key means removing the app once.
 ## Progress
 
 - `tools/android_update_device.py` updates the phone in the meantime. Its check matched the phone's
-  certificate and refused the version already installed there.
+  certificate and refused the version already installed there. It copies `saves/` to this PC and
+  compares every file before it installs, and does not install otherwise.
 - Android emulator, 2026-12-22 to 23, before it was dropped: after the debug-signed copy was
   uninstalled, `game/` and `saves/` were still in `Documents/X-Men Legends 2`, and a new install's
   setup could open and select that folder. **Not shown:** the game starting from that folder and

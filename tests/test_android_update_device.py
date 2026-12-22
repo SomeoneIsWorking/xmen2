@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""A phone's copy is updated only by a newer APK under its own certificate."""
+"""A phone's copy is updated only by a newer APK under its own certificate,
+and only after its saves were copied whole."""
 
+import hashlib
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
@@ -33,6 +36,48 @@ def outcome(installed_key: str, installed_code: int, release_code: int) -> tuple
         return chosen.name, keys[chosen.name]
 
 
+class SavesDevice(update.Device):
+    """A device holding `files`, whose pull delivers `delivered`."""
+
+    def __init__(self, files: dict[str, bytes],
+                 delivered: dict[str, bytes] | None) -> None:
+        super().__init__("test")
+        self.files = files
+        self.delivered = delivered
+
+    def adb(self, *arguments: str, check: bool = True) -> str:
+        if arguments[0] == "shell":
+            return "\n".join(f"{hashlib.sha256(data).hexdigest()}  ./{name}"
+                             for name, data in self.files.items())
+        assert arguments[0] == "pull"
+        if self.delivered is None:
+            raise subprocess.CalledProcessError(1, "adb", stderr="device offline")
+        for name, data in self.delivered.items():
+            path = Path(arguments[-1]) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return ""
+
+
+def backup(files: dict[str, bytes], delivered: dict[str, bytes] | None) -> str:
+    with tempfile.TemporaryDirectory() as directory:
+        try:
+            return str(update.back_up_saves(SavesDevice(files, delivered),
+                                            "/saves", Path(directory) / "copy"))
+        except SystemExit as refusal:
+            return str(refusal)
+
+
+def check_backup() -> None:
+    saves = {"X-Men Legends 2/Save/autosave3.save": b"new", "x2native.conf": b"c"}
+    assert backup(saves, saves) == "2"
+    assert "device offline" in backup(saves, None)
+    assert "autosave3.save" in backup(saves, {"x2native.conf": b"c"})
+    assert "autosave3.save" in backup(
+        saves, {**saves, "X-Men Legends 2/Save/autosave3.save": b"old"})
+    assert "no saves" in backup({"x2native.conf": b"c"}, {"x2native.conf": b"c"})
+
+
 def main() -> int:
     assert outcome("release", 50, 51) == ("release.apk", "release")
     assert outcome("debug", 50, 51) == ("update.apk", "debug")
@@ -41,7 +86,9 @@ def main() -> int:
     for installed in (51, 52):
         verdict, reason = outcome("debug", installed, 51)
         assert verdict == "refused" and "not newer" in reason
-    print("android update: signs to match, refuses a foreign key or an older version")
+    check_backup()
+    print("android update: signs to match, refuses a foreign key, an older "
+          "version or an incomplete copy of the saves")
     return 0
 
 
