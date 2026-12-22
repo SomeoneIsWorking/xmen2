@@ -12,6 +12,7 @@ Each variant runs in one window shape.
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from live_cases_extraction import script
@@ -103,6 +104,30 @@ def tap_reaches_game(case: Case, path: str, rect, window, action: str):
         hit[0]["buttons"], hit[0]["axes"], rest)
 
 
+def returns_with_sound(case: Case) -> None:
+    """Coming back from another app plays through a new device, whose callback
+    keeps mixing."""
+    case.http("/ui/foreground")
+    time.sleep(3)
+    opened = re.findall(r"playback device opened again \((\d+) mixer",
+                        case.log_text())
+    case.check("coming back to the app opens the playback device again",
+               len(opened) == 1, str(opened))
+    if not opened:
+        return
+    deadline = time.monotonic() + 40
+    beats: list[str] = []
+    while time.monotonic() < deadline:
+        after = case.log_text().rpartition("playback device opened again")[2]
+        beats = re.findall(r"host device, (\d+) mixer callback", after)
+        if len(beats) >= 2:
+            break
+        time.sleep(1)
+    case.check("the new device keeps asking for sound",
+               len(beats) >= 2 and int(beats[-1]) > int(beats[0]) >
+               int(opened[0]), str(beats))
+
+
 def case_touch_cluster(case: Case) -> None:
     width, height = SHAPES[case.name]
     case.prepare_profile(["boot.mode=continue", "input.touch_controls=2",
@@ -184,6 +209,16 @@ def case_touch_cluster(case: Case) -> None:
         case.check("a tap on %s is delivered and the game reads it" % name,
                    delivered and ok, detail)
         time.sleep(0.8)
+    held = buttons.get("power-1")
+    if held:
+        at = "x=%f&y=%f" % ((held[0] + held[2] * 0.5) / window[0],
+                            (held[1] + held[3] * 0.5) / window[1])
+        case.http("/touch?%s&phase=down" % at)
+        time.sleep(0.5)
+        # For the eye: no retail power ring over the potions.
+        case.shot("power-held")
+        case.http("/touch?%s&phase=up" % at)
+    returns_with_sound(case)
     teleport(case, TRIVIA)
     prompt = wait_prompt(case, 10)
     case.check("the trivia trigger shows the use prompt", prompt, str(prompt))

@@ -12,6 +12,7 @@
 #include "../input/revive_prompt.hpp"
 #include "../input/touch_runtime.h"
 #include "d3d8_drawcall.h"
+#include "dsound_mixer.h"
 #include "live_resolution.h"
 #include "port_option_rows.hpp"
 #include "touch_menu_source.hpp"
@@ -244,6 +245,9 @@ static void pump_sdl(void) {
       continue;
     }
 
+    if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+      x2::native::dsound_mixer_reopen_device();
+    }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
       x2::native::win32_mouse_window_state(&g_mouse, g_hidden, 1,
                                            g_mouse.pointer_inside);

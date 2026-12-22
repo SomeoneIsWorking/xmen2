@@ -47,6 +47,10 @@ struct DsoundMixerStats {
 };
 
 void dsound_mixer_open_device(void);
+/* Play through a newly opened device. Called when the player comes back to the
+   app: Android can end the old device's stream while another app is in front,
+   and an ended stream asks for no more sound and reports nothing. */
+void dsound_mixer_reopen_device(void);
 /* Advance every cursor on the wall clock when the device is the timed SILENT
    one. A no-op with a real host stream, whose callback does the advancing. */
 void dsound_mixer_tick_silent(void);

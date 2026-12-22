@@ -33,7 +33,10 @@ int g_audio_attempted, g_audio_silent;
 double g_silent_time;
 
 #ifdef X2_WITH_SDL
+/* The stream lives as long as the run, since its lock is the mixer's; the
+   device it plays through can be replaced under it. */
 SDL_AudioStream *g_stream;
+SDL_AudioDeviceID g_device;
 float *g_mix_scratch;
 int g_mix_scratch_frames;
 
@@ -180,6 +183,25 @@ void SDLCALL audio_more(void *userdata, SDL_AudioStream *stream,
   g_mix_frames += (unsigned long)frames;
 }
 
+SDL_AudioSpec playback_spec() {
+  return SDL_AudioSpec{SDL_AUDIO_F32, 2, g_primary_rate};
+}
+
+/* Open the default playback device and play the stream through it. */
+bool attach_device() {
+  const SDL_AudioSpec spec = playback_spec();
+  g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+  if (!g_device) {
+    return false;
+  }
+  if (!SDL_BindAudioStream(g_device, g_stream)) {
+    SDL_CloseAudioDevice(g_device);
+    g_device = 0;
+    return false;
+  }
+  return true;
+}
+
 } // namespace
 
 #endif
@@ -226,7 +248,6 @@ void dsound_mixer_open_device(void) {
   }
 #ifdef X2_WITH_SDL
   {
-    SDL_AudioSpec spec;
     if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
       x2_log_error("DSOUND: SDL audio init failed: %s -- using a "
                    "timed SILENT device; cursors still advance.\n",
@@ -235,13 +256,11 @@ void dsound_mixer_open_device(void) {
       g_silent_time = now_s();
       return;
     }
-    SDL_zero(spec);
-    spec.format = SDL_AUDIO_F32;
-    spec.channels = 2;
-    spec.freq = g_primary_rate;
-    g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
-                                         &spec, audio_more, NULL);
-    if (!g_stream || !SDL_ResumeAudioStreamDevice(g_stream)) {
+    const SDL_AudioSpec spec = playback_spec();
+    g_stream = SDL_CreateAudioStream(&spec, &spec);
+    if (!g_stream ||
+        !SDL_SetAudioStreamGetCallback(g_stream, audio_more, NULL) ||
+        !attach_device()) {
       x2_log_error("DSOUND: no host playback stream: %s -- using a "
                    "timed SILENT device; cursors still advance.\n",
                    SDL_GetError());
@@ -268,6 +287,27 @@ void dsound_mixer_open_device(void) {
   g_silent_time = now_s();
 #endif
 }
+
+void dsound_mixer_reopen_device(void) {
+#ifdef X2_WITH_SDL
+  if (!g_stream || !SDL_WasInit(SDL_INIT_AUDIO)) {
+    return;
+  }
+  /* Closing joins the device's thread, which takes the stream's lock. */
+  SDL_CloseAudioDevice(g_device);
+  g_device = 0;
+  if (!attach_device()) {
+    x2_log_error("DSOUND: the playback device could not be opened again: %s. "
+                 "The game stays silent until it is next brought back.\n",
+                 SDL_GetError());
+    return;
+  }
+  x2_log_error("DSOUND: playback device opened again (%lu mixer callback(s) "
+               "so far)\n",
+               g_mix_callbacks);
+#endif
+}
+
 void dsound_mixer_tick_silent(void) {
   double t, elapsed;
   if (!g_audio_silent)

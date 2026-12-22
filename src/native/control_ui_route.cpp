@@ -164,4 +164,19 @@ void control_ui_text_route(x2::native::Socket fd, const char *query) {
                      gpu_frames_presented());
 }
 
+void control_ui_foreground_route(x2::native::Socket fd) {
+  SDL_Event event;
+  SDL_zero(event);
+  event.common.type = SDL_EVENT_DID_ENTER_FOREGROUND;
+  event.common.timestamp = SDL_GetTicksNS();
+  if (!SDL_PushEvent(&event)) {
+    control_reply_text(fd, 503, "Service Unavailable",
+                       "SDL refused the return to the foreground: %s\n",
+                       SDL_GetError());
+    return;
+  }
+  control_reply_text(fd, 200, "OK", "back in the foreground at frame %lu\n",
+                     gpu_frames_presented());
+}
+
 } // namespace x2::native

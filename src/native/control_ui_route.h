@@ -11,5 +11,7 @@ void control_ui_key_route(x2::native::Socket fd, const char *query);
 void control_ui_click_route(x2::native::Socket fd, const char *query);
 /* Type text at the host window, as the platform's text input delivers it. */
 void control_ui_text_route(x2::native::Socket fd, const char *query);
+/* The player coming back to the app from another one, as Android reports it. */
+void control_ui_foreground_route(x2::native::Socket fd);
 
 } // namespace x2::native
