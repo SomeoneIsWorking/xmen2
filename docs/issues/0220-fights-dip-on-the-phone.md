@@ -46,6 +46,19 @@ landing (57 set, none refused, 2026-12-23) the published builds take 44.1 M (v0.
 | v0.5.0 | 34.8-37.9 M | 79.1-79.2 M |
 | with the native sweep | 33.5-34.0 M | 52.1-53.2 M |
 
+Frame times of the published builds on the ROG Ally, alone on the machine, with the presses landing,
+six rounds of 20 s with the order swapped each round (2026-12-23), medians:
+
+| | typical | p95 | p99 | worst |
+|---|---|---|---|---|
+| v0.5.5 | 8.3 ms | 12.2 | 14.4 | 17.7 |
+| v0.5.7 | 8.0 ms | 12.1 | 14.1 | 17.6 |
+
+The rounds of one build spread wider (typical 7.3-9.0 ms) than the builds differ, so the 15% fewer
+main-thread instructions do not show in this fight's frame times there. Each build had one round with a
+single frame of 33-34 ms, cause not known. Two rounds are too few: they had shown v0.5.6 with worse slow
+frames.
+
 ## What the ARM64 translator still sends to calls
 
 Guest instructions that reach a host call on ARM64, counted from the fight's block entries (the x64
