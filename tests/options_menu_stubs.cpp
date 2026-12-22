@@ -2,7 +2,7 @@
 #include "guest_heap.h"
 #include "guest_memory.h"
 #include "options_menu.h"
-#include "port_option_rows.hpp"
+#include "options_screen.hpp"
 #include "retail_front_end.hpp"
 #include "retail_menu_model.hpp"
 #include "x86rt_native.h"
@@ -66,11 +66,16 @@ uint32_t options_menu_stubs_callback(int index) {
 }
 int options_menu_stubs_join_commands(void) { return join_commands; }
 
-/* lan_session.cpp's command, port_option_rows.cpp's rows and the live
+/* lan_session.cpp's command, the Options screen's rows and the live
    menu reads, which this test does not link: the menu up has the
    Resolution row focused. */
 static const x2::native::PortOptionRow kStubRow = {
-    "resolution", "Resolution", false, x2::native::PortPage::Options};
+    "resolution",
+    "Resolution",
+    x2::native::PortPage::Video,
+    x2::native::PortRowKind::Choice,
+    "",
+    ""};
 static uint32_t stub_menu, stub_focus;
 uint32_t x2::retail::FrontEnd::active_menu_object(const CPU &) {
   if (!stub_menu) {
@@ -87,8 +92,9 @@ namespace x2::native {
 const PortOptionRow *port_option_row_of_item(std::string_view item) {
   return item == "port_option_resolution" ? &kStubRow : nullptr;
 }
-void port_option_choose(const CPU &, const PortOptionRow &row, int direction) {
-  requested_row = &row;
+void options_screen_choose(const CPU &, std::uint32_t menu,
+                           const PortOptionRow &row, int direction) {
+  requested_row = menu == stub_menu ? &row : nullptr;
   requested_direction = direction;
 }
 void lan_join_command(CPU *C) {

@@ -42,7 +42,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from pad_glyph_manifest import (ICON_CODEPOINTS, ICONS,          # noqa: E402
                                 KEYCAP_CODEPOINTS, KEYCAP_PARTS,
-                                RETAIL_FONT_CODEPOINTS, draw_keyboard,
+                                PICTURE_NAMES, RETAIL_FONT_CODEPOINTS,
+                                draw_keyboard,
                                 keycap_svg_path, shared_source_paths,
                                 svg_paths)
 
@@ -83,18 +84,23 @@ CAP_MIDDLE_UNITS = 4
 KEYCAP_FRAME = ("left", "middle", "right")
 
 ATLAS_W = 512
+# A picture is drawn some twelve capitals tall: this many times an icon's pixels.
+PICTURE_SCALE = 6
 
 
-def rasterise_icon(src: Path) -> tuple[bytes, int, int]:
-    """One icon -> RGBA bytes at SOURCE_CELL*SS, plus its draw box."""
-    return (rasterise_svg(None, src, SOURCE_CELL * SS, str(src)),
+def rasterise_icon(src: Path, side: int) -> tuple[bytes, int, int]:
+    """One icon -> `side` x `side` RGBA bytes, plus its draw box."""
+    return (rasterise_svg(None, src, side, str(src), side),
             PAD_DRAW_SIZE, PAD_DRAW_SIZE)
 
 
+def icon_side(name: str) -> int:
+    return SOURCE_CELL * SS * (PICTURE_SCALE if name in PICTURE_NAMES else 1)
+
+
 def rasterise_svg(svg: str | None, path: Path | None, width: int,
-                  what: str) -> bytes:
-    """One SVG -> RGBA bytes, `width` x SOURCE_CELL*SS; refuses a blank."""
-    height = SOURCE_CELL * SS
+                  what: str, height: int = SOURCE_CELL * SS) -> bytes:
+    """One SVG -> RGBA bytes, `width` x `height`; refuses a blank."""
     try:
         png = svg_to_bytes(svg_string=svg, svg_path=str(path) if path else None,
                            width=width, height=height)
@@ -181,7 +187,8 @@ def stretched_alpha(atlas: bytes, w: int, e: dict, width: int) -> list[int]:
 
 def build() -> tuple[int, int, bytes, list[dict], dict[str, list[dict]]]:
     """Atlas pixels + one entry per published codepoint, in codepoint order."""
-    icons = [rasterise_icon(p) for p in svg_paths()]
+    icons = [rasterise_icon(path, icon_side(name))
+             for name, path in zip(ICONS, svg_paths(), strict=True)]
     frame = rasterise_keycap_frame(keycap_svg_path())
 
     cell = SOURCE_CELL * SS
@@ -200,13 +207,14 @@ def build() -> tuple[int, int, bytes, list[dict], dict[str, list[dict]]]:
         return px, py
 
     for i, (px, design_w, design_h) in enumerate(icons):
-        ax, ay = place(cell, cell)
+        side = icon_side(ICONS[i])
+        ax, ay = place(side, side)
         entry = {"name": ICONS[i], "code": ICON_CODEPOINTS[i],
-                 "x": ax, "y": ay, "w": cell, "h": cell,
+                 "x": ax, "y": ay, "w": side, "h": side,
                  "design_w": design_w, "design_h": design_h,
                  "advance": PAD_ADVANCE}
         entries.append(entry)
-        cells.append((entry, px, cell, cell))
+        cells.append((entry, px, side, side))
     key_h = keycap_cell_height(frame["middle"])
     for index, name in enumerate(KEYCAP_PARTS):
         # Layout only: the key is drawn whole over the span these reserve.
@@ -357,7 +365,8 @@ def emit_header(out: Path) -> tuple[int, int, int]:
 def selftest(compiler: str | None) -> int:
     """Exercise rasterisation and the generated header's two-TU C contract."""
     paths = svg_paths()
-    if len(paths) != len(ICONS) or len(rasterise_icon(paths[0])[0]) == 0:
+    if len(paths) != len(ICONS) or len(rasterise_icon(
+            paths[0], icon_side(ICONS[0]))[0]) == 0:
         raise SystemExit("pad glyph atlas selftest: icon set broken")
     frame = rasterise_keycap_frame(keycap_svg_path())
     if set(frame) != set(KEYCAP_FRAME):

@@ -10,6 +10,8 @@
  * replaced.
  */
 #include "prompt_labels.h"
+#include "pad_glyphs.h"
+#include "retail_front_end.hpp"
 #include "x2_log.h"
 
 #include "guest_heap.h"
@@ -128,6 +130,16 @@ PromptLabelStyle prompt_label_rewrite(const uint8_t *input, uint8_t *output,
   return PromptLabelStyle::Keycap;
 }
 
+/* $MENU_OK, BACK, NEXT, PREV and OTHER name what a button does in a menu.
+   $MENU_ACCEPT and $MENU_SUBTRACT share their actions with Attack and Use, so
+   those are a menu's only while one is up. */
+static bool menu_action(const CPU &cpu, uint32_t action) {
+  constexpr uint32_t kAccept = 4u, kSubtract = 8u, kOk = 0x14u, kOther = 0x18u;
+  return (action >= kOk && action <= kOther) ||
+         ((action == kAccept || action == kSubtract) &&
+          x2::retail::FrontEnd::active_menu_object(cpu) != 0u);
+}
+
 void override_00619e30(CPU *C) {
   uint8_t retail[MAX_RETAIL_LABEL + 1u];
   uint8_t styled[LABEL_BUFFER_BYTES];
@@ -137,7 +149,9 @@ void override_00619e30(CPU *C) {
 
   /* Before the super-call: the retail body pops its own return address. */
   note_caller(RD32(C->reg[kX86pEsp]));
+  pad_glyphs_name_menu_set(menu_action(*C, RD32(C->reg[kX86pEsp] + 4u)));
   x86_guest_body(C, "XMen2.exe", 0x00619e30u);
+  pad_glyphs_name_menu_set(false);
   out = C->reg[kX86pEax];
   if (!out || !prompt_glyphs_enabled()) {
     g_unchanged++;

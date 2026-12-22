@@ -1,12 +1,11 @@
-"""Live case for the port's rows in the retail Options screen (plan #203).
+"""Live case for the port's settings in Options (plans #203, #218).
 
 `options-rows` opens the game's Options from the main menu twice:
 
-- on this desktop in a 1600x900 window: the port's rows are in the game's
-  own menu after Vibration, Advanced Options is gone, the keyboard walks
-  into them, Return on Resolution renders 720p and Right 1080p at once, a
-  mouse click on Dynamic Shadows turns them off, and each change is in
-  x2native.conf;
+- on this desktop in a 1600x900 window: every port setting is on its topic's
+  page, Advanced Options is gone, Return on Resolution renders 720p and Right
+  1080p at once, a mouse click on Dynamic Shadows turns them off, and each
+  change is in x2native.conf;
 - as a phone whose one window is its 2728x1264 display (`display.emulate`)
   with touch controls: there is no Window Mode row, a tap on Resolution
   renders 720p (1554x720), and a relaunch on the same profile starts at it.
@@ -21,11 +20,17 @@ import time
 
 from live_cases_resolution import PHONE, device_size, png_size
 from live_harness import Case
-from live_menu import open_options, read_menu, wait_menu
+from live_menu import (OPTIONS_MENU_LABELS, focused_label, key_to, open_options, options_page,
+                       read_menu, read_menu_items, setting_cards, tap_point,
+                       wait_menu)
 
-PORT_ROWS = ["resolution", "window mode", "dynamic shadows", "shadow quality",
-             "hud layout", "health size", "potion size", "portrait size",
-             "edge spacing", "touch controls", "extraction revive", "boot"]
+PORT_ROWS = {
+    "video": ["resolution", "window mode", "dynamic shadows", "shadow quality"],
+    "hud": ["hud layout", "health size", "potion size", "portrait size",
+            "edge spacing"],
+    "controls": ["touch controls"],
+    "gameplay": ["extraction revive", "start at"],
+}
 
 
 def labels(menu: dict) -> list[str]:
@@ -35,12 +40,6 @@ def labels(menu: dict) -> list[str]:
 def row(menu: dict, label: str) -> dict:
     return next((r for r in menu.get("rows", [])
                  if r["label"].lower() == label), {})
-
-
-def focused(menu: dict) -> str:
-    rows = menu.get("rows", [])
-    at = menu.get("focused_row", -1)
-    return rows[at]["label"].lower() if 0 <= at < len(rows) else ""
 
 
 def setting(case: Case, key: str) -> str:
@@ -72,7 +71,8 @@ def shot_size(case: Case, name: str) -> tuple[int, int]:
 
 
 def boot_to_options(case: Case, log: str, conf: list[str] | None,
-                    emulate: str = "") -> dict:
+                    emulate: str = "",
+                    env: dict[str, str] | None = None) -> dict:
     case.shutdown()
     case.log_path = case.dir / ("%s.log" % log)
     if conf is not None:
@@ -81,22 +81,13 @@ def boot_to_options(case: Case, log: str, conf: list[str] | None,
                              if not s.startswith("display.emulate=")]
     if emulate:
         case.runtime_settings.append("display.emulate=" + emulate)
-    case.launch({"X2_FILES": "1"})
+    case.launch({"X2_FILES": "1", **(env or {})})
     case.wait_control(60)
     case.wait_log("menus/main.pkgb", 300)
     wait_menu(case, "main", 60)
     open_options(case)
     time.sleep(2.0)
     return read_menu(case)
-
-
-def key_to(case: Case, label: str) -> bool:
-    for _ in range(30):
-        if focused(read_menu(case)) == label:
-            return True
-        case.http("/key?name=Down&hold=0.15")
-        time.sleep(0.6)
-    return focused(read_menu(case)) == label
 
 
 def desktop(case: Case) -> None:
@@ -106,18 +97,23 @@ def desktop(case: Case) -> None:
     names = labels(menu)
     case.check("desktop: the derived Options menu was served",
                'REPLACED "ui/menus/options.' in case.log_text())
-    case.check("desktop: every port row is in the game's Options",
-               all(r in names for r in PORT_ROWS), str(names))
-    case.check("desktop: the port rows follow Vibration, before Accept",
-               names.index("resolution") == names.index("vibration") + 1
-               and names[-1] == "accept", str(names))
+    case.check("desktop: Options lists its topics",
+               names == OPTIONS_MENU_LABELS, str(names))
     case.check("desktop: Advanced Options is gone from the footer",
                not any("advanced" in d.lower() for d in menu.get("desctext", [])),
                str(menu.get("desctext")))
     case.check("desktop: starts rendering its 1600x900 window",
                shot_size(case, "desktop-before") == (1600, 900))
-    case.check("desktop: the keyboard walks into the port rows",
-               key_to(case, "resolution"), focused(read_menu(case)))
+    for topic, rows in PORT_ROWS.items():
+        options_page(case, topic)
+        names = labels(read_menu(case))
+        case.check("desktop: %s has its settings" % topic,
+                   all(r in names for r in rows), str(names))
+        case.http("/key?name=Escape&hold=0.15")
+        time.sleep(0.8)
+    options_page(case, "video")
+    case.check("desktop: the keyboard walks to Resolution",
+               key_to(case, "resolution"), focused_label(read_menu(case)))
     shot_size(case, "desktop-options")
     to_720 = "PORT OPTIONS: Resolution is now 720p (1280x720)"
     case.check("desktop: Return on Resolution renders 720p and saves it",
@@ -151,6 +147,10 @@ def phone(case: Case) -> None:
     emulate = "%dx%d" % PHONE
     menu = boot_to_options(case, "phone", ["video.mode=windowed",
                                            "input.touch_controls=2"], emulate)
+    tap_point(case, setting_cards(read_menu_items(case))
+              .get("video", {}).get("tap"))
+    time.sleep(1.0)
+    menu = read_menu(case)
     names = labels(menu)
     case.check("phone: there is no Window Mode row",
                "window mode" not in names and "resolution" in names, str(names))

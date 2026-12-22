@@ -12,7 +12,7 @@
 #include "json_string.h"
 #include "list_touch.hpp"
 #include "menu_action.hpp"
-#include "options_touch.hpp"
+#include "options_screen.hpp"
 #include "popup_touch_drawn.hpp"
 #include "port_option_rows.hpp"
 #include "touch_menu_source.hpp"
@@ -121,8 +121,7 @@ void put_row(std::string *out, const menu::MenuSnapshot &menu,
   put_text(out, "class", menu::item_class_name(item.item_class));
   const native::PortOptionRow *port =
       native::port_option_row_of_item(item.name);
-  put_text(out, "label",
-           port != nullptr ? native::port_option_label(*port) : item.label);
+  put_text(out, "label", port != nullptr ? port->label : item.label);
   const menu::MenuItem *value =
       item.value_item >= 0
           ? &menu.items[static_cast<std::size_t>(item.value_item)]
@@ -262,20 +261,20 @@ void put_list_touch(std::string *out, std::uint32_t list,
   out->append("],");
 }
 
-/* A CMenuOptions setting's card where its last touch draw put it: its
-   centre and a point near its top corner, its height over a finger's, and a
-   volume card's bar near each end, as taps. */
-void put_options_touch(std::string *out, std::uint32_t label,
-                       const presentation::RetailScenePlane *plane) {
-  const auto card = native::options_touch_card(label);
+/* A CMenuOptions row or topic where its last draw put it: its centre and a
+   point near its top corner, its height over a finger's, and a volume's bar
+   near each end, as taps. */
+void put_options_row(std::string *out, std::uint32_t label,
+                     const presentation::RetailScenePlane *plane) {
+  const auto card = native::options_screen_row(label);
   if (!card) {
     return;
   }
   put_key(out, "touch_card");
   out->push_back('{');
-  put_box_tap(out, card->card, plane);
-  put_box_point(out, "edge", card->card, 0.1F, 0.9F, plane);
-  put_fingers(out, card->card, plane);
+  put_box_tap(out, card->box, plane);
+  put_box_point(out, "edge", card->box, 0.1F, 0.9F, plane);
+  put_fingers(out, card->box, plane);
   if (card->bar) {
     put_box_point(out, "bar_low", *card->bar, 0.1F, 0.5F, plane);
     put_box_point(out, "bar_high", *card->bar, 0.9F, 0.5F, plane);
@@ -308,7 +307,7 @@ void put_item(std::string *out, const menu::MenuItem &item,
     put_list_box(out, *item.list_box);
     put_list_touch(out, item.address, plane);
   }
-  put_options_touch(out, item.address, plane);
+  put_options_row(out, item.address, plane);
   if (item.item_class == menu::ItemClass::char_summary) {
     put_bool(out, "masks_locked", item.masks_locked);
   }

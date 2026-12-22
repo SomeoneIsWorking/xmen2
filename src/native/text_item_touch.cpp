@@ -27,8 +27,7 @@
 #include "menu_scene.hpp"
 #include "menu_text.hpp"
 #include "option_card.hpp"
-#include "options_port_column.hpp"
-#include "options_touch.hpp"
+#include "options_screen.hpp"
 #include "retail_menu_model.hpp"
 #include "team_touch.hpp"
 #include "touch_menu_source.hpp"
@@ -119,7 +118,6 @@ constexpr std::array<FingerItems, 26> kFingerItems{{
 constexpr std::array<FingerItems, 3> kBarRows{{
     {"CMenuMain", "label_option0"},
     {"CMenuPDA", "label_option0"},
-    {"CMenuOptions", "label_accept", Aim::item_box},
 }};
 constexpr std::string_view kRowPrefix = "label_";
 /* Items that show their menu's desctext1 prompt on touch, where the menu has
@@ -195,9 +193,6 @@ public:
       return false;
     }
     const std::string &name = name_of(self);
-    if (x2::native::options_touch_draw(cpu, self, menu_class, name)) {
-      return true;
-    }
     if (kind == x2::menu::ItemClass::binary) {
       return false;
     }
@@ -562,7 +557,7 @@ bool x2::native::text_has_touch_button(std::string_view menu_class,
 extern "C" void x2_override_005c61d0(CPU *cpu) {
   const std::uint32_t self = cpu->reg[kX86pEcx];
   x2::native::team_touch_text_draw(*cpu, self, on_touch());
-  if (x2::native::options_port_column_draw(*cpu, self) ||
+  if (x2::native::options_screen_draw(*cpu, self) ||
       x2::native::lobby_friend_cards_draw(*cpu, self)) {
     cpu->reg[kX86pEsp] += 4u;
     return;
@@ -572,15 +567,13 @@ extern "C" void x2_override_005c61d0(CPU *cpu) {
     return;
   }
   g_text_item_touch.restore(*cpu, self);
-  x2::native::options_touch_restore(*cpu, self);
   x86_guest_body(cpu, "XMen2.exe", kTextDraw);
 }
 
 extern "C" void x2_override_005c6fb0(CPU *cpu) {
   x2::native::team_touch_text_destroy(*cpu, cpu->reg[kX86pEcx]);
   g_text_item_touch.destroy(*cpu, cpu->reg[kX86pEcx]);
-  x2::native::options_touch_destroy(*cpu, cpu->reg[kX86pEcx]);
-  x2::native::options_port_column_destroy(*cpu, cpu->reg[kX86pEcx]);
+  x2::native::options_screen_destroy(*cpu, cpu->reg[kX86pEcx]);
   x2::native::lobby_friend_cards_destroy(*cpu, cpu->reg[kX86pEcx]);
   x86_guest_body(cpu, "XMen2.exe", kTextDestroy);
 }

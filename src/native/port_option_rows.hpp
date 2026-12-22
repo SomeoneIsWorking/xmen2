@@ -1,58 +1,42 @@
 #ifndef X2_PORT_OPTION_ROWS_HPP
 #define X2_PORT_OPTION_ROWS_HPP
 
+#include "port_option_catalog.hpp"
 #include "x86rt.h"
 
+#include <cstdint>
 #include <string>
-#include <string_view>
-#include <vector>
 
 struct SDL_Window;
 
-/* The port's own settings as rows of the retail Options screen and of its
-   two sub-pages (plan #203): the one place a port setting becomes a row.
-   The derived menus, the rows' commands, their drawing and GET /menu all
-   read this table. */
+/* What the rows of Options (port_option_catalog.hpp) read and change. */
 namespace x2::native {
 
-enum class PortPage { Options, Controls, Bindings };
+/* The player whose devices, keys and buttons the seat's pages show. */
+void port_option_show_seat(unsigned seat);
+unsigned port_option_seat();
 
-struct PortSubPage {
-  PortPage page;
-  /* The menu `openmenu` opens, derived from Options (derived_menus.cpp). */
-  std::string_view menu;
-  std::string_view title;
-};
-/* The two sub-pages Options' link rows open. */
-const std::vector<PortSubPage> &port_sub_pages();
-
-struct PortOptionRow {
-  /* The row's item is "port_option_<key>". */
-  std::string key;
-  std::string label;
-  /* Only where the host's window is not the display (desktop). */
-  bool desktop_only;
-  PortPage page;
-};
-
-/* The rows this host offers on every page, each page's in screen order. */
-std::vector<const PortOptionRow *> port_option_rows();
-std::vector<const PortOptionRow *> port_option_rows(PortPage page);
-const PortOptionRow *port_option_row(std::string_view key);
-/* The row an Options item named `item` stands for. */
-const PortOptionRow *port_option_row_of_item(std::string_view item);
-std::string port_option_item(const PortOptionRow &row);
-
-/* Its label and value as the screen shows them. */
-std::string port_option_label(const PortOptionRow &row);
+/* A port row's value in words; a game setting's is read off its own item
+   (options_screen.hpp). */
 std::string port_option_value(const PortOptionRow &row);
+/* The same for the game's font, a key on its cap. */
+std::string port_option_drawn_value(const PortOptionRow &row);
+/* The font's glyph of the button `row` shows; 0 for its value in words. */
+std::uint8_t port_option_glyph(const PortOptionRow &row);
+/* The pad code `row`'s action has on the shown seat's controller; 0 for any
+   other row. */
+std::uint32_t port_option_pad_code(const PortOptionRow &row);
 
 /* The player chose `row` on the guest thread, +1 its next value and -1
-   the previous: a link row opens its page, a binding row waits for its
-   key (+1) or takes the game's key back (-1), every other step is queued
-   for port_options_service. */
+   the previous: a binding waits for its key or button (+1) or gives it back
+   (-1), a game setting runs its own console command, every other step is
+   queued for port_options_service. A link is the screen's
+   (options_screen.hpp). */
 void port_option_choose(const CPU &cpu, const PortOptionRow &row,
                         int direction);
+/* Writes the game's own settings to its settings.dat, as Accept on retail
+   Options did, without closing the menu. */
+void port_option_save_retail(const CPU &cpu);
 /* Applies the queued steps between frames on the host's event pump, where
    a live resolution change may reset the device, and saves them. */
 void port_options_service(SDL_Window *window);

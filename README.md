@@ -198,9 +198,12 @@ release does not provide:
   late attach/detach and player assignment without restarting the game.
 - **Xbox/PS2-style controller defaults and source-aware prompts**, with
   controller glyphs and keyboard keycaps selected for the active input source.
-- **Port-owned settings and presentation controls**, including window mode,
-  aspect-fit presentation and live display changes where supported by the
-  current host.
+- **Options in pages, in the game's own art**: Audio, Video, Camera, HUD,
+  Controls and Gameplay, by mouse, keys, controller and touch. Volumes and
+  toggles apply and save as you change them.
+- **Rebindable keys and controller buttons** for each player: Options >
+  Controls > Player > Keys or Buttons, with the controller drawn beside its
+  buttons. Call Allies can be given a button. Menus keep the standard ones.
 - **Native cutscene skipping** that advances the authored cutscene work while
   preserving the guest clock and avoiding stray dialogue/audio presentation.
 - **In-game bug report**: press **F8** and the game holds while a form over it
@@ -222,7 +225,7 @@ The input-specific features are:
 2. **Controller defaults UI** — implemented at the retained PC controller
    editor: Keyboard Defaults keeps the shipped keyboard table and Xbox Defaults
    applies the assignments recovered from the Xbox executable—not a modern
-   mapping invented by the port. Black/White pack use remains a direct-action
+   mapping invented by the port. A player's own buttons start from them. Black/White pack use remains a direct-action
    RE boundary because the PC binding table has no Health/Energy rows.
 3. **Xbox button prompts** — the input-name overrides publish private prompt
    codepoints for the active controller or keyboard source, and the engine's

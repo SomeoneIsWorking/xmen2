@@ -1,32 +1,34 @@
-"""Live case for the port's Controls and Key Bindings pages (plan #203).
+"""Live case for a player's own pages in Options (plan #218).
 
 `options-pages` opens the game's Options from the main menu in a 1600x900
-window and walks both pages by keyboard and mouse:
+window with a virtual controller and walks Controls:
 
-- Options lists Controls and Key Bindings; a click on Controls opens the
-  Controls page, which lists the four keyboards and the controller slots,
-  and Right on Keyboard 2 assigns it and saves it;
-- Escape returns to Options, not the main menu;
-- Return on Key Bindings opens that page; Return on Move Forward waits for a
-  key, T becomes its binding and is saved, and neither T nor the Return that
-  started it reaches the menu; Escape while waiting cancels and leaves the
-  page up; Left gives Move Forward the game's key back;
-- Escape twice returns through Options to the main menu.
+- Controls lists the four players; a click on Player 2 opens its page, and
+  Right on Keyboard gives it one and saves it; Escape goes back up to
+  Player 2's row, not the main menu;
+- on Player 1's Keys, Return on Move Forward waits for a key, T becomes its
+  binding and is saved, and neither T nor the Return that started it reaches
+  the menu; Escape while waiting cancels and leaves the page up; Left gives
+  Move Forward the game's key back;
+- on Player 1's Buttons, Return on Jump waits for a button, LB becomes its
+  binding and is saved, while the menus keep their own; Left restores Y;
+- a volume changed on Audio is still set after Escape has left Options;
+- Escape goes up one page at a time, then to the main menu.
 
-Judged by GET /menu (rows, values, the open menu), the log and
-x2native.conf, with a shot of each page.
+Judged by GET /menu (rows, values, focus), the log and x2native.conf, with a
+shot of each page.
 """
 
 from __future__ import annotations
 
 import time
 
-from live_cases_options_rows import (boot_to_options, focused, key_to, labels,
-                                     row, setting)
+from live_cases_options_rows import boot_to_options, labels, row, setting
 from live_harness import Case
-from live_menu import read_menu, wait_menu
+from live_menu import (focused_label, key_to, open_options, options_page,
+                       read_menu, wait_menu)
 
-KEYBOARDS = ["keyboard 1", "keyboard 2", "keyboard 3", "keyboard 4"]
+PLAYERS = ["player 1", "player 2", "player 3", "player 4"]
 
 
 def value(case: Case, label: str) -> str:
@@ -53,62 +55,54 @@ def host_key(case: Case, name: str) -> None:
     time.sleep(0.8)
 
 
-def case_options_pages(case: Case) -> None:
-    menu = boot_to_options(case, "pages", ["video.mode=windowed",
-                                           "video.width=1600",
-                                           "video.height=900"])
-    names = labels(menu)
-    case.check("Options lists Controls and Key Bindings",
-               "controls" in names and "key bindings" in names, str(names))
-    tap = row(menu, "controls").get("tap")
-    case.check("Controls has a place on screen", bool(tap))
-    if not tap:
-        return
-    case.http("/ui/click?x=%d&y=%d" % (tap["x"] * 1600, tap["y"] * 900))
-    menu = wait_menu(case, "port_controls", 20)
-    time.sleep(1.5)
+def pad(case: Case, button: str) -> None:
+    case.http("/pad?button=%s&hold=0.15" % button)
+    time.sleep(0.8)
+
+
+def up(case: Case, label: str) -> None:
+    """Escape, which must land on the row that opened the page."""
+    key(case, "Escape")
+    at = focused_label(read_menu(case))
+    case.check("Escape goes back up to %s" % label, at == label, at)
+
+
+def seats(case: Case) -> None:
+    options_page(case, "controls")
     menu = read_menu(case)
     case.shot("controls")
-    names = labels(menu)
-    case.check("a click on Controls opens the Controls page",
-               menu.get("menu") == "port_controls", str(menu.get("menu")))
-    case.check("the page lists the four keyboards and the controllers",
-               all(k in names for k in KEYBOARDS) and "accept" in names
-               and sum(n.startswith("controller") or n not in KEYBOARDS
-                       for n in names) >= 6, str(names))
-    case.check("no retail setting is on the page",
-               "vibration" not in names and "resolution" not in names,
-               str(names))
-    before = setting(case, "input.keyboard1.player")
-    count = case.log_text().count("PORT OPTIONS: Keyboard 2 is now")
-    case.check("the keyboard reaches Keyboard 2", key_to(case, "keyboard 2"),
-               focused(read_menu(case)))
-    key(case, "Right")
-    case.check("Right on Keyboard 2 assigns it and saves it",
-               logged(case, "PORT OPTIONS: Keyboard 2 is now", count)
-               and setting(case, "input.keyboard1.player") != before,
-               "%s -> %s, shows %s" % (before,
-                                       setting(case, "input.keyboard1.player"),
-                                       value(case, "keyboard 2")))
-    key(case, "Escape")
-    menu = wait_menu(case, "options", 10)
-    case.check("Escape on Controls returns to Options",
-               menu.get("menu") == "options", str(menu.get("menu")))
-
-    case.check("the keyboard reaches Key Bindings",
-               key_to(case, "key bindings"), focused(read_menu(case)))
-    key(case, "Return")
-    menu = wait_menu(case, "port_bindings", 20)
-    time.sleep(1.5)
-    case.shot("bindings")
+    case.check("Controls lists the four players",
+               [n for n in labels(menu) if n in PLAYERS] == PLAYERS,
+               str(labels(menu)))
+    tap = row(menu, "player 2").get("tap")
+    case.check("Player 2 has a place on screen", bool(tap))
+    if tap:
+        case.http("/ui/click?x=%d&y=%d" % (tap["x"] * 1600, tap["y"] * 900))
+        time.sleep(1.0)
     names = labels(read_menu(case))
-    case.check("Return on Key Bindings opens its page",
-               read_menu(case).get("menu") == "port_bindings"
-               and "move forward" in names and "restore all defaults" in names,
+    case.check("a click on Player 2 opens its page",
+               {"keyboard", "controller", "keys", "buttons"} <= set(names),
                str(names))
+    key_to(case, "keyboard")
+    before = value(case, "keyboard")
+    key(case, "Right")
+    case.shot("player-2")
+    case.check("Right on Keyboard gives the player one and saves it",
+               value(case, "keyboard") != before
+               and setting(case, "input.keyboard1.player") == "1",
+               "%s -> %s, saved %r" % (before, value(case, "keyboard"),
+                                       setting(case, "input.keyboard1.player")))
+    key(case, "Left")
+    up(case, "player 2")
+
+
+def keys(case: Case) -> None:
+    options_page(case, "player 1", "keys")
+    case.shot("keys")
+    names = labels(read_menu(case))
+    case.check("Player 1's Keys opens", "move forward" in names, str(names))
     game_key = value(case, "move forward")
-    case.check("the keyboard reaches Move Forward", key_to(case, "move forward"),
-               focused(read_menu(case)))
+    key_to(case, "move forward")
     key(case, "Return")
     case.check("Return on Move Forward waits for a key",
                value(case, "move forward") == "press a key",
@@ -124,28 +118,77 @@ def case_options_pages(case: Case) -> None:
                "shows %s, saved %r" % (value(case, "move forward"),
                                        setting(case, "input.profile0.row0")))
     case.check("neither T nor Return reached the menu",
-               read_menu(case).get("menu") == "port_bindings"
-               and focused(read_menu(case)) == "move forward",
-               "%s on %s" % (read_menu(case).get("menu"),
-                             focused(read_menu(case))))
+               focused_label(read_menu(case)) == "move forward",
+               focused_label(read_menu(case)))
     key(case, "Return")
     host_key(case, "Escape")
     case.check("Escape while waiting cancels and keeps the page",
-               read_menu(case).get("menu") == "port_bindings"
+               focused_label(read_menu(case)) == "move forward"
                and value(case, "move forward") == "t",
-               "%s, shows %s" % (read_menu(case).get("menu"),
+               "%s, shows %s" % (focused_label(read_menu(case)),
                                  value(case, "move forward")))
-    count = case.log_text().count("PORT OPTIONS: Move Forward is now")
     key(case, "Left")
     case.check("Left gives Move Forward the game's key back",
-               logged(case, "PORT OPTIONS: Move Forward is now", count)
-               and value(case, "move forward") == game_key,
+               value(case, "move forward") == game_key,
                "%s, game's %s" % (value(case, "move forward"), game_key))
-    key(case, "Escape")
-    menu = wait_menu(case, "options", 10)
-    case.check("Escape on Key Bindings returns to Options",
-               menu.get("menu") == "options", str(menu.get("menu")))
+    up(case, "keys")
+
+
+def buttons(case: Case) -> None:
+    key_to(case, "buttons")
+    key(case, "Return")
+    case.shot("buttons")
+    jump = "jump / xtreme"
+    game_button = value(case, jump)
+    key_to(case, jump)
+    key(case, "Return")
+    pad(case, "leftshoulder")
+    case.shot("jump-on-lb")
+    saved = [line for line in (case.profile / "x2native.conf").read_text()
+             .splitlines() if line.startswith("input.pad")]
+    menus = [line for line in case.http("/input?controller=12")[1].decode().splitlines()
+             if " Jump " in line]
+    case.check("LB becomes Jump and is saved",
+               value(case, jump) == "lb" and bool(saved),
+               "shows %s, saved %s" % (value(case, jump), saved))
+    case.check("and the menus keep the button they had",
+               bool(menus) and all("pad3:0x18" in line for line in menus),
+               str(menus))
+    key(case, "Left")
+    case.check("Left restores Jump", value(case, jump) == game_button,
+               "%s, game's %s" % (value(case, jump), game_button))
+    up(case, "buttons")
+    up(case, "player 1")
+    up(case, "controls")
+
+
+def volume(case: Case) -> None:
+    options_page(case, "audio")
+    before = row(read_menu(case), "effects volume").get("fill")
+    key_to(case, "effects volume")
+    key(case, "Left")
+    changed = row(read_menu(case), "effects volume").get("fill")
+    up(case, "audio")
     key(case, "Escape")
     menu = wait_menu(case, "main", 10)
-    case.check("Escape on Options returns to the main menu",
+    case.check("Escape on a topic returns to the main menu",
                menu.get("menu") == "main", str(menu.get("menu")))
+    time.sleep(1.0)
+    open_options(case)
+    time.sleep(1.0)
+    options_page(case, "audio")
+    kept = row(read_menu(case), "effects volume").get("fill")
+    case.check("the volume is still where it was put",
+               changed is not None and changed != before and kept == changed,
+               "%s -> %s, then %s" % (before, changed, kept))
+
+
+def case_options_pages(case: Case) -> None:
+    boot_to_options(case, "pages", ["video.mode=windowed", "video.width=1600",
+                                    "video.height=900"],
+                    env={"X2_VIRTUAL_PAD": "1"})
+    case.http("/assignment?player=1&pad=0")
+    seats(case)
+    keys(case)
+    buttons(case)
+    volume(case)

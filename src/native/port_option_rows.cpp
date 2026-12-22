@@ -1,12 +1,16 @@
 #include "port_option_rows.hpp"
 
 #include "../input/binding_capture.hpp"
-#include "../input/controller_assignment_rows.hpp"
 #include "../input/keyboard_binding_labels.hpp"
+#include "../input/pad_binding_rows.hpp"
+#include "../input/seat_devices.hpp"
 #include "binding_rows.h"
 #include "display_geometry.h"
 #include "gpu_shadow.h"
 #include "live_resolution.h"
+#include "pad_glyphs.h"
+#include "prompt_glyphs.h"
+#include "prompt_labels.h"
 #include "render_size.h"
 #include "resolution_ladder.h"
 #include "retail_front_end.hpp"
@@ -25,8 +29,6 @@ namespace x2::native {
 namespace {
 
 using x2::config::Settings;
-
-constexpr std::string_view kItemPrefix = "port_option_";
 
 /* A cyclic choice of `count` values stepped by `direction`. */
 unsigned cycle(unsigned value, unsigned count, int direction) {
@@ -48,94 +50,56 @@ unsigned percent_step(unsigned value, unsigned low, unsigned high,
 
 std::string percent(unsigned value) { return std::to_string(value) + "%"; }
 
-/* Keyboards and controllers on the Controls page; more controllers than
-   seats are never assignable at once. */
-constexpr unsigned kControllerRows = 6u;
-constexpr std::string_view kKeyboardKey = "keyboard_";
-constexpr std::string_view kControllerKey = "controller_";
-constexpr std::string_view kBindingKey = "binding_";
+/* The player the seat's pages show; not saved. */
+std::atomic<unsigned> g_seat{0u};
 
-const std::vector<PortSubPage> kSubPages = {
-    {PortPage::Controls, "port_controls", "Controls"},
-    {PortPage::Bindings, "port_bindings", "Key Bindings"},
-};
-
-std::vector<PortOptionRow> make_rows() {
-  std::vector<PortOptionRow> rows = {
-      {"resolution", "Resolution", false, PortPage::Options},
-      {"window_mode", "Window Mode", true, PortPage::Options},
-      {"shadows", "Dynamic Shadows", false, PortPage::Options},
-      {"shadow_quality", "Shadow Quality", false, PortPage::Options},
-      {"hud_layout", "HUD Layout", false, PortPage::Options},
-      {"hud_vitals", "Health Size", false, PortPage::Options},
-      {"hud_potions", "Potion Size", false, PortPage::Options},
-      {"hud_portraits", "Portrait Size", false, PortPage::Options},
-      {"hud_inset", "Edge Spacing", false, PortPage::Options},
-      {"touch_controls", "Touch Controls", false, PortPage::Options},
-      {"extraction_revive", "Extraction Revive", false, PortPage::Options},
-      {"boot", "Boot", false, PortPage::Options},
-      {"controls", "Controls", false, PortPage::Options},
-      {"bindings", "Key Bindings", false, PortPage::Options},
-  };
-  for (unsigned i = 0; i < x2::config::kSettingsKeyboardProfiles; ++i) {
-    rows.push_back({std::string(kKeyboardKey) + std::to_string(i + 1u),
-                    "Keyboard " + std::to_string(i + 1u), false,
-                    PortPage::Controls});
+/* What `seat` holds, in one line. */
+std::string seat_summary(const Settings &s, unsigned seat) {
+  std::string out;
+  if (const auto keyboard = x2::input::seat_keyboard(s, seat)) {
+    out = "Keyboard " + std::to_string(*keyboard + 1u);
   }
-  for (unsigned i = 0; i < kControllerRows; ++i) {
-    rows.push_back({std::string(kControllerKey) + std::to_string(i + 1u),
-                    "Controller " + std::to_string(i + 1u), false,
-                    PortPage::Controls});
+  if (x2::input::seat_controller(s, seat)) {
+    out += out.empty() ? "Controller" : " + Controller";
   }
-  rows.push_back({"profile", "Keyboard", false, PortPage::Bindings});
-  rows.push_back(
-      {"restore_all", "Restore All Defaults", false, PortPage::Bindings});
-  for (unsigned i = 0; i < x2::input::INPUT_BINDING_ROWS; ++i) {
-    const char *label = x2::input::input_binding_row_display_label(i);
-    rows.push_back({std::string(kBindingKey) + std::to_string(i),
-                    label != nullptr ? label : "?", false, PortPage::Bindings});
-  }
-  return rows;
+  return out.empty() ? "No device" : out;
 }
 
-const std::vector<PortOptionRow> kRows = make_rows();
-
-/* The keyboard profile the Key Bindings page shows; not saved. */
-std::atomic<unsigned> g_profile{0u};
-
-/* The number after `prefix` in `key`, or -1. */
-int numbered(std::string_view key, std::string_view prefix) {
-  if (key.substr(0, prefix.size()) != prefix) {
-    return -1;
+std::string controller_label(const Settings &s, unsigned seat) {
+  const auto pad = x2::input::seat_controller(s, seat);
+  if (!pad) {
+    return "None";
   }
-  int value = 0;
-  for (const char c : key.substr(prefix.size())) {
-    if (c < '0' || c > '9') {
-      return -1;
+  if (pad->name.empty()) {
+    return "Not connected";
+  }
+  return pad->name;
+}
+
+/* The capture waiting for `row` of the shown seat. */
+bool waits_for(x2::input::CaptureDevice device, int row) {
+  const auto waiting = x2::input::binding_capture_target();
+  return waiting && waiting->device == device &&
+         waiting->row == static_cast<unsigned>(row);
+}
+
+/* A key's name as it fits on its cap, which holds no space
+   (keycap_run.cpp): "Left Shift" is "LShift", "Keypad 4" "Num4". */
+std::string cap_name(std::string name) {
+  for (const auto &[whole, brief] :
+       {std::pair{"Keypad ", "Num"}, {"Left ", "L"}, {"Right ", "R"}}) {
+    const std::string_view prefix = whole;
+    if (name.compare(0, prefix.size(), prefix) == 0) {
+      name.replace(0, prefix.size(), brief);
     }
-    value = value * 10 + (c - '0');
   }
-  return value;
+  std::erase(name, ' ');
+  return name;
 }
 
-std::optional<x2::input::ControllerAssignmentRow> controller(unsigned index) {
-  const auto rows =
-      x2::input::controller_assignment_rows(*x2::config::settings_store());
-  if (index >= rows.size()) {
-    return std::nullopt;
-  }
-  return rows[index];
-}
-
-std::string owner_label(int owner) {
-  return owner < 0 ? std::string("Off") : "Player " + std::to_string(owner + 1);
-}
-
-/* The next seat from `owner` (-1 none) in `direction`, Off between 4 and 1. */
-int next_owner(int owner, int direction) {
-  const int seats = static_cast<int>(x2::config::kSettingsPlayers) + 1;
-  const int from = std::max(owner, -1) + 1;
-  return (from + (direction < 0 ? seats - 1 : 1)) % seats - 1;
+std::string waiting_for_button() {
+  return "Press a button (" +
+         std::to_string(x2::input::binding_capture_seconds_left()) + ")";
 }
 
 class Queue {
@@ -216,45 +180,49 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     return shadows(settings, key == "shadow_quality", direction, why, whyn);
   }
   std::string reason;
-  if (const int n = numbered(key, kKeyboardKey); n > 0) {
-    const unsigned profile = static_cast<unsigned>(n - 1);
-    const bool done = x2::input::assign_keyboard(
-        *settings, profile,
-        next_owner(settings->keyboard_player[profile], direction), &reason);
+  const unsigned seat = g_seat;
+  const auto told = [&](bool done) {
     std::snprintf(why, static_cast<std::size_t>(whyn), "%s", reason.c_str());
     return done;
+  };
+  if (key == "seat_keyboard") {
+    return told(
+        x2::input::step_seat_keyboard(*settings, seat, direction, &reason));
   }
-  if (const int n = numbered(key, kControllerKey); n > 0) {
-    const auto pad = controller(static_cast<unsigned>(n - 1));
-    if (!pad) {
-      std::snprintf(why, static_cast<std::size_t>(whyn), "no controller");
-      return false;
+  if (key == "seat_controller") {
+    return told(x2::input::release_seat_controller(*settings, seat, &reason));
+  }
+  if (row.page == PortPage::Keys) {
+    const auto profile = x2::input::seat_keyboard(*settings, seat);
+    if (!profile) {
+      reason = "this player has no keyboard";
+      return told(false);
     }
-    const bool done = x2::input::assign_controller(
-        *settings, *pad, next_owner(pad->owner, direction), &reason);
-    std::snprintf(why, static_cast<std::size_t>(whyn), "%s", reason.c_str());
-    return done;
-  }
-  if (key == "profile") {
-    g_profile =
-        cycle(g_profile, x2::config::kSettingsKeyboardProfiles, direction);
-    return true;
-  }
-  if (key == "restore_all") {
+    const int n = port_row_number(key, kKeyBindingRowKey);
     return stored(
         settings,
-        [](Settings &s) {
-          x2::config::keyboard_profile_restore_all(
-              &s.keyboard_profile[g_profile]);
+        [n, profile](Settings &s) {
+          x2::config::KeyboardProfile &keys = s.keyboard_profile[*profile];
+          if (n >= 0) {
+            x2::config::keyboard_profile_restore_row(&keys,
+                                                     static_cast<unsigned>(n));
+          } else {
+            x2::config::keyboard_profile_restore_all(&keys);
+          }
         },
         why, whyn);
   }
-  if (const int n = numbered(key, kBindingKey); n >= 0) {
+  if (row.page == PortPage::Buttons) {
+    const int n = port_row_number(key, kPadBindingRowKey);
     return stored(
         settings,
-        [n](Settings &s) {
-          x2::config::keyboard_profile_restore_row(
-              &s.keyboard_profile[g_profile], static_cast<unsigned>(n));
+        [n, seat](Settings &s) {
+          if (n >= 0) {
+            x2::input::pad_binding_restore(s.pad_profile[seat],
+                                           static_cast<unsigned>(n));
+          } else {
+            s.pad_profile[seat] = {};
+          }
         },
         why, whyn);
   }
@@ -297,91 +265,82 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
 
 } // namespace
 
-const std::vector<PortSubPage> &port_sub_pages() { return kSubPages; }
+void port_option_show_seat(unsigned seat) {
+  g_seat = std::min(seat, x2::config::kSettingsPlayers - 1u);
+}
 
-std::vector<const PortOptionRow *> port_option_rows() {
-  const bool host_is_display = x2::presentation::host_window_fills_display();
-  std::vector<const PortOptionRow *> rows;
-  for (const PortOptionRow &row : kRows) {
-    if (!(row.desktop_only && host_is_display)) {
-      rows.push_back(&row);
+unsigned port_option_seat() { return g_seat; }
+
+std::uint32_t port_option_pad_code(const PortOptionRow &row) {
+  const int n = port_row_number(row.key, kPadBindingRowKey);
+  return n < 0 ? 0u
+               : x2::input::pad_binding_code(
+                     x2::config::settings_store()->pad_profile[g_seat],
+                     static_cast<unsigned>(n));
+}
+
+std::uint8_t port_option_glyph(const PortOptionRow &row) {
+  const int n = port_row_number(row.key, kPadBindingRowKey);
+  if (n < 0 || !prompt_glyphs_enabled() ||
+      waits_for(x2::input::CaptureDevice::Controller, n)) {
+    return 0u;
+  }
+  const std::uint8_t glyph = pad_glyph_code(port_option_pad_code(row));
+  return glyph != 0u && prompt_glyph_available(glyph) != 0 ? glyph : 0u;
+}
+
+std::string port_option_drawn_value(const PortOptionRow &row) {
+  const std::string value = port_option_value(row);
+  const int n = port_row_number(row.key, kKeyBindingRowKey);
+  if (n >= 0 && prompt_glyphs_enabled() &&
+      !waits_for(x2::input::CaptureDevice::Keyboard, n)) {
+    const std::string label = "[" + cap_name(value) + "]";
+    std::uint8_t cap[64];
+    if (prompt_label_rewrite(
+            reinterpret_cast<const std::uint8_t *>(label.c_str()), cap,
+            sizeof cap) == PromptLabelStyle::Keycap) {
+      return reinterpret_cast<const char *>(cap);
     }
   }
-  return rows;
-}
-
-std::vector<const PortOptionRow *> port_option_rows(PortPage page) {
-  std::vector<const PortOptionRow *> rows;
-  for (const PortOptionRow *row : port_option_rows()) {
-    if (row->page == page) {
-      rows.push_back(row);
-    }
-  }
-  return rows;
-}
-
-const PortOptionRow *port_option_row(std::string_view key) {
-  for (const PortOptionRow &row : kRows) {
-    if (row.key == key) {
-      return &row;
-    }
-  }
-  return nullptr;
-}
-
-const PortOptionRow *port_option_row_of_item(std::string_view item) {
-  if (item.substr(0, kItemPrefix.size()) != kItemPrefix) {
-    return nullptr;
-  }
-  return port_option_row(item.substr(kItemPrefix.size()));
-}
-
-std::string port_option_item(const PortOptionRow &row) {
-  return std::string(kItemPrefix) + std::string(row.key);
-}
-
-std::string port_option_label(const PortOptionRow &row) {
-  if (const int n = numbered(row.key, kControllerKey); n > 0) {
-    const auto pad = controller(static_cast<unsigned>(n - 1));
-    if (pad && !pad->name.empty()) {
-      return pad->name;
-    }
-  }
-  return row.label;
+  return value;
 }
 
 std::string port_option_value(const PortOptionRow &row) {
   const Settings &s = *x2::config::settings_store();
   const std::string_view key = row.key;
-  if (const int n = numbered(key, kKeyboardKey); n > 0) {
-    return owner_label(s.keyboard_player[n - 1]);
+  const unsigned seat = g_seat;
+  if (const int n = port_row_number(key, kPlayerRowKey); n > 0) {
+    return seat_summary(s, static_cast<unsigned>(n - 1));
   }
-  if (const int n = numbered(key, kControllerKey); n > 0) {
-    const auto pad = controller(static_cast<unsigned>(n - 1));
-    if (!pad) {
-      return "None";
-    }
-    std::string value = owner_label(pad->owner == -2 ? -1 : pad->owner);
-    if (pad->name.empty()) {
-      value += ", not connected";
-    } else if (pad->transient_assignment || !pad->stable_identity) {
-      value += ", this session";
-    }
-    return value;
+  if (key == "seat_keyboard") {
+    const auto profile = x2::input::seat_keyboard(s, seat);
+    return profile ? "Keyboard " + std::to_string(*profile + 1u) : "None";
   }
-  if (key == "profile") {
-    return "Keyboard " + std::to_string(g_profile + 1u);
+  if (key == "seat_controller") {
+    return waits_for(x2::input::CaptureDevice::Seat, 0)
+               ? waiting_for_button()
+               : controller_label(s, seat);
   }
-  if (key == "controls" || key == "bindings" || key == "restore_all") {
+  if (key == "keys") {
+    return x2::input::seat_keyboard(s, seat) ? "" : "No keyboard";
+  }
+  if (row.kind == PortRowKind::Link || row.kind == PortRowKind::Action ||
+      row.retail()) {
     return {};
   }
-  if (const int n = numbered(key, kBindingKey); n >= 0) {
-    const auto waiting = x2::input::binding_capture_target();
-    if (waiting && waiting->row == static_cast<unsigned>(n)) {
+  if (const int n = port_row_number(key, kKeyBindingRowKey); n >= 0) {
+    if (waits_for(x2::input::CaptureDevice::Keyboard, n)) {
       return "Press a key";
     }
-    return x2::input::keyboard_binding_label(s.keyboard_profile[g_profile],
-                                             static_cast<unsigned>(n));
+    const auto profile = x2::input::seat_keyboard(s, seat);
+    return profile ? x2::input::keyboard_binding_label(
+                         s.keyboard_profile[*profile], static_cast<unsigned>(n))
+                   : std::string();
+  }
+  if (const int n = port_row_number(key, kPadBindingRowKey); n >= 0) {
+    return waits_for(x2::input::CaptureDevice::Controller, n)
+               ? waiting_for_button()
+               : x2::input::pad_code_name(port_option_pad_code(row));
   }
   if (key == "resolution") {
     char label[16];
@@ -430,34 +389,57 @@ std::string port_option_value(const PortOptionRow &row) {
 
 void port_option_choose(const CPU &cpu, const PortOptionRow &row,
                         int direction) {
-  for (const PortSubPage &page : kSubPages) {
-    if ((row.key == "controls" && page.page == PortPage::Controls) ||
-        (row.key == "bindings" && page.page == PortPage::Bindings)) {
-      const std::string command = "openmenu " + std::string(page.menu);
-      if (!x2::retail::FrontEnd::queue_command(cpu, command)) {
-        x2_log_error("PORT OPTIONS: the console refused \"%s\".\n",
-                     command.c_str());
-      }
-      return;
+  const auto console = [&](const std::string &command) {
+    if (!x2::retail::FrontEnd::queue_command(cpu, command)) {
+      x2_log_error("PORT OPTIONS: the console refused \"%s\".\n",
+                   command.c_str());
     }
+  };
+  if (row.retail()) {
+    /* setincrement goes round a choice; setdecrement stops at its first
+       value and leaves an On/Off setting alone. */
+    const bool down = row.kind == PortRowKind::RetailVolume && direction < 0;
+    console((down ? "setdecrement " : "setincrement ") +
+            std::string(row.gamevar));
+    return;
   }
-  if (const int n = numbered(row.key, kBindingKey); n >= 0 && direction > 0) {
-    x2::input::binding_capture_begin({g_profile, static_cast<unsigned>(n)});
+  if (row.kind == PortRowKind::Binding && direction > 0) {
+    using x2::input::CaptureDevice;
+    const unsigned seat = g_seat;
+    if (const int n = port_row_number(row.key, kPadBindingRowKey); n >= 0) {
+      x2::input::binding_capture_begin(
+          {CaptureDevice::Controller, seat, static_cast<unsigned>(n)});
+    } else if (row.page == PortPage::Seat) {
+      x2::input::binding_capture_begin({CaptureDevice::Seat, seat, 0u});
+    } else if (const auto profile = x2::input::seat_keyboard(
+                   *x2::config::settings_store(), seat)) {
+      x2::input::binding_capture_begin(
+          {CaptureDevice::Keyboard, *profile,
+           static_cast<unsigned>(port_row_number(row.key, kKeyBindingRowKey))});
+    }
     return;
   }
   g_queue.push(&row, direction);
+}
+
+void port_option_save_retail(const CPU &cpu) {
+  /* The script retail Accept runs (0x005f1c93). */
+  if (!x2::retail::FrontEnd::queue_command(cpu,
+                                           "runscript saveloadProcess(2)")) {
+    x2_log_error("PORT OPTIONS: the console refused to save the game's "
+                 "settings.\n");
+  }
 }
 
 void port_options_service(SDL_Window *window) {
   for (const auto &[row, direction] : g_queue.take()) {
     char why[256] = "";
     if (apply(*row, direction, window, why, static_cast<int>(sizeof why))) {
-      x2_log_info("PORT OPTIONS: %s is now %s.\n",
-                  port_option_label(*row).c_str(),
+      x2_log_info("PORT OPTIONS: %s is now %s.\n", row->label.c_str(),
                   port_option_value(*row).c_str());
     } else {
       x2_log_error("PORT OPTIONS: %s was not changed: %s.\n",
-                   port_option_label(*row).c_str(), why);
+                   row->label.c_str(), why);
     }
   }
 }

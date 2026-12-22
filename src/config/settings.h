@@ -49,6 +49,15 @@ struct KeyboardProfile {
 void keyboard_profile_restore_row(KeyboardProfile *profile, unsigned row);
 void keyboard_profile_restore_all(KeyboardProfile *profile);
 
+/* One player's controller buttons, as the game's physical codes
+   (src/input/pad_binding_rows.hpp). A row with `set` clear follows the
+   console layout; a set 0 is unbound. */
+inline constexpr unsigned kPadCodeMax = 0x31u;
+struct PadProfile {
+  uint8_t code[kSettingsRows];
+  uint8_t set[kSettingsRows];
+};
+
 struct Settings {
   /* The game's render size, resolved from render_lines at boot and on every
      live change; in a windowed native run it is also the window's size. */
@@ -80,6 +89,7 @@ struct Settings {
   int8_t keyboard_player[kSettingsKeyboardProfiles];
   ControllerAssignment controller[kSettingsControllerAssignments];
   KeyboardProfile keyboard_profile[kSettingsKeyboardProfiles];
+  PadProfile pad_profile[kSettingsPlayers];
 };
 
 void settings_defaults(Settings *settings);

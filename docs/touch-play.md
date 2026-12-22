@@ -93,7 +93,7 @@ is.
 Their rows are finger targets. Retail's main and PDA rows are 14 scene units
 tall at a 36-unit pitch, under the 38.4 units of a finger at 720p; each row
 label that sits on a bar model of its own name without `label_`
-(`label_option04` on `option04`, Options' `label_accept` on `accept`) keeps its
+(`label_option04` on `option04`) keeps its
 retail draw and puts a finger area as wide as the bar and a finger tall about
 the label (`x2::input::row_button`, `kBarRows` in `text_item_touch.cpp`),
 delivered at the box the menu's own `onMouse` tests: the label's raw box for
@@ -102,30 +102,21 @@ Accept. The main menu's Quit (`debug_text`) is a finger area as well. Areas a
 pitch apart overlap by a few units; a press in both goes to the one whose middle
 is nearer (`x2::input::TouchTargets::press`).
 
-Options' settings page is laid out the way a mobile game lays out a settings
-screen (`src/native/options_touch.cpp`, geometry in
-`x2::input::layout_options_touch`): the retail panel `options_screen` and the
-nine focus models are hidden, and the nine settings are finger-tall cards of
-the PDA option art (the focused one lit) in a column between the title and
-Accept, a card per 1.15 fingers, five shown at once, scrolled by a drag. Each
-card shows its label at the left and the game's own value text right-aligned,
-both by the items' own draws moved into the card at one fitted scale. A volume
-card has the label in its upper half and the retail bar, moved into the card,
-in its lower half, over its whole length queued first in a grey of its own
-colour's brightness as the empty part, clear of the card's frame. A tap on a
-toggle card is a retail click on its row (`CMenuOptions::onMouse` `0x005cb5f0`: focus, then
-`0x201` changes it); a tap or a slide along a volume card sets a target level
-and the port clicks retail's bar toward it, a tenth per click as retail steps,
-until it is within a twentieth. The controls page (`menu+0x18d8` non-zero)
-keeps the retail layout. With touch off the panel and focus models show again
-and every draw and `onMouse` is retail's. `GET /menu?items=all` reports each
-card where the last draw put it (`touch_card`: `tap`, `edge`, `fingers`, and a
-volume's `bar_low` and `bar_high`) and each finger button's height in fingers
-(`fingers`).
+Options is one screen on every device (plan #218,
+`src/native/options_screen.cpp`, geometry in
+`x2::input::layout_options_screen`): the topics are cards on the left rail and
+the panel beside them shows the opened page. On touch a topic and a row are
+each at least a finger tall, a tap on a topic opens its page, a tap on a row
+steps its value or opens the page it links to, a drag scrolls a page longer
+than the panel, and a tap or slide on a volume steps retail's bar toward the
+finger, a tenth per step. Back goes up a page. `GET /menu?items=all` reports
+each topic and row where the last draw put it (`touch_card`: `tap`, `edge`,
+`fingers`, and a volume's `bar_low` and `bar_high`) and each finger button's
+height in fingers (`fingers`).
 
 Prove them with `tools/live_case.py touch-menu` (every main row a finger,
-each tapped at its edge outside the game's box, Options' cards, a toggle, a
-volume tapped and slid, a drag scroll, Back, Quit) and `touch-pda` (every PDA
+each tapped at its edge outside the game's box, Options' topics and rows, a
+toggle, a volume tapped and slid, a drag scroll, Back up each page, Quit) and `touch-pda` (every PDA
 row a finger and each tapped at its edge: Objectives' and Players' pages,
 Team Management, Blink Portal, Small Map, Automap, Options, Load Game and Quit
 Game).
@@ -442,15 +433,11 @@ under it), each also `-4x3`, `-tablet` and `-20x9`. The join room's Ready and
 Leave Room need a host; tapped in a two-game session, Leave Room takes the
 joiner back to the join options and Ready shows READY in both rooms.
 
-**The port's settings are rows of Options** (plan #203), in a column of the
-option cards right of the retail panel, a finger tall on touch and as tall as
-lets all of them show (at most a finger) on desktop; a drag or the wheel
-scrolls the column, a tap on a card steps its row to the next value, and the
-pad and keys reach the rows through the retail focus chain (Left and Right
-step them). There is no Window Mode row where the window is the display.
-Advanced Options is gone: Options has no `Advanced...` footer and Escape
-closes it ([menus](../external/xmen2-decomp/docs/notes/menus.md#options-port-rows-plan-203)). Prove it with
-`tools/live_case.py options-rows`.
+**The port's settings are on Options' pages** (plans #203, #218) beside the
+game's own. There is no Window Mode row where the window is the display.
+Advanced Options is gone
+([menus](../external/xmen2-decomp/docs/notes/menus.md#options-port-pages-plans-203-218)).
+Prove them with `tools/live_case.py options-rows` and `options-pages`.
 
 **A cinematic that holds the controls offers a Skip button** in the top-right
 corner, the phone's Escape. The cutscene player offers the skip on every input

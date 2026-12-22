@@ -31,31 +31,26 @@ def keyboard_past_the_intro(case: Case, timeout: float) -> bool:
     """Reach the main menu by key, which is what a phone player cannot do.
 
     Getting there is not what this case tests; what a finger does once there
-    is. Returns whether the movies stopped coming and the game's own menu is
-    the main menu.
+    is. The keys stop at the main menu, where Return would start a game.
     """
     deadline = time.monotonic() + timeout
-    loads, quiet = case.log_text().count("movie: loaded native"), 0
-    while time.monotonic() < deadline and quiet < 4:
-        case.http("/key?name=Escape&hold=0.3")
-        time.sleep(1.0)
-        case.http("/key?name=Return&hold=0.3")
-        time.sleep(2.0)
-        now = case.log_text().count("movie: loaded native")
-        quiet = quiet + 1 if now == loads else 0
-        loads = now
-    case.http("/key?name=Escape&hold=0.3")
-    time.sleep(3.0)
-    return quiet >= 4 and wait_menu(case, "main", 30).get("menu") == "main"
+    while time.monotonic() < deadline:
+        for key in ("Escape", "Return"):
+            if read_menu(case).get("menu") == "main":
+                time.sleep(1.0)
+                return read_menu(case).get("menu") == "main"
+            case.http("/key?name=%s&hold=0.3" % key)
+            time.sleep(1.5)
+    return False
 
 
 MAIN_MENU_LABELS = ["new game", "load game", "danger room", "review",
                     "options", "play online", "quit"]
 
 
-OPTIONS_MENU_LABELS = ["effects volume", "music volume", "combat music",
-                       "view angle", "view cycle", "view follow", "view shake",
-                       "subtitles", "vibration", "accept"]
+# Options' topics, and its pages as a player reaches them.
+OPTIONS_MENU_LABELS = ["audio", "video", "camera", "hud", "controls",
+                       "gameplay"]
 
 
 class MenuTimeline:
@@ -117,13 +112,36 @@ def walk_rows_by_key(case: Case, menu: dict) -> list[int]:
 
 
 def open_options(case: Case) -> dict:
-    rows = row_labels(read_menu(case))
-    focus = read_menu(case).get("focused_row", -1)
-    for _ in range((rows.index("options") - focus) % len(rows)):
-        case.http("/key?name=Down&hold=0.15")
-        time.sleep(0.8)
+    if not key_to(case, "options"):
+        return read_menu(case)
     case.http("/key?name=Return&hold=0.15")
     return wait_menu(case, "options", 20)
+
+
+def focused_label(menu: dict) -> str:
+    rows = menu.get("rows", [])
+    at = menu.get("focused_row", -1)
+    return rows[at]["label"].lower() if 0 <= at < len(rows) else ""
+
+
+def key_to(case: Case, label: str) -> bool:
+    """Down until the game's own focus is on the row `label`."""
+    for _ in range(45):
+        if focused_label(read_menu(case)) == label:
+            return True
+        case.http("/key?name=Down&hold=0.15")
+        time.sleep(0.6)
+    return focused_label(read_menu(case)) == label
+
+
+def options_page(case: Case, *path: str) -> bool:
+    """From Options' topics into the page `path` leads to, by key."""
+    for label in path:
+        if not key_to(case, label):
+            return False
+        case.http("/key?name=Return&hold=0.15")
+        time.sleep(0.8)
+    return True
 
 
 def menu_row(menu: dict, label: str) -> dict:

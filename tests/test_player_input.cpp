@@ -1,9 +1,12 @@
 #include "player_input.h"
 
 #include "dinput_pad.h"
+#include "dinput_pad_virtual.h"
 #include "input_binding_sets.h"
 #include "input_bindings.h"
+#include "pad_binding_rows.hpp"
 #include "settings_store.h"
+#include "touch_runtime.h"
 #include "transient_controller_assignment.h"
 #include "x86rt.h"
 #include "xbox_defaults.h"
@@ -95,6 +98,15 @@ int input_bindings_read(uint32_t object, uint32_t row, uint32_t slot,
   *code = s->code;
   return 1;
 }
+void input_bindings_write(CPU *, uint32_t object, uint32_t row, uint32_t slot,
+                          uint32_t kind, uint32_t code) {
+  slots[object - 1u][row][slot] = (Slot){kind, code};
+}
+/* The touch controls' pad, while they are drawn. */
+static int touch_active;
+static int virtual_slot = -1;
+int x2::input::touch_runtime_active(void) { return touch_active; }
+int dinput_pad_virtual_slot(void) { return virtual_slot; }
 typedef struct {
   uint32_t row, slot, kind, code;
 } TestBindingWrite;
@@ -217,6 +229,25 @@ int main(void) {
     CHECK(slots[bank[row] + 2][17][INPUT_BINDING_ALT_SLOT].kind == 3);
     CHECK(slots[bank[row] + 2][17][INPUT_BINDING_ALT_SLOT].code == 0x1c);
   }
+
+  /* A player's own button reaches the sets a fight reads, not the menus'.
+     The drawn touch controls press the console's buttons, so a pad they feed
+     keeps that layout. */
+  x2::input::pad_binding_assign(settings.pad_profile[1], 4, 0x19);
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x19);
+  CHECK(slots[4 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x19);
+  CHECK(slots[12 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  CHECK(slots[2][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  touch_active = 1;
+  virtual_slot = 1;
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  touch_active = 0;
+  virtual_slot = -1;
+  settings.pad_profile[1] = {};
+  x2::input::player_input_sync(&cpu);
+  CHECK(slots[1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
 
   /* Moving a keyboard row swaps it with that player's prior keyboard row,
      so the player it left keeps a device and stays eligible. */

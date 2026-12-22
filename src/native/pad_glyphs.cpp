@@ -189,6 +189,8 @@ void x2_override_006281f0(CPU *C) {
  * out-pointer, which the original checks for and so does this.
  */
 
+static bool g_menu_set;
+
 /* The row's pad binding, in whichever slot holds it. 0 if it has none. */
 static int row_pad_binding(uint32_t object, uint32_t row, uint32_t *kind,
                            uint32_t *code) {
@@ -215,7 +217,13 @@ void x2_override_006294b0(CPU *C) {
   uint32_t out_kind = RD32(C->reg[kX86pEsp] + 0xcu);
   uint32_t out_code = RD32(C->reg[kX86pEsp] + 0x10u);
   uint32_t kind, code;
+  char why[128];
 
+  if (g_menu_set) {
+    const uint32_t menu =
+        input_bindings_object_at(INPUT_SET_MENU, why, (int)sizeof why);
+    object = menu ? menu : object;
+  }
   g_rows_asked++;
   if (!x2::native::prompt_glyphs_enabled() ||
       row >= x2::input::INPUT_BINDING_ROWS ||
@@ -240,6 +248,8 @@ x2_pad_glyphs_register_overrides(void) {
 }
 
 namespace x2::native {
+
+void pad_glyphs_name_menu_set(bool menus) { g_menu_set = menus; }
 
 void pad_glyphs_report(void) {
   static int done;

@@ -1,4 +1,6 @@
 #include "controller_assignment_rows.hpp"
+#include "dinput_pad_virtual.h"
+#include "seat_devices.hpp"
 #include "settings_store.h"
 #include "transient_controller_assignment.h"
 
@@ -54,6 +56,40 @@ int x2::input::transient_controller_move(unsigned, unsigned) { return 0; }
 void x2::input::transient_controller_clear_player(unsigned) {}
 int x2::config::settings_store_save(char *, int) { return 1; }
 
+/* The pads' joystick ids are their slots; the second is the port's own. */
+int dinput_pad_for_joystick_id(unsigned int joystick) {
+  return joystick < 2u ? static_cast<int>(joystick) : -1;
+}
+int dinput_pad_virtual_slot(void) { return 1; }
+
+/* A seat takes the pad pressed for it and steps through the free keyboards. */
+static void seats() {
+  x2::config::Settings settings{};
+  for (auto &assignment : settings.controller)
+    assignment.player = x2::config::kSettingsUnassigned;
+  for (auto &player : settings.keyboard_player)
+    player = x2::config::kSettingsUnassigned;
+  settings.keyboard_player[0] = 0;
+  settings.keyboard_player[2] = 1;
+  std::string why;
+  CHECK(x2::input::take_seat_controller(settings, 0, 0, &why));
+  CHECK(x2::input::seat_controller(settings, 0)->id == "stable-a");
+  CHECK(!x2::input::take_seat_controller(settings, 0, 1, &why));
+  CHECK(!x2::input::take_seat_controller(settings, 0, 7, &why));
+  CHECK(x2::input::release_seat_controller(settings, 0, &why));
+  CHECK(!x2::input::seat_controller(settings, 0));
+  /* Keyboard 3 is player 2's, so player 1 goes 1, 2, 4, 1; None joins them
+     once a controller is there to play with. */
+  for (const int next : {1, 3, 0}) {
+    CHECK(x2::input::step_seat_keyboard(settings, 0, 1, &why));
+    CHECK(settings_player_keyboard(&settings, 0) == next);
+    CHECK(settings_player_keyboard(&settings, 1) == 2);
+  }
+  CHECK(x2::input::take_seat_controller(settings, 0, 0, &why));
+  CHECK(x2::input::step_seat_keyboard(settings, 0, -1, &why));
+  CHECK(settings_player_keyboard(&settings, 0) == -1);
+}
+
 int main() {
   x2::config::Settings settings{};
   for (auto &assignment : settings.controller)
@@ -84,6 +120,9 @@ int main() {
   CHECK(!rows[1].transient_assignment);
   CHECK(rows[1].pad == 1);
   CHECK(rows[1].owner == -1);
+
+  transient_id[1] = nullptr;
+  seats();
 
   std::printf("test_controller_assignment_rows: %d checks passed\n", checks);
   return 0;

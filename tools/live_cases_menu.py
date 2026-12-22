@@ -14,6 +14,8 @@ from live_harness import Case
 from live_menu import (
     MAIN_MENU_LABELS,
     OPTIONS_MENU_LABELS,
+    key_to,
+    options_page,
     MenuTimeline,
     drag_between,
     keyboard_past_the_intro,
@@ -405,9 +407,22 @@ def case_menu_model(case: Case) -> None:
     options = open_options(case)
     (case.dir / "options.json").write_text(json.dumps(options, indent=1) + "\n")
     print("  options: %s" % row_labels(options))
-    case.check("the Options rows are its English labels in order",
+    case.check("Options lists its topics in order",
                row_labels(options) == OPTIONS_MENU_LABELS,
                str(row_labels(options)))
+    key_to(case, OPTIONS_MENU_LABELS[0])
+    options = read_menu(case)
+    start = options.get("focused_row", -1)
+    count = len(options.get("rows", []))
+    walked = walk_rows_by_key(case, options)
+    expected = [(start + i + 1) % count for i in range(count)] if count else []
+    case.check("Down visits the topics in the listed order",
+               start >= 0 and bool(walked) and walked == expected,
+               "focus went %s, listed order predicts %s" % (walked, expected))
+    case.shot("options")
+
+    options_page(case, "audio")
+    options = read_menu(case)
     by_label = {row["label"].lower(): row for row in options.get("rows", [])}
     volume = by_label.get("effects volume", {})
     case.check("a volume row carries left/right commands and its bar's level",
@@ -418,14 +433,7 @@ def case_menu_model(case: Case) -> None:
     case.check("a toggle row carries the value it shows",
                combat.get("value") in ("On", "Off"),
                "value %r" % combat.get("value"))
-    start = options.get("focused_row", -1)
-    count = len(options.get("rows", []))
-    walked = walk_rows_by_key(case, options)
-    expected = [(start + i + 1) % count for i in range(count)] if count else []
-    case.check("Down visits the Options rows in the listed order",
-               start >= 0 and bool(walked) and walked == expected,
-               "focus went %s, listed order predicts %s" % (walked, expected))
-    case.shot("options")
+    case.shot("options-audio")
 
 
 def case_options_back(case: Case) -> None:

@@ -41,8 +41,8 @@ scratch/run/live.json.
     tools/live_case.py pickup-models         # drops listed with their model state
                                               # (-unloadable: money models fail)
     tools/live_case.py native-resolution      # Native is the output size; 720p is not
-    tools/live_case.py options-rows           # the port's rows in the game's Options
-    tools/live_case.py options-pages          # Options' Controls and Key Bindings pages
+    tools/live_case.py options-rows           # the port's settings on Options' pages
+    tools/live_case.py options-pages          # a player's devices, keys and buttons in Options
     tools/live_case.py script-lines           # 4- and 12-statement /script run in order
 
 Every case prints PASS/FAIL evidence lines and exits 0 only on a full pass.

@@ -4,6 +4,7 @@
 #include "pad_glyphs.h"
 #include "prompt_glyphs.h"
 #include "prompt_labels.h"
+#include "retail_front_end.hpp"
 #include "runtime_cvars.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -51,6 +52,10 @@ int dinput_pad_uses_xbox_glyphs(int pad) { return pad == 1; }
 namespace x2::input {
 int player_input_pad_is_active_source(int pad) { return pad == active_pad; }
 } // namespace x2::input
+static uint32_t menu_up;
+uint32_t x2::retail::FrontEnd::active_menu_object(const CPU &) {
+  return menu_up;
+}
 static void guest_body_006281f0(CPU *c) {
   real_calls++;
   c->reg[kX86pEax] = 0x12345678u;
@@ -276,6 +281,23 @@ int main(int argc, char **argv) {
               "named by it (kind %u code 0x%02x)\n",
               kind, code);
       return 1;
+    }
+    /* A menu's prompt names the menu set, which a player's own buttons do not
+       reach. */
+    {
+      const uint32_t menu = mapped_base + 0x14000u;
+      WR32(mapped_base + CONTROLLER0_RVA + 12u * 4u, menu);
+      memset(guest_memory_pointer(menu + 0x18u), 0, 42u * 4u * 12u);
+      WR32(menu + 0x18u + (4u * 4u + ALT_SLOT) * 12u + 4u, 3u);
+      WR32(menu + 0x18u + (4u * 4u + ALT_SLOT) * 12u + 8u, 0x16u);
+      x2::native::pad_glyphs_name_menu_set(true);
+      const int named = reader_says(4u, &kind, &code, 0) && code == 0x16u;
+      x2::native::pad_glyphs_name_menu_set(false);
+      if (!named) {
+        fprintf(stderr, "pad glyph label: a menu prompt was not named by the "
+                        "menu set\n");
+        return 1;
+      }
     }
     active_pad = -1;
     if (!reader_says(4u, &kind, &code, 1) || kind != 1u || code != 0x1cu) {

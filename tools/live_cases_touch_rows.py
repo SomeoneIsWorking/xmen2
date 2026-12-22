@@ -10,10 +10,11 @@ import time
 from live_harness import Case
 from live_menu import (
     MAIN_MENU_LABELS,
+    OPTIONS_MENU_LABELS,
     drag_between,
     finger_tall,
+    focused_label,
     footer_button,
-    item_button,
     leave_to,
     menu_row,
     read_menu,
@@ -40,18 +41,18 @@ OPTIONS_PACKAGE = "menus/options.pkgb"
 MAIN_ROW_OPENS = {"new game": "popup", "load game": "popup",
                   "danger room": "popup", "review": "review",
                   "play online": "online"}
-OPTIONS_SETTINGS = ["effects volume", "music volume", "combat music",
-                    "view angle", "view cycle", "view follow", "view shake",
-                    "subtitles", "vibration"]
+AUDIO_SETTINGS = ["effects volume", "music volume", "combat music",
+                  "subtitles"]
 
 
 def case_touch_menu(case: Case) -> None:
     """A finger on the retail main and Options menus, the game's own screens.
 
     Every main row is a finger-tall area across its bar and each tap lands at
-    its edge, outside the game's own box; Options' settings are finger cards
-    in a column a drag scrolls, a tap on a toggle changes it and a tap or a
-    slide along a volume bar steps it toward the finger. Each tap is judged
+    its edge, outside the game's own box; Options' topics and settings are a
+    finger tall, a tap on a topic opens its page, a tap on a toggle changes it,
+    a tap or a slide along a volume bar steps it toward the finger, and a drag
+    scrolls a page longer than its panel. Each tap is judged
     by the game's own state as GET /menu reads it: the menu or popup it has
     open, a volume bar's level, a toggle's value text. The negative comes
     first, so a run where every tap "works" cannot pass.
@@ -108,17 +109,26 @@ def case_touch_menu(case: Case) -> None:
     (case.dir / "options.json").write_text(json.dumps(options, indent=1)
                                            + "\n")
     cards = setting_cards(options)
-    case.check("Options' first settings are finger-tall cards in a column",
-               list(cards) == OPTIONS_SETTINGS[:len(cards)]
-               and len(cards) >= 4
+    topics = {label: cards.get(label, {}) for label in OPTIONS_MENU_LABELS}
+    case.check("every Options topic is a finger tall",
+               all(card.get("fingers", 0.0) >= 1.0 - 1e-3
+                   for card in topics.values()),
+               str({label: card.get("fingers")
+                    for label, card in topics.items()}))
+    case.shot("options")
+    tap_point(case, topics["audio"].get("edge"))
+    time.sleep(1.0)
+    options = read_menu_items(case)
+    cards = {label: card for label, card in setting_cards(options).items()
+             if label not in topics}
+    case.check("a tap on Audio opened its page of finger-tall settings",
+               list(cards) == AUDIO_SETTINGS
+               and focused_label(options) in AUDIO_SETTINGS
                and all(card["fingers"] >= 1.0 - 1e-3 for card in cards.values())
                and all(a["tap"]["y"] < b["tap"]["y"] for a, b in
                        itertools.pairwise(cards.values())),
                str({label: card.get("fingers") for label, card in cards.items()}))
-    accept = item_button(options, menu_row(options, "accept"))
-    case.check("and Accept a finger tall across its bar", finger_tall(accept),
-               str(accept))
-    case.shot("options")
+    case.shot("options-audio")
 
     toggle = menu_row(options, "combat music")
     before = toggle.get("value")
@@ -152,23 +162,52 @@ def case_touch_menu(case: Case) -> None:
     time.sleep(1.0)
     case.shot("options-changed")
 
-    shown = list(cards.values())
-    drag_between(case, shown[-1]["tap"], shown[0]["tap"])
+    tap_point(case, topics["controls"].get("edge"))
+    time.sleep(1.0)
+    column = [card for label, card in
+              setting_cards(read_menu_items(case)).items()
+              if label not in topics]
+    drag_between(case, column[-1]["tap"], column[0]["tap"])
     time.sleep(1.5)
-    scrolled = setting_cards(read_menu_items(case))
-    case.check("a drag up scrolled the column to the last settings",
-               list(scrolled) == OPTIONS_SETTINGS[-len(scrolled):]
-               and "vibration" in scrolled,
-               str(list(scrolled)))
-    case.shot("options-scrolled")
     before = menu_row(read_menu(case), "vibration").get("value")
-    tap_point(case, scrolled.get("vibration", {}).get("edge"))
+    tap_point(case, setting_cards(read_menu_items(case))
+              .get("vibration", {}).get("edge"))
     after = wait_menu_row_change(case, "vibration", "value", before, 10)
-    case.check("and a tap on Vibration, scrolled into view, changed it",
+    case.check("a tap on Controls opened it, and one on Vibration, "
+               "scrolled into view, changed it",
                after.get("value") in ("On", "Off")
                and after.get("value") != before,
                "%r -> %r" % (before, after.get("value")))
+    column = [card for label, card in
+              setting_cards(read_menu_items(case)).items()
+              if label not in topics]
+    drag_between(case, column[0]["tap"], column[-1]["tap"])
+    time.sleep(1.5)
+    for label in ("player 1", "keys"):
+        tap_point(case, setting_cards(read_menu_items(case))
+                  .get(label, {}).get("tap"))
+        time.sleep(1.0)
+    shown = {label: card for label, card in
+             setting_cards(read_menu_items(case)).items() if label not in topics}
+    case.check("taps on Player 1 and Keys opened the player's keys",
+               "move forward" in shown, str(list(shown)))
+    column = list(shown.values())
+    drag_between(case, column[-1]["tap"], column[0]["tap"])
+    time.sleep(1.5)
+    scrolled = [label for label in setting_cards(read_menu_items(case))
+                if label not in topics]
+    case.check("a drag up scrolled the keys",
+               bool(scrolled) and "move forward" not in scrolled
+               and any(label not in shown for label in scrolled),
+               str(scrolled))
+    case.shot("options-scrolled")
 
+    for up in ("keys", "player 1", "controls"):
+        tap_footer_button(case, "$MENU_BACK")
+        time.sleep(1.0)
+        case.check("Back went up to %s" % up,
+                   focused_label(read_menu(case)) == up,
+                   focused_label(read_menu(case)))
     case.check("Back is a finger button and was tapped",
                tap_footer_button(case, "$MENU_BACK"),
                str(read_menu(case).get("touch_buttons")))

@@ -7,9 +7,9 @@
  *
  * The port's rows run commands of their own instead: the main menu's LAN
  * Join row `port_lan_join`, the online lobby's friend rows `port_friend_row`
- * (friend_code_rows.hpp), and every port row of Options and its pages
+ * (friend_code_rows.hpp), and every port row of Options
  * `port_option_next` / `port_option_prev`, which choose the row the menu
- * has focused (port_option_rows.hpp).
+ * has focused (options_screen.hpp).
  * After the retail registrar has completed, this override adds each through
  * the same registry vtable method the original function uses. The registry
  * copies command names, so each temporary guest-heap string is released.
@@ -19,7 +19,8 @@
 #include "options_menu.h"
 
 #include "friend_code_rows.hpp"
-#include "port_option_rows.hpp"
+#include "options_screen.hpp"
+#include "port_option_catalog.hpp"
 #include "retail_front_end.hpp"
 #include "retail_menu_model.hpp"
 
@@ -61,7 +62,7 @@ static void port_option_step_command(CPU *C) {
   const std::string name =
       item != 0u ? x2::menu::read_live_item_name(item) : std::string();
   if (const PortOptionRow *row = port_option_row_of_item(name)) {
-    port_option_choose(*C, *row, direction);
+    options_screen_choose(*C, menu, *row, direction);
   } else {
     x2_log_error("options menu: a port row command ran with \"%s\" focused, "
                  "which is no port row; nothing was changed.\n",

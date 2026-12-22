@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from live_menu import open_options, read_menu, wait_menu
+from live_menu import key_to, open_options, options_page, wait_menu
 
 
 def _require_x11_tools() -> None:
@@ -124,17 +124,11 @@ def case_live_resolution(case) -> None:
     case.check("active render starts at 800x600",
                _png_size(before) == (800, 600), str(_png_size(before)))
 
-    # The game's own Options, its Resolution row reached and stepped by key.
+    # Options' Video page, its Resolution row reached and stepped by key.
     wait_menu(case, "main", 120)
     open_options(case)
-    for _ in range(30):
-        menu = read_menu(case)
-        rows = menu.get("rows", [])
-        at = menu.get("focused_row", -1)
-        if 0 <= at < len(rows) and rows[at]["label"].lower() == "resolution":
-            break
-        case.http("/key?name=Down&hold=0.15")
-        time.sleep(0.6)
+    options_page(case, "video")
+    key_to(case, "resolution")
     case.shot("options")
     case.http("/key?name=Return&hold=0.15")
     time.sleep(3.0)

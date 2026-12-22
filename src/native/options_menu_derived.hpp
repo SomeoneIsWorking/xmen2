@@ -4,24 +4,23 @@
 #include <optional>
 #include <string>
 
-#include "port_option_rows.hpp"
 #include "xmlb_tree.hpp"
 
-/* The retail Options menu with the port's rows added, and its sub-pages
-   (plan #203), served by derived_menus.hpp in place of the install's
-   files. */
+/* Options (plan #218), made from the retail Options menu and served by
+   derived_menus.hpp in place of the install's file. */
 namespace x2::native {
 
-/* `retail`'s tree with one text item per Options row after Accept, chained
-   between Vibration and Accept for the pad, each running its row's step
-   commands. Options is stacked, so Back from a page it opens returns to
-   it. Nothing when `retail` is not the Options menu this expects. */
+/* `retail` reduced to its rails, title and footer, holding every row of
+   every page, each page's in one focus chain of its own: a game setting's
+   label and value items, a port row's text item running the row's step
+   commands. The screen (options_screen.hpp) shows one page at a time.
+   Nothing when `retail` is not the Options menu this expects. */
 std::optional<xmlb::Node> derive_options_menu(const xmlb::Node &retail,
                                               std::string *why);
-/* Options reduced to its title, footer and Accept, titled for `page`,
-   holding that page's rows chained from Accept. */
-std::optional<xmlb::Node> derive_options_page(const xmlb::Node &retail,
-                                              PortPage page, std::string *why);
+
+/* Options' package with the art the screen draws added. */
+std::optional<xmlb::Node> derive_options_package(const xmlb::Node &retail,
+                                                 std::string *why);
 
 } // namespace x2::native
 

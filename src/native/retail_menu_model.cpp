@@ -524,12 +524,25 @@ int RetailMenuModel::step(const MenuSnapshot &menu, int from,
  * The up/down order: from the start-active row (else the first navigable item
  * in slot order), up to the head of the chain or once round a loop, then down
  * until the chain ends or returns. Our ordering rule over the game's own step;
- * it does not depend on where the focus currently is.
+ * it does not depend on where in the chain the focus currently is. A menu with
+ * several chains (options_screen.hpp) is ordered by the one it is on.
  */
 void RetailMenuModel::order_rows(MenuSnapshot *menu) const {
+  order_chain(menu, -1);
+  const int focused = menu->focused;
+  if (focused >= 0 &&
+      menu->items[static_cast<std::size_t>(focused)].navigable &&
+      std::find(menu->rows.begin(), menu->rows.end(), focused) ==
+          menu->rows.end()) {
+    menu->rows.clear();
+    order_chain(menu, focused);
+  }
+}
+
+/* The chain through `anchor`, or through the start-active row for -1. */
+void RetailMenuModel::order_chain(MenuSnapshot *menu, int anchor) const {
   constexpr int kUp = 2;
   constexpr int kDown = 3;
-  int anchor = -1;
   for (std::size_t i = 0; i < menu->items.size() && anchor < 0; ++i) {
     if (menu->items[i].start_active() && menu->items[i].navigable) {
       anchor = static_cast<int>(i);

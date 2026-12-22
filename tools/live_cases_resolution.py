@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from live_harness import Case
-from live_menu import open_options, wait_menu
+from live_menu import open_options, options_page, read_menu, wait_menu
 
 PHONE = (2728, 1264)
 
@@ -70,8 +70,10 @@ def judge(case: Case, run: str, expected: tuple[int, int]) -> None:
 
 def options_shot(case: Case, run: str, size: tuple[int, int]) -> None:
     wait_menu(case, "main", 120)
-    menu = open_options(case)
+    open_options(case)
     time.sleep(1.5)
+    options_page(case, "video")
+    menu = read_menu(case)
     shot = case.shot(run + "-options")
     (case.dir.parent / ("%s-options.png" % run)).write_bytes(shot.read_bytes())
     value = next((r.get("value", "") for r in menu.get("rows", [])

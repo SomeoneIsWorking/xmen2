@@ -213,6 +213,18 @@ int parse_profile_binding(Settings *settings, const char *key,
   return 1;
 }
 
+int parse_pad_binding(Settings *settings, const char *key, const char *value) {
+  unsigned player, row, code;
+  char tail;
+  int n = sscanf(key, "input.pad%u.row%u%c", &player, &row, &tail);
+  if (n != 2 || player >= kSettingsPlayers || row >= kSettingsRows ||
+      !number(value, 0, kPadCodeMax, &code))
+    return 0;
+  settings->pad_profile[player].code[row] = (uint8_t)code;
+  settings->pad_profile[player].set[row] = 1;
+  return 1;
+}
+
 int parse_line(ParseState *state, char *line) {
   Settings *settings = &state->settings;
   char *eq = strchr(line, '=');
@@ -327,6 +339,8 @@ int parse_line(ParseState *state, char *line) {
   n = (unsigned)strlen("input.profile");
   if (strncmp(key, "input.profile", n) == 0)
     return parse_profile_binding(settings, key, value);
+  if (strncmp(key, "input.pad", strlen("input.pad")) == 0)
+    return parse_pad_binding(settings, key, value);
   return 0;
 }
 
@@ -539,6 +553,13 @@ int settings_save(const Settings *settings, const char *path, char *why,
       if (p->keyboard_set[row])
         fprintf(file, "input.profile%u.row%u=%u\n", profile, row,
                 p->keyboard[row]);
+    }
+  }
+  for (slot = 0; slot < kSettingsPlayers; slot++) {
+    const PadProfile *p = &settings->pad_profile[slot];
+    for (row = 0; row < kSettingsRows; row++) {
+      if (p->set[row])
+        fprintf(file, "input.pad%u.row%u=%u\n", slot, row, p->code[row]);
     }
   }
   if (fclose(file) != 0 || x2::native::host_replace(pending, path) != 0) {

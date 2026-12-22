@@ -3,8 +3,13 @@
 #include <SDL3/SDL.h>
 
 #include <mutex>
+#include <string>
 
+#include "binding_rows.h"
 #include "dinput_system.h"
+#include "pad_binding_rows.hpp"
+#include "pad_event_code.hpp"
+#include "seat_devices.hpp"
 #include "settings_store.h"
 #include "x2_log.h"
 
@@ -17,20 +22,32 @@ public:
     const std::lock_guard<std::mutex> hold(lock_);
     target_ = target;
     releasing_ = Release::None;
+    deadline_ = SDL_GetTicks() + kPadWaitSeconds * 1000u;
   }
 
   std::optional<CaptureTarget> target() {
     const std::lock_guard<std::mutex> hold(lock_);
+    expire();
     return target_;
+  }
+
+  unsigned seconds_left() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    const std::uint64_t now = SDL_GetTicks();
+    return now >= deadline_
+               ? 1u
+               : static_cast<unsigned>((deadline_ - now + 999u) / 1000u);
   }
 
   bool active() {
     const std::lock_guard<std::mutex> hold(lock_);
+    expire();
     return target_.has_value() || releasing_ != Release::None;
   }
 
   bool event(const SDL_Event &event) {
     const std::lock_guard<std::mutex> hold(lock_);
+    expire();
     if (releasing_ != Release::None) {
       if (released(event)) {
         releasing_ = Release::None;
@@ -39,6 +56,24 @@ public:
     }
     if (!target_) {
       return false;
+    }
+    if (target_->device != CaptureDevice::Keyboard) {
+      const auto pressed = pad_event_code(event);
+      if (pressed && target_->device == CaptureDevice::Seat) {
+        seat(event, *pressed);
+        return true;
+      }
+      if (pressed) {
+        button(*pressed);
+        return true;
+      }
+      if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat == 0) {
+        cancel(Release::Key, static_cast<unsigned>(event.key.scancode));
+        return true;
+      }
+      if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        return true; /* A button the game has no code for. */
+      }
     }
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat == 0) {
       key(event);
@@ -53,7 +88,18 @@ public:
   }
 
 private:
-  enum class Release { None, Key, Mouse, Finger, Pad };
+  enum class Release { None, Key, Mouse, Finger, Pad, PadCode };
+
+  /* A controller wait nobody answered. */
+  void expire() {
+    if (target_ && target_->device != CaptureDevice::Keyboard &&
+        SDL_GetTicks() >= deadline_) {
+      target_.reset();
+      x2_log_info("BINDING CAPTURE: no button in %u seconds; nothing was "
+                  "changed.\n",
+                  kPadWaitSeconds);
+    }
+  }
 
   static bool input(const SDL_Event &event) {
     switch (event.type) {
@@ -68,6 +114,7 @@ private:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
       return true;
     default:
       return false;
@@ -86,6 +133,8 @@ private:
     case Release::Pad:
       return event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
              event.gbutton.button == code_;
+    case Release::PadCode:
+      return pad_event_released(event, code_);
     case Release::None:
       return true;
     }
@@ -127,6 +176,49 @@ private:
                 target.profile + 1u, target.row, dik);
   }
 
+  void button(std::uint32_t code) {
+    const CaptureTarget target = *target_;
+    target_.reset();
+    releasing_ = Release::PadCode;
+    code_ = code;
+    x2::config::Settings *settings = x2::config::settings_store();
+    x2::config::PadProfile &profile = settings->pad_profile[target.profile];
+    const x2::config::PadProfile before = profile;
+    pad_binding_assign(profile, target.row, code);
+    char why[256] = "";
+    if (!x2::config::settings_store_save(why, static_cast<int>(sizeof why))) {
+      profile = before;
+      x2_log_error("BINDING CAPTURE: player %u's controller row %u was not "
+                   "saved: %s.\n",
+                   target.profile + 1u, target.row, why);
+      return;
+    }
+    x2_log_info("BINDING CAPTURE: player %u's controller row %u is now pad "
+                "code 0x%02x.\n",
+                target.profile + 1u, target.row, code);
+  }
+
+  void seat(const SDL_Event &event, std::uint32_t code) {
+    /* An event of either kind names its joystick. */
+    const std::uint32_t joystick = event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION
+                                       ? event.gaxis.which
+                                       : event.gbutton.which;
+    const unsigned player = target_->profile;
+    std::string why;
+    if (!take_seat_controller(*x2::config::settings_store(), player, joystick,
+                              &why)) {
+      x2_log_info("BINDING CAPTURE: player %u did not take the controller: "
+                  "%s.\n",
+                  player + 1u, why.c_str());
+      return;
+    }
+    target_.reset();
+    releasing_ = Release::PadCode;
+    code_ = code;
+    x2_log_info("BINDING CAPTURE: player %u holds the controller it pressed.\n",
+                player + 1u);
+  }
+
   void cancel(Release release, unsigned code) {
     target_.reset();
     releasing_ = release;
@@ -138,6 +230,7 @@ private:
   std::optional<CaptureTarget> target_;
   Release releasing_ = Release::None;
   unsigned code_ = 0u;
+  std::uint64_t deadline_ = 0u;
 };
 
 BindingCapture g_capture;
@@ -149,6 +242,8 @@ void binding_capture_begin(CaptureTarget target) { g_capture.begin(target); }
 std::optional<CaptureTarget> binding_capture_target() {
   return g_capture.target();
 }
+
+unsigned binding_capture_seconds_left() { return g_capture.seconds_left(); }
 
 bool binding_capture_active() { return g_capture.active(); }
 

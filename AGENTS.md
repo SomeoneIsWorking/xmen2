@@ -305,18 +305,22 @@ the resulting ordinary scene packets. `DetailedShadow` is dead persisted
 configuration, not a renderer switch or an exposed retail control. The separate
 native enhancement keeps generic packet classification/matrices in
 `src/gpu/shadow_policy`, sampleable resources/pass lifetime in `gpu_shadow`, and
-its Video toggle in settings/RmlUi. It reconstructs skinned world positions from
+its toggle on Options' Video page. It reconstructs skinned world positions from
 the exact VS output and runs before aspect-fit composition and RmlUi. It does not
 claim the title's monster-spawner `shadow` or power-effect `no_shadow` metadata
 is authored caster policy; that future seam belongs at Alchemy scene traversal.
 
-The shipped settings UI uses the exact pinned RmlUi revision and maintained
-SDL3/SDL_GPU backends named in `CMakeLists.txt`. Exact stylesheet provenance is
-recorded in `docs/prior-art.md` and the adapted asset itself. The UI uses an
-opaque window and dimmed backdrop because the SDL_GPU backend renders its
-compositor-only blur and shadow effects incorrectly. Keyboard mappings belong
-to four reusable profiles; players reference profiles, while controllers are
-assigned by persistent identity and always use the canonical Xbox/PS2 layout.
+Settings are pages of the game's own Options (`src/native/options_screen.*`,
+rows in `port_option_catalog.*`), drawn with the game's art and font; a new
+setting is a row of a page there. RmlUi, at the revision and with the
+maintained SDL3/SDL_GPU backends named in `CMakeLists.txt`, draws only the
+port's own dialogs such as the bug report. Exact stylesheet provenance is
+recorded in `docs/prior-art.md` and the adapted asset itself; its windows are
+opaque because the SDL_GPU backend renders its compositor-only blur and shadow
+effects incorrectly. Keyboard mappings belong to four reusable profiles that
+players reference. A controller is assigned by persistent identity, and its
+player's own buttons change the fighting sets only: menus always use the
+canonical Xbox/PS2 layout, and their prompts name it.
 
 `tools/check_structure.py` is the normal mechanical boundary: new host source
 files are capped at 1,200 lines and the listed legacy files are frozen at their

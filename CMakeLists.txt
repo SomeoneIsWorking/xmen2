@@ -863,11 +863,23 @@ add_executable(test_player_input tests/test_player_input.cpp
                src/input/player_input.cpp src/input/player_participation_policy.cpp
                src/config/settings.cpp src/config/hud_settings.cpp src/config/input_assignments.cpp
                src/config/boot_mode.cpp
+               src/input/pad_binding_rows.cpp
                src/native/input_binding_sets.cpp
                src/native/xbox_defaults.cpp)
 target_include_directories(test_player_input PRIVATE src/runtime/x86_abi src/native
                                                    src/config src/input)
 add_test(NAME player_input COMMAND test_player_input)
+
+add_executable(test_pad_bindings tests/test_pad_bindings.cpp
+               src/input/pad_binding_rows.cpp src/input/pad_event_code.cpp
+               src/config/settings.cpp src/config/hud_settings.cpp src/config/input_assignments.cpp
+               src/config/boot_mode.cpp
+               src/native/xbox_defaults.cpp)
+target_include_directories(test_pad_bindings PRIVATE src/native src/config src/input)
+target_compile_definitions(test_pad_bindings PRIVATE
+    X2_TEST_PAD_SETTINGS_PATH="${CMAKE_BINARY_DIR}/test-pad-settings.conf")
+target_link_libraries(test_pad_bindings PRIVATE ${X2_SDL})
+add_test(NAME pad_bindings COMMAND test_pad_bindings)
 
 add_executable(test_player_participation_policy
                tests/test_player_participation_policy.cpp
@@ -911,6 +923,7 @@ add_test(NAME transient_controller_assignment
 add_executable(test_controller_assignment_rows
                tests/test_controller_assignment_rows.cpp
                src/input/controller_assignment_rows.cpp
+               src/input/seat_devices.cpp
                src/config/input_assignments.cpp)
 target_include_directories(test_controller_assignment_rows PRIVATE
                            src/input src/native src/config)
@@ -1467,6 +1480,21 @@ target_include_directories(test_options_menu PRIVATE src/runtime/x86_abi src/nat
 target_compile_definitions(test_options_menu PRIVATE X86_NATIVE)
 target_link_libraries(test_options_menu PRIVATE pthread)
 add_test(NAME options_menu COMMAND test_options_menu)
+
+add_executable(test_options_catalog tests/test_options_catalog.cpp
+    src/native/port_option_catalog.cpp src/native/options_menu_derived.cpp
+    src/native/xmlb_tree.cpp src/native/xbox_defaults.cpp
+    src/input/binding_rows.cpp src/input/pad_binding_rows.cpp)
+target_include_directories(test_options_catalog PRIVATE
+    src/runtime/x86_abi src/native src/input src/config src/presentation)
+add_test(NAME options_catalog COMMAND test_options_catalog)
+
+add_executable(test_options_screen_layout tests/test_options_screen_layout.cpp
+    src/input/options_screen_layout.cpp src/input/pad_picture_layout.cpp
+    src/input/touch_cards.cpp)
+target_include_directories(test_options_screen_layout PRIVATE
+    src/input src/native src/presentation)
+add_test(NAME options_screen_layout COMMAND test_options_screen_layout)
 
 add_executable(test_options_menu_no_advanced
     tests/test_options_menu_no_advanced.cpp src/native/options_menu_no_advanced.cpp
@@ -2050,6 +2078,11 @@ set(X2_NATIVE_SOURCES
     src/native/prompt_tokens.cpp
     src/native/ui_transform.cpp
     src/input/binding_capture.cpp
+    src/input/pad_binding_rows.cpp
+    src/input/seat_devices.cpp
+    src/input/pad_picture_layout.cpp
+    src/input/pad_binding_labels.cpp
+    src/input/pad_event_code.cpp
     src/input/binding_rows.cpp
     src/input/controller_assignment_rows.cpp
     src/input/controller_hotplug.cpp
@@ -2171,8 +2204,9 @@ set(X2_NATIVE_SOURCES
     src/native/automap_touch.cpp
     src/native/page_touch.cpp
     src/native/text_entry_input.cpp
-    src/native/options_touch.cpp
-    src/native/options_port_column.cpp
+    src/native/options_screen.cpp
+    src/native/options_screen_art.cpp
+    src/native/options_volume_bar.cpp
     src/native/team_touch.cpp
     src/native/popup_touch_drawn.cpp
     src/native/menu_item_tap.cpp
@@ -2207,7 +2241,7 @@ set(X2_NATIVE_SOURCES
     src/input/text_touch_layout.cpp
     src/input/automap_touch_layout.cpp
     src/input/page_touch_layout.cpp
-    src/input/options_touch_layout.cpp
+    src/input/options_screen_layout.cpp
     src/input/team_touch_layout.cpp
     src/input/native_touch_menus.cpp
     src/input/touch_inject.cpp
@@ -2313,6 +2347,7 @@ set(X2_NATIVE_SOURCES
     src/native/lobby_friend_cards.cpp
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
+    src/native/port_option_catalog.cpp
     src/native/xmlb_tree.cpp
     src/native/reportbox.cpp
     src/native/security.cpp

@@ -547,18 +547,21 @@ selection. The native pixels themselves are covered by S004.
 Gap: the retained PC action corresponding to Xbox White / Use Energy Pack is
 not yet joined by sufficient PC-and-console evidence, so it remains omitted.
 The entire preset and source policy also retain S006's physical-hardware gap.
+Left and right trigger share one axis, so holding both reads as neither
+([issue 219](issues/0219-controller-buttons-could-not-be-rebound.md)).
 
 ### S008 — Port settings and bindings in retail Options: partial
 
-Observed subset: every port setting is a row of the game's own Options or
-of its two pages, Controls (four keyboards and six controller slots, each
-assigned to a player) and Key Bindings (the keyboard's 42 rows and Restore All
-Defaults), derived from Options and opened from its rows; Back returns to
-Options. A binding's Change waits for the next key, with the game's input held
-neutral meanwhile; Escape cancels, Delete unbinds, Left restores the game's
-key. `tools/live_case.py options-pages` passed 18/18 on 2026-11-12: Keyboard 2
-assigned to Player 1 and saved, Move Forward captured as T, saved as
-`input.profile0.row0`, cancelled and restored, by keyboard and mouse. The
+Observed subset: Options is one screen of topics and pages (plan #218): Audio,
+Video, Camera, HUD, Controls and Gameplay hold the game's settings and the
+port's, and Controls leads to each player's keyboard, controller, keys (42
+rows) and controller buttons. A binding waits for the next press with the
+game's input held neutral; Escape cancels, Left restores, Delete unbinds a
+key. A player's buttons reach the fighting sets and not the menus: with Jump on
+LB in `act2/jungle/jungle1` LB lifts the hero and Y does not. The game's own
+settings are saved as they change and Back keeps them. Shown by keyboard,
+mouse, virtual controller and touch (`tools/live_case.py options-pages`,
+`options-rows`, `touch-menu`). The
 RmlUi settings overlay, F2, the pause menu's Port Settings row and the touch
 gear are deleted. Pure tests cover ownership, migration, source switching,
 reconnect, and slot reuse. Resolution
@@ -575,11 +578,7 @@ always is. Native is the output surface's pixel size where the window is the
 display (Android, desktop borderless/fullscreen) and the window's size in a
 desktop window (`render_size.h`; `tools/live_case.py native-resolution`).
 Where the host's window is the display there is no Window mode row and a
-resolution change never resizes the window. Resolution, window mode,
-shadows, HUD sizes, touch controls, extraction revive and boot mode are rows
-of the retail Options screen on the right of its panel, reached by keyboard,
-pad, mouse and touch; Advanced Options is gone (plan #203,
-`tools/live_case.py options-rows`). One
+resolution change never resizes the window. Advanced Options is gone. One
 owner now answers "display size in pixels" for the ladder, GetDeviceCaps and
 the D3D8 legality pass. The visible
 800x600 -> 1280x720 case passed 8/8 and directly matched the live menu geometry
@@ -591,8 +590,8 @@ including exact D3D device dimensions, persisted retail Resolution bytes, and
 a same-profile warm capture at 3840x2160.
 
 Gap: fullscreen transitions and real-controller identity/hotplug require
-hardware/user validation, and the Controls page has not been driven with a
-real second controller plugged in.
+hardware/user validation, and Controls has not been driven with a real
+controller.
 
 Extraction Revive is an Options row (`gameplay.extraction_revive`: Off, Free
 full restore, Paid revive); see S024.

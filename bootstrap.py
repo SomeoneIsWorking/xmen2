@@ -36,7 +36,7 @@ SHARED_REPOS = (
                "135ffb7d5169b4380c044f4015ba6a8b78b382e2",
                "include/alchemy/input/controller.hpp"),
     SharedRepo("port-assets", "https://github.com/SomeoneIsWorking/port-assets.git",
-               "9a8020d35f0d99a26f48127cf5a83df62178bb94", "sets"),
+               "b4ffd81589d48f8a3dea427697dc1117194c64eb", "sets"),
     SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
                "9b48caa4ee3da8ac8b47fa1e5c625b8b1455143d", "tools/android_port.py"),
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",

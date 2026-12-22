@@ -110,6 +110,23 @@ void line(guest::GuestCall &call, std::uint32_t item, std::uint32_t box,
                  guest::float_bits(scale), align, colour, text, 0xffffffffu});
 }
 
+void fitted_line(guest::GuestCall &call, std::uint32_t host,
+                 const input::SceneBox &area, std::string_view text,
+                 std::uint32_t align, std::uint32_t colour) {
+  const std::uint32_t box = RD32(host + menu_item::kTextBox);
+  const guest::GuestBlock out(kLineBytes);
+  if (box == 0u || !out || text.empty()) {
+    return;
+  }
+  const float scale = row_scale([&](float s) {
+    return wrap(call, box, out.address(), text, area.width(), s);
+  });
+  if (!wrap(call, box, out.address(), text, area.width(), scale)) {
+    cut_with_ellipsis(out.address());
+  }
+  line(call, host, box, area, scale, align, colour, out.address());
+}
+
 void label_and_value(guest::GuestCall &call, std::uint32_t host,
                      std::uint32_t self, const input::SceneBox &card,
                      std::string_view label, std::string_view value,
