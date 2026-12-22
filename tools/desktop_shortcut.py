@@ -2,11 +2,13 @@
 """Install the per-machine X-Men Legends II shortcut (never committed).
 
     desktop_shortcut.py local          menu and Desktop entry here, on the newest native build
-    desktop_shortcut.py ally           player install in ~/Games/xmen2/ on `ssh ally`, with its entries
+    desktop_shortcut.py ally           player install on `ssh ally`, with its entries: where the game's
+                                       install-path.txt there says it is, else ~/Games/xmen2/
     desktop_shortcut.py launch         what the local entry runs: build/native/x2native, built only if absent
 
 The ally install is the release AppImage (build it with tools/appimage_container.py) and a copy
-of the configured PC install; the AppImage finds the game through its own install-path.txt.
+of the configured PC install; the AppImage finds the game through its own install-path.txt. An
+install that is already there keeps its place and its game files.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ NATIVE = ROOT / "build" / "native" / "x2native"
 ENTRY_ID = "xmen2-port"
 CONFIG = Path.home() / ".config" / "xmen2"
 HOST = "ally"
-REMOTE_HOME = "Games/xmen2"  # relative to the remote home
+REMOTE_HOME = "Games/xmen2"  # a first install, relative to the remote home
 STEAM_NAME = "X-Men Legends II"
 STEAM_SHORTCUT = ROOT.parent.parent / "shared" / "re-harness" / "tools" / "steam_shortcut.py"
 
@@ -73,32 +75,41 @@ def ssh(command: str) -> None:
     subprocess.run(["ssh", HOST, command], check=True)
 
 
+def remote_install() -> str | None:
+    """The folder of the install already on the ally, from the path its game reads."""
+    found = subprocess.run(
+        ["ssh", HOST, 'g=$(cat ~/.config/xmen2/install-path.txt) && [ -f "$g/XMen2.exe" ] && dirname "$g"'],
+        text=True, capture_output=True)
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
 def install_ally() -> None:
     if not APPIMAGE.is_file():
         refuse(f"{APPIMAGE} is missing; build it with tools/appimage_container.py")
-    install = configured_install()
     if subprocess.run(["ssh", "-o", "ConnectTimeout=5", HOST, "true"]).returncode != 0:
         refuse(f"{HOST} does not answer")
-    ssh(f"mkdir -p ~/{REMOTE_HOME}/game ~/.config/xmen2 ~/.local/share/applications "
-        "~/.local/share/icons/hicolor/scalable/apps")
-    subprocess.run(["rsync", "-a", "--delete", f"{install}/", f"{HOST}:{REMOTE_HOME}/game/"], check=True)
-    subprocess.run(["rsync", "-a", str(APPIMAGE), f"{HOST}:{REMOTE_HOME}/{APPIMAGE.name}"], check=True)
+    ssh("mkdir -p ~/.config/xmen2 ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps")
+    folder = remote_install()
+    if folder is None:
+        home = subprocess.run(["ssh", HOST, 'printf %s "$HOME"'], text=True, capture_output=True,
+                              check=True).stdout
+        folder = f"{home}/{REMOTE_HOME}"
+        ssh(f"mkdir -p {shlex.quote(folder + '/game')}")
+        subprocess.run(["rsync", "-a", f"{configured_install()}/", f"{HOST}:{folder}/game/"], check=True)
+        ssh(f"printf '%s\\n' {shlex.quote(folder + '/game')} > ~/.config/xmen2/install-path.txt")
+    program = f"{folder}/{APPIMAGE.name}"
+    subprocess.run(["rsync", "-a", str(APPIMAGE), f"{HOST}:{program}"], check=True)
     subprocess.run(["rsync", "-a", str(ICON),
                     f"{HOST}:.local/share/icons/hicolor/scalable/apps/{ENTRY_ID}.svg"], check=True)
-    # The remote home is filled in on the ally, which owns that path.
-    text = entry(f"@HOME@/Games/xmen2/{APPIMAGE.name}")
     script = (
-        'set -eu; g="$HOME/Games/xmen2"; '
-        'printf "%s\\n" "$g/game" > ~/.config/xmen2/install-path.txt; '
-        f'e={shlex.quote(text)}; e=$(printf "%s" "$e" | sed "s#@HOME@#$HOME#"); '
+        f'set -eu; e={shlex.quote(entry(program))}; '
         'for d in ~/.local/share/applications ~/Desktop; do '
         f'[ -d "$d" ] || continue; printf "%s" "$e" > "$d/{ENTRY_ID}.desktop"; '
         f'chmod 755 "$d/{ENTRY_ID}.desktop"; echo "desktop_shortcut: wrote {HOST}:$d/{ENTRY_ID}.desktop"; done')
     ssh(script)
     # game mode lists it through a Steam shortcut, added while the ally's Steam runs
-    home = subprocess.run(["ssh", HOST, 'printf %s "$HOME"'], text=True, capture_output=True, check=True).stdout
     steam = subprocess.run([sys.executable, "-I", str(STEAM_SHORTCUT), "--host", HOST, "add", "--name", STEAM_NAME,
-                            "--exe", f"{home}/{REMOTE_HOME}/{APPIMAGE.name}"], text=True, capture_output=True)
+                            "--exe", program], text=True, capture_output=True)
     print(f"desktop_shortcut: Steam shortcut {STEAM_NAME}" if steam.returncode == 0
           else f"desktop_shortcut: no Steam shortcut: {steam.stderr.strip()}")
 
