@@ -1380,6 +1380,11 @@ target_include_directories(test_box_cull PRIVATE src/native)
 target_link_libraries(test_box_cull PRIVATE x86port_runtime)
 add_test(NAME box_cull COMMAND test_box_cull)
 
+add_executable(test_automap_mesh tests/test_automap_mesh.cpp
+               src/native/automap_mesh.cpp)
+target_include_directories(test_automap_mesh PRIVATE src/native)
+target_link_libraries(test_automap_mesh PRIVATE x86port_runtime)
+add_test(NAME automap_mesh COMMAND test_automap_mesh)
 add_executable(test_sweep_trace tests/test_sweep_trace.cpp
                src/native/sweep_trace.cpp)
 target_include_directories(test_sweep_trace PRIVATE src/native)
@@ -2054,6 +2059,8 @@ set(X2_NATIVE_SOURCES
     src/native/ig_matrix_invert.cpp
     src/native/ig_matrix_invert_override.cpp
     src/native/vec3_override.cpp
+    src/native/automap_mesh.cpp
+    src/native/automap_mesh_override.cpp
     src/native/sweep_trace.cpp
     src/native/sweep_trace_override.cpp
     src/native/x86_engine_jit_diag.cpp

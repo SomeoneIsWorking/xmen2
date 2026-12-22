@@ -130,6 +130,14 @@ lucent::cvar::Var<bool> g_collision_sweep{"collision.sweep", true};
 lucent::cvar::Var<bool> g_collision_sweep_verify{"collision.sweep_verify",
                                                  false};
 
+/* on: native override for the vertices of the game's map (XMen2.exe
+ * 0x0059fa70), automap_mesh.cpp. off restores full guest JIT execution. */
+lucent::cvar::Var<bool> g_automap_mesh{"automap.mesh", true};
+
+/* on: build every map natively beside the guest's body and abort on any
+ * vertex that differs. off in normal play. */
+lucent::cvar::Var<bool> g_automap_mesh_verify{"automap.mesh_verify", false};
+
 /* on: native override for the per-frame audio channel poll (XMen2.exe
  * 0x00594500). off restores full guest JIT execution of the 24-channel
  * completion sweep. */
@@ -377,6 +385,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_vec3_verify);
   lucent::cvar::register_var(g_collision_sweep);
   lucent::cvar::register_var(g_collision_sweep_verify);
+  lucent::cvar::register_var(g_automap_mesh);
+  lucent::cvar::register_var(g_automap_mesh_verify);
   lucent::cvar::register_var(g_audio_channel_poll);
   lucent::cvar::register_var(g_audio_channel_poll_verify);
   lucent::cvar::register_var(g_native_fmv);
