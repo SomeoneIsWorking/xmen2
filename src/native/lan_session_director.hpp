@@ -50,6 +50,7 @@ struct ScriptAction {
     StartWhenReady,
     LeaveToMainMenu,
     ResetHostInfo,
+    OfferPlayOnline,
     AwaitListedGame,
     ReadyUp,
     AwaitGameStart

@@ -1,5 +1,6 @@
 #include "lan_session_director.hpp"
 
+#include "continue_runtime.h"
 #include "guest_call.hpp"
 #include "retail_front_end.hpp"
 #include "retail_net_session.hpp"
@@ -75,6 +76,8 @@ const char *kind_name(Kind kind) {
     return "leave";
   case Kind::ResetHostInfo:
     return "host-info";
+  case Kind::OfferPlayOnline:
+    return "offer-online";
   case Kind::AwaitListedGame:
     return "browse";
   case Kind::ReadyUp:
@@ -93,6 +96,7 @@ std::vector<ScriptAction> host_script() {
       {Kind::ResetHostInfo, "", ""},
       /* Play Online hands the pressing controller to the session; a queued
          openmenu leaves the lobby with no local controller to seat. */
+      {Kind::OfferPlayOnline, "", ""},
       {Kind::Press, "label_option09", "online"},
       {Kind::Press, "text_ready", "campaign_lobby"},
       {Kind::Press, "text_hostgame", "game_options"},
@@ -257,6 +261,12 @@ bool SessionDirector::step(const CPU &cpu, double now) {
   case Kind::ResetHostInfo:
     retail::NetSession(cpu).reset_host_info();
     return true;
+  case Kind::OfferPlayOnline: {
+    CPU call = cpu;
+    native::main_menu_offer_online(&call,
+                                   retail::FrontEnd::active_menu_object(cpu));
+    return true;
+  }
   case Kind::AwaitListedGame:
     return retail::NetSession(cpu).joinable_listed_games() != 0u;
   case Kind::ReadyUp:

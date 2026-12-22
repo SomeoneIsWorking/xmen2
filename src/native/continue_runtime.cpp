@@ -65,6 +65,7 @@ static char g_latest_leaf[x2::save::kSaveLeafCapacity];
 static int g_strings_ready;
 static int g_latest_ready;
 static int g_continue_command_armed;
+static bool g_online_offered;
 static int g_boot_load_pending;
 static x2::save::ContinueTransaction g_transaction;
 
@@ -249,8 +250,10 @@ static void apply_menu_plan(const CPU *source, uint32_t menu, int has_save) {
     g_original_commands_ready = 1;
   }
 
-  x2::save::continue_menu_plan(has_save && g_continue_command != 0u,
-                               join_label != NULL, &plan);
+  /* The shipped rows, which end in Play Online, are a menu's with neither. */
+  x2::save::continue_menu_plan(!g_online_offered && has_save &&
+                                   g_continue_command != 0u,
+                               !g_online_offered && join_label != NULL, &plan);
   g_continue_command_armed = plan.show_last_row;
   for (row = 0; row < x2::save::kMainMenuRows; row++) {
     WR32(item[row] + ITEM_COMMAND, row_command(plan.command_source[row]));
@@ -273,6 +276,11 @@ void main_menu_refresh(CPU *cpu, uint32_t menu) {
     return;
   apply_menu_plan(cpu, menu, catalog_for_show());
 }
+
+void main_menu_offer_online(CPU *cpu, uint32_t menu) {
+  g_online_offered = true;
+  main_menu_refresh(cpu, menu);
+}
 } // namespace x2::native
 
 void x2_override_005c9260(CPU *C) {
@@ -280,6 +288,7 @@ void x2_override_005c9260(CPU *C) {
   int has_save;
   int boot_continue = x2::native::boot_mode_runtime_continue_leaf() != NULL;
 
+  g_online_offered = false;
   x2::save::continue_transaction_reader_result(&g_transaction, 0);
   x2::native::autosave_runtime_menu_show();
   x2::save::save_trace_menu_open();
