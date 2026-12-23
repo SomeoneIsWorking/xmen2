@@ -244,7 +244,9 @@ void dsound_mixer_open_device(void) {
    */
   const char *driver =
       config_override_get(x2::config::ConfigOverride::SdlAudioDriver);
-  const int want_sdl = driver && !strcmp(driver, "dummy");
+  /* "disk" writes the samples to a file instead: silent too. */
+  const int want_sdl =
+      driver && (!strcmp(driver, "dummy") || !strcmp(driver, "disk"));
   if (win32_sdl_windows_hidden() && !want_sdl) {
     x2_log_error("DSOUND: --no-window, so no host playback device is "
                  "opened -- using the timed SILENT device. Play cursors "

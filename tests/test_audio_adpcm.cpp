@@ -8,8 +8,11 @@
 #include "guest_memory.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
+#include "xmen2_symbols.hpp"
 
 #include "platform_mman.h"
+#include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -179,6 +182,74 @@ static void test_stereo(void) {
   }
 }
 
+/* Combat music: two stereo tracks take turns every 8192 frames of one ADPCM
+   stream. Encodes two that way, reads it as the game's music streams do, and
+   listens for the clicks between the pieces. */
+static double track_sound(int track, int frame, int side) {
+  const double hertz = track == 0 ? 220.0 : 330.0;
+  const double level = side == 0 ? 9000.0 : 6000.0;
+  const double lift = track == 0 ? 2500.0 : -2500.0;
+  return lift + (level * sin(6.283185307 * hertz * frame / 22050.0));
+}
+
+static unsigned encode_nibble(int want, int *pred, int *idx) {
+  unsigned best = 0;
+  long best_error = LONG_MAX;
+  for (unsigned n = 0; n < 16u; n++) {
+    int p = *pred, i = *idx;
+    const long error = labs((long)ref_decode_nibble(n, &p, &i) - want);
+    if (error < best_error) {
+      best_error = error;
+      best = n;
+    }
+  }
+  ref_decode_nibble(best, pred, idx);
+  return best;
+}
+
+static double worst_step(const int16_t *sound, int frames) {
+  double worst = 0.0;
+  for (int i = 64; i < frames; i++) {
+    const double bend =
+        sound[i * 2] - (2.0 * sound[(i - 1) * 2]) + sound[(i - 2) * 2];
+    worst = fmax(worst, fabs(bend));
+  }
+  return worst;
+}
+
+static void test_two_tracks(void) {
+  enum { PIECE = 8192, READS = 3, FRAMES = PIECE * READS };
+  const uint32_t music_file =
+      x2::symbols::xmen2::g_MusicFiles + (3u * 0x28u) + 0x18u;
+  const uint32_t codes_at = ARENA + 0x50000u, sound_at = ARENA + 0x60000u;
+  static int16_t tracks[2][FRAMES * 2];
+  int pred[2] = {0, 0}, idx[2] = {0, 0};
+  for (uint32_t i = 0; i < 16u; i += 4u)
+    WR32(music_file + i, 0u);
+  for (int read = 0; read < READS; read++) {
+    for (int i = 0; i < PIECE * 2; i++) {
+      const int track = i / PIECE, frame = (read * PIECE) + (i % PIECE);
+      const unsigned left =
+          encode_nibble((int)track_sound(track, frame, 0), &pred[0], &idx[0]);
+      const unsigned right =
+          encode_nibble((int)track_sound(track, frame, 1), &pred[1], &idx[1]);
+      WR8(codes_at + (uint32_t)i, (uint8_t)(left | (right << 4)));
+    }
+    call_override(x2::native::override_00616880, sound_at, codes_at, PIECE * 2,
+                  music_file);
+    for (int track = 0; track < 2; track++)
+      guest_memory_read(sound_at + (uint32_t)(track * PIECE * 4),
+                        &tracks[track][read * PIECE * 2], PIECE * 4);
+  }
+  for (int track = 0; track < 2; track++) {
+    const double worst = worst_step(tracks[track], FRAMES);
+    if (worst > 900.0) {
+      fprintf(stderr, "track %d clicks: a bend of %.0f\n", track, worst);
+      failures++;
+    }
+  }
+}
+
 /* The step index is guest memory: outside the table it reads the table's
    nearest end, never what lies beside it. */
 static void test_step_index_outside_table(void) {
@@ -200,13 +271,17 @@ int main(void) {
   if (guest_memory_init() != 0 ||
       guest_memory_map_fixed(ARENA, ARENA_SIZE,
                              x2::native::kProtRead | x2::native::kProtWrite) !=
-          0) {
+          0 ||
+      guest_memory_map_fixed(
+          x2::symbols::xmen2::g_MusicFiles & ~0xffffu, 0x10000u,
+          x2::native::kProtRead | x2::native::kProtWrite) != 0) {
     fprintf(stderr, "could not map the test arena\n");
     return 1;
   }
 
   test_mono();
   test_stereo();
+  test_two_tracks();
   test_step_index_outside_table();
 
   if (!native_stubs_registered("XMen2.exe", 0x00616770u) ||

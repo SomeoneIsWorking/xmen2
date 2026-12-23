@@ -1331,9 +1331,11 @@ target_include_directories(test_frame_limiter_wait PRIVATE src/native)
 add_test(NAME frame_limiter_wait COMMAND test_frame_limiter_wait)
 
 add_executable(test_audio_adpcm tests/test_audio_adpcm.cpp
-               src/native/audio_adpcm.cpp src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
+               src/native/audio_adpcm.cpp src/audio/track_join.cpp
+               src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
                tests/native_stubs.cpp)
-target_include_directories(test_audio_adpcm PRIVATE src/native src/runtime/x86_abi)
+target_include_directories(test_audio_adpcm PRIVATE src/native src/audio src/runtime/x86_abi)
+target_link_libraries(test_audio_adpcm PRIVATE x2_symbols)
 target_compile_definitions(test_audio_adpcm PRIVATE X86_NATIVE)
 add_test(NAME audio_adpcm COMMAND test_audio_adpcm)
 
@@ -2374,6 +2376,7 @@ set(X2_NATIVE_SOURCES
     src/native/dsound_mixer.cpp
     src/audio/mix_limiter.cpp
     src/audio/movie_audio.cpp
+    src/audio/track_join.cpp
     src/media/fmv_audio_decode.cpp
     src/media/fmv_decoder_drain.cpp
     src/media/fmv_player.cpp

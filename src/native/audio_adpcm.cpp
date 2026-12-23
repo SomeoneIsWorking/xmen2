@@ -14,13 +14,21 @@
  * two loops at ~6% of in-game guest wall time. These overrides run the decode
  * as native code instead. `audio.adpcm_verify` (audio_adpcm_verify.cpp) is the
  * differential gate against the guest's own body.
+ *
+ * Combat music holds two tracks in one such stream, which leaves a click where
+ * they change over; its pieces are mended here (issue #247).
  */
 #include "audio_adpcm.h"
 
+#include "guest_memory.h"
+#include "track_join.h"
 #include "x86rt_native.h"
+#include "xmen2_symbols.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <span>
 
 namespace x2::native {
 
@@ -60,6 +68,50 @@ void decode_stereo(uint32_t out, uint32_t in, int32_t frames,
     WR16(out + (uint32_t)(i * 4), (uint16_t)predictor[0]);
     ima_adpcm_step(byte >> 4, &predictor[1], &step_index[1]);
     WR16(out + (uint32_t)(i * 4 + 2), (uint16_t)predictor[1]);
+  }
+}
+
+/* ---- the two tracks of combat music ----------------------------------- */
+
+/* A music file's record in the game holds its decoder's predictors. */
+constexpr uint32_t kMusicFiles = 32;
+constexpr uint32_t kMusicFileBytes = 0x28;
+constexpr uint32_t kMusicFilePredictors = 0x18;
+constexpr size_t kPieceFrames = 8192;
+
+/* The last two frames of each track, for every file the game can have open. */
+using TrackEnds = std::array<std::array<audio::StereoFrame, 2>, 2>;
+std::array<TrackEnds, kMusicFiles> g_track_ends;
+
+/* A music file of one track is read a piece at a time, one of two tracks two
+   pieces at a time (MusicStream_Fill). */
+void mend_two_tracks(uint32_t out, uint32_t in, int32_t frames,
+                     uint32_t predictors, bool from_start) {
+  const uint32_t place =
+      predictors - symbols::xmen2::g_MusicFiles - kMusicFilePredictors;
+  if (place >= kMusicFiles * kMusicFileBytes ||
+      frames <= static_cast<int32_t>(kPieceFrames)) {
+    return;
+  }
+  TrackEnds &ends = g_track_ends[place / kMusicFileBytes];
+  if (from_start) {
+    ends = {};
+  }
+  const auto count = static_cast<size_t>(frames);
+  const std::span<audio::StereoFrame> sound{
+      guest_memory_as<audio::StereoFrame>(out), count};
+  const std::span<const uint8_t> codes{guest_memory_as<uint8_t>(in), count};
+  for (size_t track = 0; track < ends.size(); ++track) {
+    const size_t at = track * kPieceFrames;
+    const size_t length = std::min(kPieceFrames, count - at);
+    const auto piece = sound.subspan(at, length);
+    /* The file's first piece has no other track before it. */
+    if (track != 0 || !from_start) {
+      audio::mend_track_join(ends[track], piece, codes.subspan(at, length));
+    }
+    if (length >= 2) {
+      ends[track] = {piece[length - 2], piece[length - 1]};
+    }
   }
 }
 
@@ -137,13 +189,18 @@ void override_00616880(CPU *C) {
   audio_adpcm_verify_or_abort(C, 0x00616880u, out,
                               frames > 0 ? (uint32_t)frames * 4u : 0u, pp, ip,
                               pred0, idx0, predictor, step_index, 2);
+  mend_two_tracks(out, in, frames, pp,
+                  pred0[0] == 0 && pred0[1] == 0 && idx0[0] == 0 &&
+                      idx0[1] == 0);
 
   C->reg[kX86pEsp] += 4u;
 }
 
 __attribute__((constructor)) static void audio_adpcm_register_overrides(void) {
-  x86_register_override("XMen2.exe", 0x00616770u, override_00616770);
-  x86_register_override("XMen2.exe", 0x00616880u, override_00616880);
+  x86_register_override("XMen2.exe", symbols::xmen2::ImaAdpcm_DecodeMono,
+                        override_00616770);
+  x86_register_override("XMen2.exe", symbols::xmen2::ImaAdpcm_DecodeStereo,
+                        override_00616880);
 }
 
 } // namespace x2::native
