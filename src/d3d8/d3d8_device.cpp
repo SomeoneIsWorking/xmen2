@@ -24,6 +24,7 @@
 #include "d3d8_host.h"
 #include "d3d8_lightlog.h"
 #include "d3d8_live_resolution.h"
+#include "d3d8_pixel_shader.h"
 #include "d3d8_resource.h"
 #include "d3d8_state.h"
 #include "d3d8_stateblock.h"
@@ -1082,32 +1083,48 @@ static void dev_GetVertexShaderFunction(D3D8Object *self, CPU *C) {
  * implements exactly that, so answering D3D_OK is faithful and the draw path
  * built from the state mirror is what the engine asked for.
  *
- * A NON-ZERO handle is refused, and the refusal is the important half. No
- * handle can exist -- CreatePixelShader is not implemented, and it will report
- * itself by name if the engine ever calls it. So a non-zero handle arriving
- * here means either a shader was created by something this host does not know
- * about, or the argument is wrong. Recording it and carrying on would leave
- * the fixed-function path drawing in place of a shader, which is the failure
- * this project keeps writing down: output that cannot be attributed, because
- * nothing said it was missing.
+ * A non-zero handle is one of the programs d3d8_pixel_shader.h knows, which
+ * d3d8_texture_stage.cpp lowers. Any other value is refused: binding nothing
+ * would draw the fixed-function result in a shader's place, unsaid.
  */
 static void dev_SetPixelShader(D3D8Object *self, CPU *C) {
   uint32_t handle = d3d8_arg(C, 0);
   (void)self;
-  if (handle) {
-    x2_log_error(
-        "d3d8: SetPixelShader(0x%08x) -- this host has never created a "
-        "pixel shader, so that handle cannot be one of its.\n"
-        "  There is no ps.1.x translator here; CreatePixelShader "
-        "reports itself by name and is the work item.\n"
-        "  Refusing rather than binding nothing, which would draw the "
-        "fixed-function result in a shader's place.\n",
-        handle);
+  if (handle &&
+      x2::d3d8::d3d8_ps_program(handle) == x2::d3d8::PixelProgram::None) {
+    x2_log_error("d3d8: SetPixelShader(0x%08x) names no live pixel shader; "
+                 "refused.\n",
+                 handle);
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
-  g_dev.state.pixel_shader = 0;
+  g_dev.state.pixel_shader = handle;
   d3d8_ret(C, D3D_OK);
+}
+
+static void dev_CreatePixelShader(D3D8Object *self, CPU *C) {
+  const uint32_t *code =
+      (const uint32_t *)d3d8_guest_ptr(d3d8_arg(C, 0), "pixel shader bytecode");
+  uint32_t *out = (uint32_t *)d3d8_guest_ptr(d3d8_arg(C, 1), "shader handle");
+  uint32_t handle;
+  (void)self;
+  if (!code || !out) {
+    d3d8_ret(C, D3DERR_INVALIDCALL);
+    return;
+  }
+  handle = x2::d3d8::d3d8_ps_create(code);
+  *out = handle;
+  d3d8_ret(C, handle ? D3D_OK : D3DERR_INVALIDCALL);
+}
+
+static void dev_DeletePixelShader(D3D8Object *self, CPU *C) {
+  uint32_t handle = d3d8_arg(C, 0);
+  (void)self;
+  const int deleted = x2::d3d8::d3d8_ps_delete(handle);
+  if (deleted && g_dev.state.pixel_shader == handle &&
+      x2::d3d8::d3d8_ps_program(handle) == x2::d3d8::PixelProgram::None)
+    g_dev.state.pixel_shader = 0;
+  d3d8_ret(C, deleted ? D3D_OK : D3DERR_INVALIDCALL);
 }
 
 /* ---- the gamma ramp ---------------------------------------------------- */
@@ -1455,10 +1472,10 @@ static const D3D8MethodFn g_impl[] = {
     NULL,                               /* 84 GetStreamSource */
     x2::d3d8::d3d8_dev_SetIndices,      /* 85 */
     NULL,                               /* 86 GetIndices */
-    NULL,                               /* 87 CreatePixelShader */
+    dev_CreatePixelShader,              /* 87 */
     dev_SetPixelShader,                 /* 88 */
     dev_GetPixelShader,                 /* 89 */
-    NULL,                               /* 90 DeletePixelShader */
+    dev_DeletePixelShader,              /* 90 */
     NULL,                               /* 91 SetPixelShaderConstant */
     NULL,                               /* 92 GetPixelShaderConstant */
     NULL,                               /* 93 GetPixelShaderFunction */

@@ -35,7 +35,7 @@ layout(set = 2, binding = 3) uniform sampler2DShadow shadow_map;
 
 layout(set = 3, binding = 0) uniform PixelState {
     uint  texture_op;      /* 0 none, 1 modulate, 2 select-arg1, 3 add,
-                              4 select-arg2 */
+                              4 select-arg2, 5 add-glossed (stage 1) */
     uint  alpha_test;
     float alpha_ref;
     uint  is_cube;         /* sample texcube with v_dir instead of tex0/v_uv */
@@ -168,7 +168,9 @@ void main()
         vec4 ca2 = combiner_arg(fs.stage1_color_arg2, v_color, c, t1);
         vec4 aa1 = combiner_arg(fs.stage1_alpha_arg1, v_color, c, t1);
         vec4 aa2 = combiner_arg(fs.stage1_alpha_arg2, v_color, c, t1);
-        c.rgb = combine(fs.stage1_color_op, ca1, ca2).rgb;
+        c.rgb = fs.stage1_color_op == 5u                /* ADD_GLOSSED */
+                    ? c.rgb + t.rgb * t1.rgb
+                    : combine(fs.stage1_color_op, ca1, ca2).rgb;
         c.a = combine(fs.stage1_alpha_op, aa1, aa2).a;
     }
     c.rgb *= shadow_visibility();

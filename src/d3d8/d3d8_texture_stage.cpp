@@ -2,6 +2,7 @@
 #include "../native/x2_log.h"
 #include "d3d8_com.h"
 #include "d3d8_drawcall.h"
+#include "d3d8_pixel_shader.h"
 #include "d3d8_resource.h"
 
 #include <stdio.h>
@@ -72,42 +73,110 @@ int d3d8_texture_arg(uint32_t value, const char *what) {
   }
 }
 
+/* What a second texture is sampled with, from the stage that holds it: a
+   camera-space normal through that stage's matrix, and its filters. */
+static int lower_sampling(const D3D8State *state, unsigned stage,
+                          GpuTexture texture, GpuDraw *draw) {
+  static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0,
+                                     0, 0, 1, 0, 0, 0, 0, 1};
+  const auto *const at = state->stage[stage];
+  const uint32_t tci = at[D3DTSS_TEXCOORDINDEX].value;
+  const uint32_t ttf = at[D3DTSS_TEXTURETRANSFORMFLAGS].value;
+  const float *matrix;
+
+  if ((ttf != 0u && ttf != 2u) || (tci & 0xffff0000u) != 0x00010000u) {
+    x2_log_error("d3d8: stage %u asks TEXTURETRANSFORMFLAGS 0x%x and "
+                 "TEXCOORDINDEX 0x%x; only CAMERASPACENORMAL with a disabled "
+                 "or COUNT2 transform is implemented there. Draw refused.\n",
+                 stage, ttf, tci);
+    return 0;
+  }
+  draw->texture1 = texture;
+  draw->texgen1 = GPU_TEXGEN_CAMERA_NORMAL;
+  draw->texture_transform1 = (int)ttf;
+  matrix = state->transform_set[D3DTS_TEXTURE0 + stage]
+               ? state->transform[D3DTS_TEXTURE0 + stage].m
+               : identity;
+  memcpy(draw->texture_matrix1, matrix, sizeof draw->texture_matrix1);
+  d3d8_worldview_transform(state, draw->worldview);
+  draw->texture_clamp1 = at[D3DTSS_ADDRESSU].value == 3;
+  draw->texture_point1 = at[D3DTSS_MAGFILTER].value == 1;
+  draw->texture_min_filter1 =
+      at[D3DTSS_MINFILTER].set ? (int)at[D3DTSS_MINFILTER].value : 1;
+  draw->texture_max_anisotropy1 =
+      at[D3DTSS_MAXANISOTROPY].set ? (int)at[D3DTSS_MAXANISOTROPY].value : 1;
+  draw->texture_mip1 =
+      at[D3DTSS_MIPFILTER].set ? (int)at[D3DTSS_MIPFILTER].value : 0;
+  if (at[D3DTSS_MIPMAPLODBIAS].set) {
+    uint32_t bits = at[D3DTSS_MIPMAPLODBIAS].value;
+    memcpy(&draw->texture_lod_bias1, &bits, sizeof bits);
+  }
+  if (draw->texture_mip1 < 0 || draw->texture_mip1 > 2) {
+    x2_log_error("d3d8: stage %u MIPFILTER %d is not NONE, POINT, "
+                 "or LINEAR; draw refused.\n",
+                 stage, draw->texture_mip1);
+    return 0;
+  }
+  if (draw->texture_min_filter1 < 1 || draw->texture_min_filter1 > 3) {
+    x2_log_error("d3d8: stage %u MINFILTER %d is not POINT, LINEAR, "
+                 "or ANISOTROPIC; draw refused.\n",
+                 stage, draw->texture_min_filter1);
+    return 0;
+  }
+  return 1;
+}
+
+/* A bound pixel shader replaces every stage's operation. */
+static int lower_program(const D3D8State *state, PixelProgram program,
+                         GpuDraw *draw) {
+  const bool textured = program == PixelProgram::GlossOnTexture;
+  const unsigned reflection = textured ? 2u : 1u;
+  const GpuTexture texture =
+      d3d8_texture_stage_resolve(reflection, state->texture[reflection]);
+
+  draw->texop = textured ? GPU_TEXOP_MODULATE : GPU_TEXOP_NONE;
+  draw->alpha_op = draw->texop;
+  draw->color_arg1 = draw->alpha_arg1 = GPU_TA_TEXTURE;
+  draw->color_arg2 = draw->alpha_arg2 = GPU_TA_DIFFUSE;
+  if (textured && state->texture[1] != state->texture[0]) {
+    static int told;
+    if (!told++)
+      x2_log_error("d3d8: a reflection's gloss map is not its base texture; "
+                   "the base's colours are used as its gloss. Reported "
+                   "once.\n");
+  }
+  if (!texture)
+    return 1;
+  draw->texop1 = GPU_TEXOP_ADD_GLOSSED;
+  draw->alpha_op1 = GPU_TEXOP_SELECT_ARG2;
+  draw->alpha_arg2_1 = GPU_TA_CURRENT;
+  return lower_sampling(state, reflection, texture, draw);
+}
+
 int d3d8_texture_stage1_lower(const D3D8State *state, GpuTexture texture,
                               GpuDraw *draw) {
   uint32_t op = state->stage[1][D3DTSS_COLOROP].set
                     ? state->stage[1][D3DTSS_COLOROP].value
                     : D3DTOP_DISABLE;
-  uint32_t tci, ttf, alpha_op;
-  const float *matrix;
+  uint32_t alpha_op;
   unsigned stage;
-  static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0,
-                                     0, 0, 1, 0, 0, 0, 0, 1};
+  const PixelProgram program = d3d8_ps_program(state->pixel_shader);
+
+  if (program != PixelProgram::None)
+    return lower_program(state, program, draw);
 
   /* As at stage 0, an enabled operation that requires TEXTURE while no
      texture is bound preserves CURRENT. Alchemy leaves this stale state on
      ordinary packets; only a bound stage-1 texture makes it a second pass. */
   if (op != D3DTOP_DISABLE && texture) {
-    tci = state->stage[1][D3DTSS_TEXCOORDINDEX].value;
-    ttf = state->stage[1][D3DTSS_TEXTURETRANSFORMFLAGS].value;
     alpha_op = state->stage[1][D3DTSS_ALPHAOP].value;
-    if (op != D3DTOP_MODULATE || alpha_op != D3DTOP_MODULATE ||
-        ((ttf & 0xffu) != 0u && (ttf & 0xffu) != 2u) || (ttf & ~0xffu) != 0u) {
-      x2_log_error("d3d8: stage 1 asks COLOROP %u, ALPHAOP %u, "
-                   "TEXTURETRANSFORMFLAGS 0x%x; only the observed "
-                   "MODULATE/MODULATE with disabled or COUNT2 "
-                   "texture transform is implemented. "
+    if (op != D3DTOP_MODULATE || alpha_op != D3DTOP_MODULATE) {
+      x2_log_error("d3d8: stage 1 asks COLOROP %u, ALPHAOP %u; only the "
+                   "observed MODULATE/MODULATE is implemented. "
                    "Draw refused.\n",
-                   op, alpha_op, ttf);
+                   op, alpha_op);
       return 0;
     }
-    if ((tci & 0xffff0000u) != 0x00010000u) {
-      x2_log_error("d3d8: stage 1 needs a bound 2D texture and "
-                   "CAMERASPACENORMAL coordinates (got texture %u, "
-                   "TEXCOORDINDEX 0x%x). Draw refused.\n",
-                   texture, tci);
-      return 0;
-    }
-    draw->texture1 = texture;
     draw->texop1 = GPU_TEXOP_MODULATE;
     draw->alpha_op1 = GPU_TEXOP_MODULATE;
     draw->color_arg1_1 = d3d8_texture_arg(
@@ -121,42 +190,8 @@ int d3d8_texture_stage1_lower(const D3D8State *state, GpuTexture texture,
     if (draw->color_arg1_1 < 0 || draw->color_arg2_1 < 0 ||
         draw->alpha_arg1_1 < 0 || draw->alpha_arg2_1 < 0)
       return 0;
-    draw->texgen1 = GPU_TEXGEN_CAMERA_NORMAL;
-    draw->texture_transform1 = (int)(ttf & 0xffu);
-    matrix = state->transform_set[D3DTS_TEXTURE0 + 1]
-                 ? state->transform[D3DTS_TEXTURE0 + 1].m
-                 : identity;
-    memcpy(draw->texture_matrix1, matrix, sizeof draw->texture_matrix1);
-    d3d8_worldview_transform(state, draw->worldview);
-    draw->texture_clamp1 = state->stage[1][D3DTSS_ADDRESSU].value == 3;
-    draw->texture_point1 = state->stage[1][D3DTSS_MAGFILTER].value == 1;
-    draw->texture_min_filter1 =
-        state->stage[1][D3DTSS_MINFILTER].set
-            ? (int)state->stage[1][D3DTSS_MINFILTER].value
-            : 1;
-    draw->texture_max_anisotropy1 =
-        state->stage[1][D3DTSS_MAXANISOTROPY].set
-            ? (int)state->stage[1][D3DTSS_MAXANISOTROPY].value
-            : 1;
-    draw->texture_mip1 = state->stage[1][D3DTSS_MIPFILTER].set
-                             ? (int)state->stage[1][D3DTSS_MIPFILTER].value
-                             : 0;
-    if (state->stage[1][D3DTSS_MIPMAPLODBIAS].set) {
-      uint32_t bits = state->stage[1][D3DTSS_MIPMAPLODBIAS].value;
-      memcpy(&draw->texture_lod_bias1, &bits, sizeof bits);
-    }
-    if (draw->texture_mip1 < 0 || draw->texture_mip1 > 2) {
-      x2_log_error("d3d8: stage 1 MIPFILTER %d is not NONE, POINT, "
-                   "or LINEAR; draw refused.\n",
-                   draw->texture_mip1);
+    if (!lower_sampling(state, 1, texture, draw))
       return 0;
-    }
-    if (draw->texture_min_filter1 < 1 || draw->texture_min_filter1 > 3) {
-      x2_log_error("d3d8: stage 1 MINFILTER %d is not POINT, LINEAR, "
-                   "or ANISOTROPIC; draw refused.\n",
-                   draw->texture_min_filter1);
-      return 0;
-    }
   }
 
   for (stage = 2; stage < D3D8_MAX_STAGES; stage++)

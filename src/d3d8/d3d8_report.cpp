@@ -18,6 +18,7 @@
 #include "d3d8_gamma_selftest.h"
 #include "d3d8_host.h"
 #include "d3d8_light_selftest.h"
+#include "d3d8_pixel_shader_selftest.h"
 #include "d3d8_resource.h"
 #include "d3d8_screen_space_test.h"
 #include "d3d8_selftest_call.h"
@@ -775,95 +776,6 @@ static int lighting_selftest(void) {
 }
 
 /*
- * The pixel-shader handle, driven through the real device vtable.
- *
- * The engine's first call is `SetPixelShader(0)` -- MEASURED, not assumed: the
- * unimplemented-method report prints the pushed arguments, and this is what it
- * printed. Handle 0 is D3D8 for "no pixel shader, use the fixed-function
- * pipeline", which this backend implements, so answering it is faithful.
- *
- * A NON-ZERO handle is the case that must not quietly pass. Nothing here can
- * create one -- CreatePixelShader is unimplemented, so a handle cannot exist --
- * and if a shader ever were bound, the fixed-function draw path would silently
- * render something the engine did not ask for. The test that matters is
- * therefore the refusal, and that the refusal leaves the state alone.
- *
- * Needs no GPU and no game: it is entirely about the handle and the stack.
- */
-static int pixel_shader_selftest(void) {
-  D3D8Object *dev;
-  uint32_t args[1], out, hr;
-  int fails = 0;
-
-  x2_log_info(
-      "\n=== d3d8 pixel-shader selftest: through the device vtable ===\n");
-  d3d8_device_install();
-  dev = d3d8_object_new(D3D8_IF_IDirect3DDevice8, NULL);
-  if (!dev) {
-    x2_log_info("d3d8 ps selftest: FAILED -- no device object.\n");
-    return 1;
-  }
-  out = guest_malloc(4);
-
-  args[0] = 0;
-  hr = x2::d3d8::d3d8_selftest_call(dev, 88, args, 1); /* SetPixelShader(0) */
-  if (hr != D3D_OK) {
-    x2_log_info("d3d8 ps selftest: FAILED -- SetPixelShader(0) returned "
-                "0x%08x, not D3D_OK. Handle 0 IS the fixed-function "
-                "pipeline.\n",
-                hr);
-    fails++;
-  }
-
-  WR32(out, 0xA5A5A5A5u);
-  args[0] = out;
-  hr = x2::d3d8::d3d8_selftest_call(dev, 89, args, 1); /* GetPixelShader */
-  if (hr != D3D_OK || RD32(out) != 0) {
-    x2_log_info("d3d8 ps selftest: FAILED -- GetPixelShader returned 0x%08x "
-                "and wrote 0x%08x; expected D3D_OK and 0.\n",
-                hr, RD32(out));
-    fails++;
-  }
-
-  args[0] = 0xDEADBEEFu;
-  hr = x2::d3d8::d3d8_selftest_call(dev, 88, args, 1); /* no such handle */
-  if (hr != D3DERR_INVALIDCALL) {
-    x2_log_info("d3d8 ps selftest: FAILED -- SetPixelShader(0xdeadbeef) "
-                "returned 0x%08x. A handle this host never created must be "
-                "REFUSED, or the fixed-function path would draw in place of a "
-                "shader nobody would see was missing.\n",
-                hr);
-    fails++;
-  }
-
-  WR32(out, 0xA5A5A5A5u);
-  args[0] = out;
-  x2::d3d8::d3d8_selftest_call(dev, 89, args, 1);
-  if (RD32(out) != 0) {
-    x2_log_info("d3d8 ps selftest: FAILED -- the refused handle 0x%08x was "
-                "recorded anyway.\n",
-                RD32(out));
-    fails++;
-  }
-
-  args[0] = 0;
-  hr = x2::d3d8::d3d8_selftest_call(dev, 89, args, 1); /* Get with NULL */
-  if (hr != D3DERR_INVALIDCALL) {
-    x2_log_info("d3d8 ps selftest: FAILED -- GetPixelShader(NULL) returned "
-                "0x%08x, not D3DERR_INVALIDCALL.\n",
-                hr);
-    fails++;
-  }
-
-  x2_log_info(
-      "d3d8 ps selftest: %s\n",
-      fails ? "FAILED"
-            : "PASSED -- handle 0 selects the fixed-function pipeline, and a "
-              "handle this host never created is refused");
-  return fails;
-}
-
-/*
  * IDirect3DDevice8::GetDirect3D -- hand the engine back the object that made
  * this device, with a reference of its own.
  *
@@ -1412,7 +1324,7 @@ int x2::d3d8::d3d8_host_selftest(void) {
   fails += x2::native::dsound_selftest();
   fails += d3d8_com_selftest();
   fails += caps_selftest();
-  fails += pixel_shader_selftest();
+  fails += x2::d3d8::d3d8_pixel_shader_selftest();
   fails += d3d8_vs_selftest();
   fails += d3d8_constants_probe_selftest();
   fails += x2::d3d8::d3d8_light_selftest();

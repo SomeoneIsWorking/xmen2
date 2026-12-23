@@ -114,6 +114,33 @@ int gpu_multistage_selftest(void) {
   }
 
   {
+    /* A reflection through a gloss map: base + base * half. */
+    static const uint32_t gloss[2] = {0xff406080u, 0xff406080u};
+    static const uint32_t half[2] = {0xff808080u, 0xff808080u};
+    draw.texop = GPU_TEXOP_MODULATE;
+    draw.color_arg1 = draw.alpha_arg1 = GPU_TA_TEXTURE;
+    draw.color_arg2 = draw.alpha_arg2 = GPU_TA_DIFFUSE;
+    draw.texop1 = GPU_TEXOP_ADD_GLOSSED;
+    draw.alpha_op1 = GPU_TEXOP_SELECT_ARG2;
+    if (!gpu_texture_upload(base, 0, gloss, sizeof gloss) ||
+        !gpu_texture_upload(detail, 0, half, sizeof half) ||
+        !gpu_offscreen_begin(TEST_SIZE, TEST_SIZE, 0, 0, 1, 1) ||
+        !gpu_draw(&draw) || !gpu_offscreen_read(pixels, sizeof pixels)) {
+      x2_log_info("%s", "gpu multistage selftest: FAILED -- the glossed "
+                        "reflection did not run");
+      fails++;
+    }
+    gpu_offscreen_end();
+    got = pixels[(TEST_SIZE / 2) * TEST_SIZE + TEST_SIZE / 2];
+    if (got != 0xff6090c0u) {
+      x2_log_info("gpu multistage selftest: FAILED -- the glossed reflection "
+                  "is 0x%08x, expected 0xff6090c0.\n",
+                  got);
+      fails++;
+    }
+  }
+
+  {
     static const struct Vertex mip_quad[6] = {
         {0, 0, 0.5f, 1, 0, 0, 1, 0, 0},
         {TEST_SIZE, 0, 0.5f, 1, 0, 0, 1, 64, 0},

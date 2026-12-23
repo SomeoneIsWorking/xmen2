@@ -2485,6 +2485,7 @@ set(X2_NATIVE_SOURCES
     src/d3d8/d3d8_resource.cpp
     src/d3d8/d3d8_texture_layout.cpp
     src/d3d8/d3d8_texture_luma.cpp
+    src/d3d8/d3d8_pixel_shader.cpp
     src/d3d8/d3d8_texture_stage.cpp
     src/d3d8/d3d8_vertex_layout.cpp
     src/d3d8/d3d8_frame_material.cpp
@@ -2505,6 +2506,7 @@ set(X2_NATIVE_SOURCES
     src/d3d8/d3d8_binding_selftest.cpp
     src/d3d8/d3d8_selftest_call.cpp
     src/d3d8/d3d8_gamma_selftest.cpp
+    src/d3d8/d3d8_pixel_shader_selftest.cpp
     src/d3d8/d3d8_vs_gpu_selftest.cpp
     src/d3d8/d3d8_light_selftest.cpp
     src/d3d8/d3d8_host_report.cpp

@@ -111,7 +111,10 @@ typedef enum {
   /* SELECTARG2. Not a curiosity: 1,070 draws a run pick arg2, and where
      arg2 is the texture factor the draw needs NO texture at all -- which is
      how a sky dome of position-only vertices gets its colour. */
-  GPU_TEXOP_SELECT_ARG2 = 4
+  GPU_TEXOP_SELECT_ARG2 = 4,
+  /* Stage 1's colour only: CURRENT plus this texture times stage 0's. The
+     game's gloss-mapped reflections (d3d8_pixel_shader.h). */
+  GPU_TEXOP_ADD_GLOSSED = 5
 } GpuTexOp;
 
 /*
