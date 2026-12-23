@@ -114,6 +114,11 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   before, 25.8-26.1 M after, and 45.6-46.9 M per fight frame before, 41.7-44.3 M after; by the ARM
   estimate 14.7-16.7 M of guest code per fight frame to 13.4-13.5 M, and 7.4-7.9 M to 6.1-6.3 M idle.
   `gfx.particles_verify` matched 65,536 answers with the guest's.
+- **Ribbon trails** (`trail_ribbon.cpp`, decomp `docs/notes/trails.md`). Every trail is built again on
+  every frame, up to 174 vertices, each through about ten calls. Native: on x64 the trail's body, the
+  vertex writer and the vector functions took 310,000-400,000 instructions per fight frame before; after,
+  the trail takes 15,000-45,000 and other callers of the same functions 110,000. By the ARM estimate the
+  body alone was 260,000 of 6.1 M. `gfx.trails_verify` matched 524,288 vertices with the guest's.
 - **Float values between instructions on ARM64** (x86port `7163582`). The translator read every x87
   operand from the guest's register file and wrote every result back. It keeps them in D8-D15 across a
   run of instructions now. Counted under qemu-aarch64 on the fight's 600 most-run blocks, 72% of its

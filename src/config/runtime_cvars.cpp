@@ -137,6 +137,14 @@ lucent::cvar::Var<bool> g_gfx_particles{"gfx.particles", true};
  * byte that differs. off in normal play. */
 lucent::cvar::Var<bool> g_gfx_particles_verify{"gfx.particles_verify", false};
 
+/* on: a native override for the ribbon a trail draws, trail_ribbon.cpp. off
+ * restores full guest JIT execution. */
+lucent::cvar::Var<bool> g_gfx_trails{"gfx.trails", true};
+
+/* on: let the guest's body draw and abort on any vertex the native one would
+ * have made different. off in normal play. */
+lucent::cvar::Var<bool> g_gfx_trails_verify{"gfx.trails_verify", false};
+
 /* on: native overrides for the step of libIGSg's animation decoder and its
  * question for the poses around a time, enbaya_decoder.cpp. off restores full
  * guest JIT execution. */
@@ -415,6 +423,8 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_math_animation_verify);
   lucent::cvar::register_var(g_gfx_particles);
   lucent::cvar::register_var(g_gfx_particles_verify);
+  lucent::cvar::register_var(g_gfx_trails);
+  lucent::cvar::register_var(g_gfx_trails_verify);
   lucent::cvar::register_var(g_animation_decoder);
   lucent::cvar::register_var(g_animation_decoder_verify);
   lucent::cvar::register_var(g_collision_sweep);

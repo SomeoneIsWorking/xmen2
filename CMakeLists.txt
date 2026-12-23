@@ -1398,6 +1398,12 @@ add_executable(test_point_sprites tests/test_point_sprites.cpp
 target_include_directories(test_point_sprites PRIVATE src/native)
 target_link_libraries(test_point_sprites PRIVATE x86port_runtime)
 add_test(NAME point_sprites COMMAND test_point_sprites)
+
+add_executable(test_trail_ribbon tests/test_trail_ribbon.cpp
+               src/native/trail_ribbon.cpp)
+target_include_directories(test_trail_ribbon PRIVATE src/native)
+target_link_libraries(test_trail_ribbon PRIVATE x86port_runtime)
+add_test(NAME trail_ribbon COMMAND test_trail_ribbon)
 add_executable(test_sweep_trace tests/test_sweep_trace.cpp
                src/native/sweep_trace.cpp)
 target_include_directories(test_sweep_trace PRIVATE src/native)
@@ -2135,6 +2141,8 @@ set(X2_NATIVE_SOURCES
     src/native/enbaya_override.cpp
     src/native/sweep_trace.cpp
     src/native/sweep_trace_override.cpp
+    src/native/trail_ribbon.cpp
+    src/native/trail_ribbon_override.cpp
     src/native/x86_engine_jit_diag.cpp
     src/native/guest_inspect.cpp
     src/native/x86_engine_x87_census.cpp
