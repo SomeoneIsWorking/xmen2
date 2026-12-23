@@ -1,3 +1,4 @@
+#include "autosave_notice.hpp"
 #include "autosave_policy.h"
 
 #include <assert.h>
@@ -116,7 +117,57 @@ static void test_failure_no_retry_and_newer_pad_replaces_pending(void) {
   CHECK(checkpoint.id == 3u);
 }
 
+/* The countdown is announced from its first poll to its write, and not while
+   the save is held up or once it is called off. */
+static void test_saving_is_announced(void) {
+  x2::save::AutosavePolicy policy;
+  x2::save::AutosaveCheckpoint checkpoint;
+
+  x2::save::autosave_policy_init(&policy);
+  CHECK(!x2::save::autosave_policy_saving(&policy));
+  x2::save::autosave_policy_extraction_pad(&policy, 0.0);
+  x2::save::autosave_policy_poll(&policy, 0u, 0, NULL);
+  CHECK(!x2::save::autosave_policy_saving(&policy));
+  x2::save::autosave_policy_poll(&policy, 0u, 1, NULL);
+  CHECK(x2::save::autosave_policy_saving(&policy));
+  x2::save::autosave_policy_menu_show(&policy);
+  CHECK(!x2::save::autosave_policy_saving(&policy));
+
+  x2::save::autosave_policy_extraction_pad(&policy, 20.0);
+  checkpoint = poll_until_fire(&policy);
+  CHECK(x2::save::autosave_policy_saving(&policy));
+  CHECK(x2::save::autosave_policy_finish(&policy, checkpoint.id, 1));
+  CHECK(!x2::save::autosave_policy_saving(&policy));
+}
+
+static void test_notice_words(void) {
+  x2::save::AutosaveNotice notice(60.0, 60.0);
+
+  CHECK(notice.text().empty());
+  notice.saving(true);
+  CHECK(notice.text() == "Saving...");
+  notice.saving(false);
+  CHECK(notice.text().empty());
+  notice.saving(true);
+  notice.saved();
+  CHECK(notice.text() == "Autosaved");
+  notice.saving(false); /* the next poll leaves the result up */
+  CHECK(notice.text() == "Autosaved");
+  notice.saving(true);
+  CHECK(notice.text() == "Saving...");
+  notice.failed();
+  CHECK(notice.text() == "Autosave failed");
+
+  /* Polls that stop take "Saving..." away with them. */
+  x2::save::AutosaveNotice brief(0.0, 0.0);
+  brief.saving(true);
+  CHECK(brief.text().empty());
+  brief.saved();
+  CHECK(brief.text().empty());
+}
+
 static void test_invalid_inputs(void) {
+  CHECK(!x2::save::autosave_policy_saving(NULL));
   x2::save::autosave_policy_extraction_pad(NULL, 0.0);
   x2::save::autosave_policy_menu_show(NULL);
   CHECK(x2::save::autosave_policy_poll(NULL, 0u, 1, NULL) ==
@@ -130,6 +181,8 @@ int main(void) {
   test_64_consecutive_idle_polls();
   test_waits_for_player_control();
   test_failure_no_retry_and_newer_pad_replaces_pending();
+  test_saving_is_announced();
+  test_notice_words();
   test_invalid_inputs();
   printf("autosave_policy: %d checks passed\n", checks);
   return 0;

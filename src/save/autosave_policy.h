@@ -51,6 +51,8 @@ AutosavePollResult autosave_policy_poll(AutosavePolicy *policy,
                                         std::uint32_t manager_mode,
                                         int player_controls,
                                         AutosaveCheckpoint *checkpoint);
+/* A checkpoint is counting down to its write or being written. */
+bool autosave_policy_saving(const AutosavePolicy *policy);
 int autosave_policy_finish(AutosavePolicy *policy, std::uint64_t checkpoint_id,
                            int succeeded);
 

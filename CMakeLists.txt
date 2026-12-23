@@ -1554,7 +1554,8 @@ target_include_directories(test_save_adoption PRIVATE src/save)
 add_test(NAME save_adoption COMMAND test_save_adoption ${CMAKE_BINARY_DIR})
 
 add_executable(test_autosave_policy
-    tests/test_autosave_policy.cpp src/save/autosave_policy.cpp)
+    tests/test_autosave_policy.cpp src/save/autosave_policy.cpp
+    src/save/autosave_notice.cpp)
 target_include_directories(test_autosave_policy PRIVATE src/save)
 add_test(NAME autosave_policy COMMAND test_autosave_policy)
 

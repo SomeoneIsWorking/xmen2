@@ -142,6 +142,8 @@ void autosave_runtime_poll(CPU *cpu) {
   result = x2::save::autosave_policy_poll(&g_policy, g_last_manager_mode,
                                           g_last_control == kX2ControlActive,
                                           &checkpoint);
+  x2::save::autosave_notice().saving(
+      x2::save::autosave_policy_saving(&g_policy));
   if (result != x2::save::AutosavePollResult::Fire)
     return;
   succeeded = publish_snapshot(cpu);

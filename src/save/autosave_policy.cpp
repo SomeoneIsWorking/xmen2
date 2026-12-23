@@ -77,6 +77,11 @@ AutosavePollResult autosave_policy_poll(AutosavePolicy *policy,
   return AutosavePollResult::Fire;
 }
 
+bool autosave_policy_saving(const AutosavePolicy *policy) {
+  return policy && (policy->has_active ||
+                    (policy->has_pending && policy->idle_polls > 0));
+}
+
 int autosave_policy_finish(AutosavePolicy *policy, std::uint64_t checkpoint_id,
                            int succeeded) {
   if (!policy || !policy->has_active || policy->active.id != checkpoint_id)

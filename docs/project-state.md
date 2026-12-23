@@ -966,8 +966,8 @@ engine while preserving its gameplay source.
 Observed capability: a hero stepping onto an
 extraction pad (at most once per 10 s) publishes an exact retail autosave, once the player controls a
 character, into five rotating slots (`autosave0..4.save`, the lowest empty
-else the oldest) without modifying a manual slot, and show "Autosaved" on
-screen for three seconds; persisted Boot Continue
+else the oldest) without modifying a manual slot, and shows "Saving..." on
+screen until the write and "Autosaved" for three seconds after it; persisted Boot Continue
 uses the retail mode-3 save-manager/deserializer chain to restore the newest
 save's map and party without intro movies, the menu map, or user input. The
 retail Load Game screen lists the autosaves, newest first and numbered
