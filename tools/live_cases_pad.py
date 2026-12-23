@@ -98,8 +98,11 @@ def case_touch_pad(case: Case) -> None:
     case.http("/key?name=Escape&hold=0.4")
     case.check("controls unlocked after the skip",
                wait_controls_unlocked(case, 180))
-    case.check("pad assigned to player 1",
-               case.http("/assignment?player=1&pad=0")[0] == 200)
+    # Real controllers plugged into this machine take the lower numbers.
+    overlay = re.search(r'pad (\d+) connected -- "X2 Virtual Pad"',
+                        case.log_text())
+    case.check("pad assigned to player 1", overlay is not None and case.http(
+        "/assignment?player=1&pad=" + overlay.group(1))[0] == 200)
     time.sleep(1.0)
 
     before = case.shot("before-start")
