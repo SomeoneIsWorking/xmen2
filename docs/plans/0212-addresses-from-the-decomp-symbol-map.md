@@ -1,3 +1,10 @@
+---
+id: 212
+title: Guest addresses from the decomp's symbol map
+status: in-progress
+created: 2026-11-13
+---
+
 # 0212 — Guest addresses from the decomp's symbol map
 
 ## Goal
