@@ -81,8 +81,8 @@ files and the rest of your computer; keep it up to date before playing online.
   take half a minute or more.
 - **Windows**: we check it under Wine on Linux, not on a Windows PC. If something goes wrong there,
   please send a report.
-- **macOS**: the app starts on a Mac, but nobody has played the game there yet. It is not notarised,
-  so macOS blocks it until you allow it as described above.
+- **macOS**: the game has only been played by a test script on an M2 Mac, without a window, sound or a
+  controller. The app is not notarised, so macOS blocks it until you allow it as described above.
 - A dropped item can sometimes be picked up without being visible.
 - A rare crash can happen when many enemies die at once.
 

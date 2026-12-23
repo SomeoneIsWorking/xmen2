@@ -120,8 +120,10 @@ This digest is published in the public
 
 Release `v0.5.9` (run `51298990704`, 2026-12-23, from `c7d90d76`) is the latest: AppImage, macOS ZIP,
 Windows ZIP and APK with `SHA256SUMS.txt`, all matching. The unpacked `AppRun` of the downloaded AppImage
-and the Windows ZIP under Wine each continued a save into its level. The macOS app and the APK have not
-been started.
+and the Windows ZIP under Wine each continued a save into its level. On an M2 Mac with macOS
+26.7.3 the app passed its 16 graphics self-tests and played a scripted Dead Zone 2 fight, with the
+shadows of the Linux picture; window, sound and controller were not checked there. The APK has not been
+started.
 
 Release `v0.5.8` (run `51242258059`, 2026-12-23, from `ee692151`): the game of v0.5.7 with
 `AppRun` in the launcher's start list. All checksums match, and the unpacked `AppRun` of the downloaded
@@ -934,6 +936,9 @@ host/guest rounding-mode pairs and removes redundant host rounding transitions
 over 1,815 intervals. The shipping selftest reports zero
 of 92 failures. Issue [#143](issues/0143-arm64-jit-startup-and-movie-thread-stalls.md)
 records the samples, denominators and blind spots.
+
+On 2026-12-23 the published `v0.5.9` app, hidden, stood in Dead Zone 2 at 17.4 ms median and 21.4 ms
+99th percentile per frame on an M2; the fight there was not timed.
 
 Gap: representative interactive gameplay and independent stock CPU/memory/
 timing conformance are still incomplete. ARM64 x87 storage remains binary64;
