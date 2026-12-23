@@ -60,7 +60,7 @@ SHARED_REPOS = (
                "256d35ec4d60e7d90a92cb207b6ebf0ba8bd157b",
                "src/jitcommon/block_cache.h"),
     SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
-               "7163582295a67d42020e4ecda4badd400e797ab4",
+               "b997beb53da77182cade1a1c3d84e43f6c1db66e",
                "src/x86port/jit_engine.h"),
 )
 

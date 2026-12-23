@@ -226,6 +226,7 @@ int guest_memory_init(void) {
   g_guest_memory_base = arena.base;
   g_window.host = (uint8_t *)arena.base;
   g_window.guard_above = arena.guard_above;
+  g_window.edge_guard = arena.edge_guard;
 #if GUEST_ARENA_WINDOW
   g_window.size = (uint32_t)x2::native::GUEST_SPACE_SIZE;
   g_window.perms = g_perms;
@@ -264,6 +265,12 @@ int guest_memory_map_fixed(uint32_t address, size_t size, int protection) {
     return -1;
   if (span(address, size, &first, &count) != 0)
     return -1;
+  if (first < g_window.edge_guard / GUEST_PAGE_SIZE ||
+      (uint64_t)(first + count) * GUEST_PAGE_SIZE >
+          x2::native::GUEST_SPACE_SIZE - g_window.edge_guard) {
+    errno = EINVAL;
+    return -1;
+  }
   pthread_mutex_lock(&g_pages_lock);
   for (i = 0; i < count; i++) {
     if (g_pages[first + i]) {

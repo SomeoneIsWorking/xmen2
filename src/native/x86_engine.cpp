@@ -107,6 +107,7 @@ int engine_init(char *reason, unsigned reason_len) {
     g_engine.mem.perms = window.perms;
     g_engine.mem.page_shift = window.page_shift;
     g_engine.mem.guard_above = window.guard_above;
+    g_engine.mem.edge_guard = window.edge_guard;
   }
   g_engine.jit = x86_engine_jit_pool_create(&g_engine.mem, reason, reason_len);
   if (!g_engine.jit)

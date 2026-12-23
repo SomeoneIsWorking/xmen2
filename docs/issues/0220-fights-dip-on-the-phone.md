@@ -6,7 +6,7 @@ symptom: On the HONOR phone the frame rate drops during fights; ordinary walking
 state_items: S010, S018
 tags: performance,android,combat
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # 0220 — Fights dip on the phone
@@ -123,3 +123,9 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   registers across a block, and flags nobody reads are not recorded: main thread 25.8-26.1 M
   instructions per idle frame before, 22.4 M after, and 41.7-44.3 M per fight frame before, 36.5 M
   after. This does not reach the phone.
+- **The x64 translator again** (x86port `b997beb`). A block that loops on itself keeps its registers
+  between rounds, blocks run on through short forward jumps, and fewer flags are recorded. The memory
+  owner now also keeps the first and last 64 KB of the guest's space unmapped, so `[register + offset]`
+  is the host's own addressing with no wrap. Main thread, three rounds each: 24.0-24.1 M instructions
+  per idle frame before, 20.8-21.2 M after, and 35.0-38.7 M per fight frame before, 31.9-33.1 M after.
+  This does not reach the phone.

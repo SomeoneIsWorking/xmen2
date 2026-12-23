@@ -25,6 +25,9 @@ typedef struct GuestMemoryWindow {
   /* Bytes from host + 4 GB guaranteed to fault on any access, for a window
      spanning the whole space; 0 when there is no such guard. */
   uint32_t guard_above;
+  /* Bytes at both ends of the space, and past them on the host's side, where no
+     access ever succeeds (X86pMem.edge_guard); 0 when that is not so. */
+  uint32_t edge_guard;
 } GuestMemoryWindow;
 
 GuestMemoryWindow guest_memory_window(void);

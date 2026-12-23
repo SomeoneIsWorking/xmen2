@@ -16,6 +16,10 @@ namespace x2::native {
    one that leaves the guest's space faults instead of reaching host memory. A
    whole number of pages on every host. */
 static constexpr uint32_t kGuardBytes = 1u << 20;
+/* The guest's first and last bytes that are never mapped: the 64 KB Win32 keeps
+   from every program, and no larger than what a host lends below. */
+static constexpr uint32_t kEdgeBytes = 1u << 16;
+static_assert(kEdgeBytes <= kGuardBytes);
 #endif
 
 #if GUEST_ARENA_WINDOW
@@ -38,6 +42,7 @@ int guest_arena_acquire(GuestArena *arena) {
   arena->base = (uintptr_t)window;
   arena->host_page_size = 0;
   arena->guard_above = 0;
+  arena->edge_guard = 0;
   return 0;
 }
 #elif GUEST_ARENA_RESERVED
@@ -65,6 +70,7 @@ int guest_arena_acquire(GuestArena *arena) {
   arena->base = (uintptr_t)reserved + kGuardBytes;
   arena->host_page_size = (uint32_t)host_page_size;
   arena->guard_above = kGuardBytes;
+  arena->edge_guard = kEdgeBytes;
   x2_log_error("guest_memory: reserved guest arena 0x%llx..0x%llx\n",
                (unsigned long long)arena->base,
                (unsigned long long)(arena->base + GUEST_SPACE_SIZE));
@@ -72,30 +78,33 @@ int guest_arena_acquire(GuestArena *arena) {
 }
 #else
 /*
- * No access at 4 GB, just above the identity-mapped space (below it is
- * address 0). The only guest access that can leave the space is one overrunning
- * its top by less than its width, and with this there it faults in the host
- * like any unmapped guest page. Returns the guard's size, or 0 when the host
- * already has something at 4 GB -- the JIT then keeps the check, which is
- * correct and slower, so the run says so.
+ * No access around 4 GB, at the top of the identity-mapped space and just above
+ * it, so an access overrunning the top faults in the host like any unmapped
+ * guest page. The bottom needs no mapping: every host keeps its first 64 KB
+ * from programs, and an address below 0 is one no program holds. Returns
+ * whether the guard is there; where the host already has something at 4 GB the
+ * JIT keeps its checks, which is correct and slower, so the run says so.
  */
-static uint32_t map_guard_above(void) {
-  void *const want = (void *)(uintptr_t)GUEST_SPACE_SIZE;
+static bool map_guard_at_top(void) {
+  constexpr size_t bytes = (size_t)kEdgeBytes + kGuardBytes;
+  void *const want = (void *)(uintptr_t)(GUEST_SPACE_SIZE - kEdgeBytes);
   void *const guard =
-      x2::native::map_anonymous(want, kGuardBytes, x2::native::kProtNone);
+      x2::native::map_anonymous(want, bytes, x2::native::kProtNone);
   if (guard == want)
-    return kGuardBytes;
+    return true;
   if (guard != x2::native::kMapFailed)
-    x2::native::unmap(guard, kGuardBytes);
+    x2::native::unmap(guard, bytes);
   x2_log_info("guest_memory: no guard page could be placed at 4 GB; every "
               "translated guest access keeps its bounds check\n");
-  return 0;
+  return false;
 }
 
 int guest_arena_acquire(GuestArena *arena) {
   arena->base = 0;
   arena->host_page_size = 0;
-  arena->guard_above = map_guard_above();
+  const bool guarded = map_guard_at_top();
+  arena->guard_above = guarded ? kGuardBytes : 0;
+  arena->edge_guard = guarded ? kEdgeBytes : 0;
   return 0;
 }
 #endif

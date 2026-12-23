@@ -80,6 +80,17 @@ static void exercise_pages(void) {
             guest_memory_window().guard_above == 1u << 20,
         "reserves 1 MB on either side of the space and reports the upper as "
         "the guard");
+  const uint32_t edge = guest_memory_window().edge_guard;
+  check(edge == 1u << 16, "reports the 64 KB at both ends as never mapped");
+  errno = 0;
+  check(guest_memory_map_fixed(edge - 4096u, 4096, x2::native::kProtRead) ==
+                -1 &&
+            errno == EINVAL,
+        "refuses a page in the first 64 KB");
+  errno = 0;
+  check(guest_memory_map_fixed(0u - edge, 4096, x2::native::kProtRead) == -1 &&
+            errno == EINVAL,
+        "refuses a page in the last 64 KB");
   check(guest_memory_map_fixed(0x80000u, 4096,
                                x2::native::kProtRead |
                                    x2::native::kProtWrite) == 0,
