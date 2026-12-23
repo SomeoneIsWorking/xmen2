@@ -156,6 +156,12 @@ typedef struct {
   int index_is_32bit;
   uint32_t first_index;
   uint32_t base_vertex;
+  /* The vertices this draw reads, for a caller that can say: the bytes last
+     uploaded to `vertices`, and the lowest vertex number and the count of the
+     range the draw stays inside. NULL when unknown. Borrowed for the gpu_draw
+     call. */
+  const void *vertex_source;
+  uint32_t range_first, range_count;
 
   GpuPrimitive prim;
   uint32_t prim_count;

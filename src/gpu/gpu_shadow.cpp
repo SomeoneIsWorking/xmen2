@@ -5,6 +5,7 @@
 #include "gpu_internal.h"
 #include "gpu_pass_binds.h"
 #include "gpu_shader_data.h"
+#include "gpu_vertex_bounds.h"
 #include "shadow_policy.h"
 
 #include <stdio.h>
@@ -59,6 +60,23 @@ static const x2::gpu::GpuShaderWord shadow_vs11_vert_code[] =
 #include "shaders/shadow_vs11_vert.inc"
     ;
 
+/* shadow_tiles.glsl's block, by instance of the draw. */
+typedef struct {
+  float matrix[x2::gpu::GPU_SHADOW_CASCADES][16];
+  uint32_t cascade[x2::gpu::GPU_SHADOW_CASCADES];
+} ShadowCasterBlock;
+
+/* shadow_depth.frag's block. */
+typedef struct {
+  uint32_t alpha_test;
+  float alpha_ref;
+  float pad[2];
+} ShadowCasterPixel;
+
+/* What the shadow command buffer last had pushed for the fragment stage. */
+static ShadowCasterPixel g_pixel;
+static int g_pixel_pushed;
+
 typedef struct {
   uint32_t stride;
   int pos_offset;
@@ -93,6 +111,7 @@ static x2::gpu::GpuShadowFramePolicy g_last_policy;
 static GpuShadowSample g_frame_sample;
 static unsigned long g_casters, g_receivers, g_programmable_casters;
 static unsigned long g_programmable_receivers, g_resource_failures;
+static unsigned long g_tile_draws, g_tiles_missed;
 
 static int valid_resolution(uint32_t resolution) {
   return resolution == 512 || resolution == 1024 || resolution == 2048 ||
@@ -330,24 +349,8 @@ static int begin_pass(void) {
   depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
   g_shadow_pass = SDL_BeginGPURenderPass(g_shadow_command, NULL, 0, &depth);
   x2::gpu::gpu_pass_binds_reset(&g_binds);
+  g_pixel_pushed = 0;
   return g_shadow_pass != NULL;
-}
-
-static void set_tile(unsigned cascade) {
-  SDL_GPUViewport viewport;
-  SDL_Rect scissor;
-  const uint32_t tile = tile_side();
-  const float side = (float)tile;
-  scissor.x = (int)((cascade % ATLAS_TILES) * tile);
-  scissor.y = (int)((cascade / ATLAS_TILES) * tile);
-  scissor.w = scissor.h = (int)tile;
-  viewport.x = (float)scissor.x;
-  viewport.y = (float)scissor.y;
-  viewport.w = viewport.h = side;
-  viewport.min_depth = 0.0f;
-  viewport.max_depth = 1.0f;
-  SDL_SetGPUViewport(g_shadow_pass, &viewport);
-  SDL_SetGPUScissor(g_shadow_pass, &scissor);
 }
 
 /* The receiver-side constants of the frame, built once per frame policy. */
@@ -385,13 +388,11 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
   SDL_GPUGraphicsPipeline *pipeline;
   SDL_GPUBufferBinding binding;
   SDL_GPUTextureSamplerBinding texture_binding;
-  struct {
-    uint32_t enabled;
-    float reference;
-    float pad[2];
-  } alpha;
-  float matrix[16];
-  unsigned roles, cascade;
+  ShadowCasterPixel pixel;
+  ShadowCasterBlock block;
+  unsigned roles, cascade, tiles = 0;
+  x2::gpu::GpuVertexBox box;
+  int boxed;
   if (!g_shadow_command || !draw || !vertices)
     return;
   roles = x2::gpu::gpu_shadow_draw_roles(draw);
@@ -406,8 +407,31 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
     return;
   if (!resources_ready())
     return;
+  /* Opened by the first caster even when no tile sees it: receivers sample the
+     map from then on. */
+  if (!begin_pass()) {
+    g_resource_failures++;
+    return;
+  }
+  g_casters++;
+  if (draw->programmable)
+    g_programmable_casters++;
+  memset(&block, 0, sizeof block);
+  boxed = x2::gpu::gpu_vertex_bounds(draw, vertex_serial, &box);
+  for (cascade = 0; cascade < x2::gpu::GPU_SHADOW_CASCADES; cascade++) {
+    x2::gpu::gpu_shadow_draw_matrix(&g_frame_policy, cascade, draw,
+                                    block.matrix[tiles]);
+    if (!boxed || x2::gpu::gpu_shadow_caster_reaches(
+                      &g_frame_policy.cascade[cascade].outline,
+                      block.matrix[tiles], &box))
+      block.cascade[tiles++] = cascade;
+  }
+  g_tile_draws += tiles;
+  g_tiles_missed += x2::gpu::GPU_SHADOW_CASCADES - tiles;
+  if (!tiles)
+    return;
   pipeline = pipeline_for(draw);
-  if (!pipeline || !begin_pass()) {
+  if (!pipeline) {
     g_resource_failures++;
     return;
   }
@@ -428,10 +452,14 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
     if (x2::gpu::gpu_pass_binds_samplers_changed(&g_binds, pair, 1))
       SDL_BindGPUFragmentSamplers(g_shadow_pass, 0, &texture_binding, 1);
   }
-  memset(&alpha, 0, sizeof alpha);
-  alpha.enabled = draw->alpha_test != 0;
-  alpha.reference = draw->alpha_ref;
-  SDL_PushGPUFragmentUniformData(g_shadow_command, 0, &alpha, sizeof alpha);
+  memset(&pixel, 0, sizeof pixel);
+  pixel.alpha_test = draw->alpha_test != 0;
+  pixel.alpha_ref = draw->alpha_test ? draw->alpha_ref : 0.0f;
+  if (!g_pixel_pushed || memcmp(&g_pixel, &pixel, sizeof pixel) != 0) {
+    SDL_PushGPUFragmentUniformData(g_shadow_command, 0, &pixel, sizeof pixel);
+    g_pixel = pixel;
+    g_pixel_pushed = 1;
+  }
   if (indices) {
     binding.buffer = indices;
     if (x2::gpu::gpu_pass_binds_index_changed(&g_binds, indices,
@@ -441,20 +469,13 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
                                  ? SDL_GPU_INDEXELEMENTSIZE_32BIT
                                  : SDL_GPU_INDEXELEMENTSIZE_16BIT);
   }
-  for (cascade = 0; cascade < x2::gpu::GPU_SHADOW_CASCADES; cascade++) {
-    set_tile(cascade);
-    x2::gpu::gpu_shadow_draw_matrix(&g_frame_policy, cascade, draw, matrix);
-    SDL_PushGPUVertexUniformData(g_shadow_command, 0, matrix, sizeof matrix);
-    if (indices)
-      SDL_DrawGPUIndexedPrimitives(g_shadow_pass, index_count, 1, first_index,
-                                   (int32_t)draw->base_vertex, 0);
-    else
-      SDL_DrawGPUPrimitives(g_shadow_pass, index_count, 1, draw->first_vertex,
-                            0);
-  }
-  g_casters++;
-  if (draw->programmable)
-    g_programmable_casters++;
+  SDL_PushGPUVertexUniformData(g_shadow_command, 0, &block, sizeof block);
+  if (indices)
+    SDL_DrawGPUIndexedPrimitives(g_shadow_pass, index_count, tiles, first_index,
+                                 (int32_t)draw->base_vertex, 0);
+  else
+    SDL_DrawGPUPrimitives(g_shadow_pass, index_count, tiles, draw->first_vertex,
+                          0);
 }
 
 void gpu_shadow_frame_submit(void) {
@@ -505,6 +526,10 @@ void gpu_shadow_report(void) {
               g_resource_failures, g_binds.pipelines_kept,
               g_binds.vertices_kept, g_binds.indices_kept,
               g_binds.samplers_kept);
+  x2_log_info("  gpu shadow: those casters were drawn into %lu tile(s); no "
+              "shadow of theirs could be sampled in the other %lu\n",
+              g_tile_draws, g_tiles_missed);
+  x2::gpu::gpu_vertex_bounds_report();
   if (g_frames_with_light) {
     char cascades[x2::gpu::GPU_SHADOW_CASCADES * 112];
     size_t used = 0;

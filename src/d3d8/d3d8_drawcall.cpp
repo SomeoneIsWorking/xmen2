@@ -1106,8 +1106,14 @@ int d3d8_build_draw_impl(const D3D8State *s, const D3D8DrawRequest *req,
 
   /* BEFORE the fan expansion, which rewrites the indices into a buffer of
      its own: what has to be checked is what the guest asked for. */
-  if (!d3d8_draw_range_ok(req, out->vertex_stride))
+  D3D8VertexRange range;
+  if (!d3d8_draw_range_ok(req, out->vertex_stride, &range))
     return 0;
+  if (req->vertex_guest_bytes) {
+    out->vertex_source = guest_memory_const_pointer(req->vertex_guest_bytes);
+    out->range_first = range.first;
+    out->range_count = range.count;
+  }
 
   if (req->primitive_type == D3DPT_TRIANGLEFAN && !fan_expand(req, out)) {
     g_refused_prim++;

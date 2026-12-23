@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu_draw.h"
+#include "gpu_vertex_bounds.h"
 
 #include <cstdint>
 
@@ -12,8 +13,18 @@ inline constexpr int GPU_SHADOW_RECEIVER = 2;
 
 inline constexpr int GPU_SHADOW_CASCADES = 4;
 
+/* The part of a cascade's light clip box its receivers sample: the slice of the
+ * view it serves, seen from the light and grown by the filter's reach. */
+struct GpuShadowOutline {
+  /* Inside is edge[0] * x + edge[1] * y <= edge[2] for every edge. */
+  float edge[8][3];
+  unsigned edges;
+  float deepest;
+};
+
 struct GpuShadowCascade {
   float light_view_projection[16];
+  GpuShadowOutline outline;
   /* Camera view depths: where the slice starts, where the blend into the next
    * cascade begins, and where this cascade ends. */
   float slice_near, blend_start, split_far;
@@ -44,5 +55,12 @@ int gpu_shadow_frame_policy(const GpuDraw *draw, uint32_t resolution,
                             GpuShadowFramePolicy *out);
 void gpu_shadow_draw_matrix(const GpuShadowFramePolicy *frame, unsigned cascade,
                             const GpuDraw *draw, float out[16]);
+/* 0 when no shadow of `box`, carried by gpu_shadow_draw_matrix's result, can
+ * fall where the cascade is sampled: seen from the light it lies wholly past
+ * one edge of the outline, or behind everything in it. A caster nearer the
+ * light than the clip box is never excluded: the pass clamps its depth, and it
+ * still shadows. */
+int gpu_shadow_caster_reaches(const GpuShadowOutline *outline,
+                              const float matrix[16], const GpuVertexBox *box);
 
 } // namespace x2::gpu

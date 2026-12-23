@@ -19,6 +19,7 @@ set(X2_SHADER_ENTRIES d3d8_fixed.vert d3d8_fixed.frag d3d8_vs11.vert
     shadow_depth.vert shadow_depth.frag shadow_vs11.vert)
 set(X2_SHADER_INCLUDES
     ${CMAKE_SOURCE_DIR}/src/gpu/shaders/d3d8_vertex_stage.glsl
+    ${CMAKE_SOURCE_DIR}/src/gpu/shaders/shadow_tiles.glsl
     ${CMAKE_SOURCE_DIR}/src/gpu/shaders/vs11_program.glsl)
 foreach(entry IN LISTS X2_SHADER_ENTRIES)
     string(REGEX REPLACE "\\.(vert|frag)$" "" shader "${entry}")
@@ -38,7 +39,8 @@ foreach(entry IN LISTS X2_SHADER_ENTRIES)
     else()
         add_custom_command(
             OUTPUT ${_out}
-            COMMAND ${X2_GLSLC} -fshader-stage=${st} ${_src} -mfmt=c -o ${_out}
+            COMMAND ${X2_GLSLC} -fshader-stage=${st} -DX2_SHADOW_CLIP_DISTANCE
+                    ${_src} -mfmt=c -o ${_out}
             DEPENDS ${_src} ${X2_SHADER_INCLUDES}
             COMMENT "x2native: compiling ${shader}.${st} to SPIR-V"
             VERBATIM)

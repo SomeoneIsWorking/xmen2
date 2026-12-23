@@ -43,7 +43,7 @@ namespace x2::d3d8 {
  * The check is exact, not a heuristic: the indices live in guest memory (they
  * are uploaded from there on Unlock), so the largest one this draw will
  * actually read is a fact available on the CPU. Reading them is O(indices),
- * and it is paid once per range of each upload: d3d8_index_max remembers the
+ * and it is paid once per range of each upload: d3d8_index_span remembers the
  * answer by the index buffer's upload serial.
  *
  * Every outcome is counted, INCLUDING the one where the check could not run --
@@ -55,59 +55,61 @@ static uint64_t g_rng_worst_need;
 static uint32_t g_rng_worst_have;
 
 /*
- * The largest index of a range, by the upload serial of the buffer holding
- * it. Direct-mapped: a colliding range replaces the entry, which costs one
- * scan and never a wrong answer, since the whole key is compared.
+ * The lowest and highest index of a range, by the upload serial of the buffer
+ * holding it. Direct-mapped: a colliding range replaces the entry, which costs
+ * one scan and never a wrong answer, since the whole key is compared.
  */
-#define D3D8_INDEX_MAX_ENTRIES 4096u
+#define D3D8_INDEX_SPAN_ENTRIES 4096u
 
-typedef struct IndexMaxEntry {
+typedef struct IndexSpanEntry {
   uint64_t serial;
-  uint32_t first, count, max;
-} IndexMaxEntry;
+  uint32_t first, count;
+  D3D8IndexSpan span;
+} IndexSpanEntry;
 
-static IndexMaxEntry g_index_max[D3D8_INDEX_MAX_ENTRIES];
-static unsigned long g_index_max_hits, g_index_max_scans;
+static IndexSpanEntry g_index_span[D3D8_INDEX_SPAN_ENTRIES];
+static unsigned long g_index_span_hits, g_index_span_scans;
 
-static uint32_t scan_max(const void *indices, int is32, uint32_t first,
-                         uint32_t count) {
-  uint32_t max = 0;
-  if (is32) {
-    const uint32_t *p = (const uint32_t *)indices + first;
-    for (uint32_t i = 0; i < count; i++)
-      if (p[i] > max)
-        max = p[i];
-  } else {
-    const uint16_t *p = (const uint16_t *)indices + first;
-    for (uint32_t i = 0; i < count; i++)
-      if (p[i] > max)
-        max = p[i];
+template <typename Index>
+static D3D8IndexSpan scan_span(const Index *p, uint32_t count) {
+  D3D8IndexSpan span = {UINT32_MAX, 0};
+  for (uint32_t i = 0; i < count; i++) {
+    if (p[i] < span.low)
+      span.low = p[i];
+    if (p[i] > span.high)
+      span.high = p[i];
   }
-  return max;
+  return span;
 }
 
-uint32_t d3d8_index_max(uint64_t serial, const void *indices, int is32,
-                        uint32_t first, uint32_t count) {
-  if (!serial) {
-    g_index_max_scans++;
-    return scan_max(indices, is32, first, count);
-  }
+static D3D8IndexSpan scan(const void *indices, int is32, uint32_t first,
+                          uint32_t count) {
+  g_index_span_scans++;
+  return is32 ? scan_span((const uint32_t *)indices + first, count)
+              : scan_span((const uint16_t *)indices + first, count);
+}
+
+D3D8IndexSpan d3d8_index_span(uint64_t serial, const void *indices, int is32,
+                              uint32_t first, uint32_t count) {
+  if (!serial)
+    return scan(indices, is32, first, count);
   const uint64_t key = serial * 0x9E3779B97F4A7C15ull ^
                        ((uint64_t)first << 32) ^ (uint64_t)count;
-  IndexMaxEntry *e = &g_index_max[(key >> 20) % D3D8_INDEX_MAX_ENTRIES];
+  IndexSpanEntry *e = &g_index_span[(key >> 20) % D3D8_INDEX_SPAN_ENTRIES];
   if (e->serial == serial && e->first == first && e->count == count) {
-    g_index_max_hits++;
-    return e->max;
+    g_index_span_hits++;
+    return e->span;
   }
-  g_index_max_scans++;
   e->serial = serial;
   e->first = first;
   e->count = count;
-  e->max = scan_max(indices, is32, first, count);
-  return e->max;
+  e->span = scan(indices, is32, first, count);
+  return e->span;
 }
 
-int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride) {
+int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride,
+                       D3D8VertexRange *range) {
+  *range = {0, 0};
   if (req->primitive_count > D3D8_PRIMITIVES_MAX) {
     x2_log_error("d3d8: a draw of %u primitives -- REFUSED, over the device's "
                  "%u.\n",
@@ -146,13 +148,15 @@ int d3d8_draw_range_ok(const D3D8DrawRequest *req, uint32_t stride) {
                      n);
       return 0;
     }
-    const uint32_t maxi =
-        d3d8_index_max(gpu_buffer_serial(req->index_buffer),
-                       guest_memory_const_pointer(req->index_guest_bytes),
-                       req->index_is_32bit, req->first_index, n);
-    need = (uint64_t)req->base_vertex + maxi + 1u;
+    const D3D8IndexSpan span =
+        d3d8_index_span(gpu_buffer_serial(req->index_buffer),
+                        guest_memory_const_pointer(req->index_guest_bytes),
+                        req->index_is_32bit, req->first_index, n);
+    need = (uint64_t)req->base_vertex + span.high + 1u;
+    *range = {req->base_vertex + span.low, span.high - span.low + 1u};
   } else {
     need = (uint64_t)req->first_vertex + n;
+    *range = {req->first_vertex, n};
   }
   if (!stride)
     return 1; /* every index reads the one vertex */
@@ -193,7 +197,7 @@ void d3d8_draw_range_report(void) {
                 (unsigned long long)(g_rng_worst_need - 1u), g_rng_worst_have);
   x2_log_info("          index ranges: %lu answered from an earlier scan "
               "of the same upload, %lu scanned\n",
-              g_index_max_hits, g_index_max_scans);
+              g_index_span_hits, g_index_span_scans);
 }
 
 } // namespace x2::d3d8

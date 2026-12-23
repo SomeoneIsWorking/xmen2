@@ -51,7 +51,7 @@ a link there is the player's own, such as a save folder kept on another disk or 
 
 ## Checks
 
-`vformat`, `win_path`, `winsock_host`, `guest_heap`, `d3d8_index_max`, `d3d8_texture_layout`,
+`vformat`, `win_path`, `winsock_host`, `guest_heap`, `d3d8_draw_range`, `d3d8_texture_layout`,
 `audio_adpcm`, `lan_presence_policy`, the D3D8 binding and jump self-tests, and Lucent's
 `p2p_virtual_lan` feed hostile input through the shipping code.
 

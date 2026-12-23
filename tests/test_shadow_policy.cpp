@@ -194,10 +194,119 @@ static void test_texel_snapping(void) {
   }
 }
 
+static float coordinate(uint32_t *state, float reach) {
+  *state = *state * 1664525u + 1013904223u;
+  return ((float)(*state >> 8) / 16777216.0f * 2.0f - 1.0f) * reach;
+}
+
+/* A cascade may only leave a caster out when no receiver it serves could be
+ * shadowed by it. Receivers are points of the view inside the cascade's slice;
+ * a caster shadows one when the ray from the receiver back to the light passes
+ * through the caster's box, grown by the texels the filter reaches. Most
+ * casters away from a slice must be left out, or the check excludes nothing.
+ */
+static int ray_meets_box(const float receiver[3], const float light[3],
+                         const float turn[2], const float at[3],
+                         const x2::gpu::GpuVertexBox *box, float grown) {
+  float near_t = 0.0f, far_t = INFINITY, p[3], d[3];
+  const float rel[3] = {receiver[0] - at[0], receiver[1] - at[1],
+                        receiver[2] - at[2]};
+  /* Into the box's own axes: the transpose of its turn about y. */
+  p[0] = rel[0] * turn[0] - rel[2] * turn[1];
+  p[1] = rel[1];
+  p[2] = rel[0] * turn[1] + rel[2] * turn[0];
+  d[0] = -(light[0] * turn[0] - light[2] * turn[1]);
+  d[1] = -light[1];
+  d[2] = -(light[0] * turn[1] + light[2] * turn[0]);
+  for (unsigned axis = 0; axis < 3; axis++) {
+    const float low = box->low[axis] - grown, high = box->high[axis] + grown;
+    float a, b;
+    if (fabsf(d[axis]) < 1e-6f) {
+      if (p[axis] < low || p[axis] > high)
+        return 0;
+      continue;
+    }
+    a = (low - p[axis]) / d[axis];
+    b = (high - p[axis]) / d[axis];
+    near_t = fmaxf(near_t, fminf(a, b));
+    far_t = fminf(far_t, fmaxf(a, b));
+  }
+  return near_t <= far_t;
+}
+
+static void test_casters_left_out(void) {
+  GpuDraw draw = camera_draw(EYE_X, EYE_Y, EYE_Z);
+  x2::gpu::GpuShadowFramePolicy frame;
+  unsigned left_out[x2::gpu::GPU_SHADOW_CASCADES] = {0};
+  unsigned shadowing = 0;
+  uint32_t state = 7;
+  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, RESOLUTION, &frame));
+  for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++)
+    CHECK(frame.cascade[c].outline.edges >= 4 &&
+          frame.cascade[c].outline.edges <= 8);
+  for (unsigned n = 0; n < 3000; n++) {
+    const float angle = coordinate(&state, 3.14159f);
+    const float turn[2] = {cosf(angle), sinf(angle)};
+    const float depth = 2100.0f + coordinate(&state, 2100.0f);
+    const float at[3] = {EYE_X + coordinate(&state, depth),
+                         EYE_Y + coordinate(&state, depth), EYE_Z + depth};
+    x2::gpu::GpuVertexBox box;
+    identity(draw.world);
+    draw.world[0] = draw.world[10] = turn[0];
+    draw.world[2] = -turn[1];
+    draw.world[8] = turn[1];
+    memcpy(&draw.world[12], at, sizeof at);
+    for (unsigned axis = 0; axis < 3; axis++) {
+      box.low[axis] = coordinate(&state, 100.0f);
+      box.high[axis] = box.low[axis] + 100.0f + coordinate(&state, 100.0f);
+    }
+    for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++) {
+      const x2::gpu::GpuShadowCascade *cascade = &frame.cascade[c];
+      float matrix[16];
+      int reaches;
+      x2::gpu::gpu_shadow_draw_matrix(&frame, c, &draw, matrix);
+      reaches =
+          x2::gpu::gpu_shadow_caster_reaches(&cascade->outline, matrix, &box);
+      left_out[c] += !reaches;
+      for (unsigned r = 0; r < 60; r++) {
+        const float middle = 0.5f * (cascade->slice_near + cascade->split_far);
+        const float d =
+            middle + coordinate(&state, 0.5f * (cascade->split_far -
+                                                cascade->slice_near));
+        const float receiver[3] = {
+            EYE_X + coordinate(&state, d * TAN_HALF_FOV * ASPECT),
+            EYE_Y + coordinate(&state, d * TAN_HALF_FOV), EYE_Z + d};
+        if (ray_meets_box(receiver, frame.light_direction, turn, at, &box,
+                          3.0f * cascade->texel_world)) {
+          shadowing++;
+          CHECK(reaches);
+        }
+      }
+    }
+  }
+  CHECK(shadowing > 1000);
+  CHECK(left_out[0] > 2000 && left_out[1] > 1500 && left_out[2] > 750);
+
+  /* Behind everything the slice holds, a caster shadows nothing; nearer the
+   * light than the clip box, it still does. */
+  {
+    const x2::gpu::GpuShadowOutline *outline = &frame.cascade[1].outline;
+    x2::gpu::GpuVertexBox box = {{-0.1f, -0.1f, -50.0f}, {0.1f, 0.1f, -40.0f}};
+    float matrix[16];
+    identity(matrix);
+    CHECK(x2::gpu::gpu_shadow_caster_reaches(outline, matrix, &box));
+    matrix[14] = 60.0f;
+    CHECK(!x2::gpu::gpu_shadow_caster_reaches(outline, matrix, &box));
+    matrix[3] = 0.5f; /* the outline moves with w */
+    CHECK(x2::gpu::gpu_shadow_caster_reaches(outline, matrix, &box));
+  }
+}
+
 int main(void) {
   test_roles_and_matrices();
   test_splits_and_fit();
   test_texel_snapping();
+  test_casters_left_out();
   printf("test_shadow_policy: %d checks passed\n", checks);
   return 0;
 }

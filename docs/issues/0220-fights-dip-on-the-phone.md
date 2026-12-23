@@ -134,3 +134,13 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   is the host's own addressing with no wrap. Main thread, three rounds each: 24.0-24.1 M instructions
   per idle frame before, 20.8-21.2 M after, and 35.0-38.7 M per fight frame before, 31.9-33.1 M after.
   This does not reach the phone.
+- **Shadows** (`gpu_shadow.cpp`, `shadow_policy.cpp`, `gpu_vertex_bounds.cpp`). Recording them was 18%
+  of a fight's main thread. Each of about 295 casters per frame was drawn four times, once per tile of
+  the map, with a viewport, a scissor, a matrix and a draw each: about 1,180 shadow draws beside 360 for
+  the picture. A caster is one draw now, which places it in every tile it is wanted in and clips it
+  there, so 295 draws; and it is left out of the tiles where no shadow of it could be sampled, by the
+  box of its vertices, measured once per upload, against the part of the view the tile serves (13% of
+  the tiles in the test level, whose light points nearly the way the camera looks). Main thread, x64:
+  20.8-21.2 M instructions per idle frame before, 16.0 M after; 31.9-33.1 M per fight frame before
+  this and the trails, 24.0 M after both. The graphics card's vertex work falls only by the tiles left
+  out. Old and new passes over the same paused scenes differed in at most 25 pixels, by 2 of 255.

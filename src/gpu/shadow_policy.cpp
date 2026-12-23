@@ -180,6 +180,67 @@ static void slice_corners(const float corners[8][3], float slice_near,
   }
 }
 
+/* How far past the slice its receivers may sample, in texels: the normal
+ * offset, the filter's outer tap and its bilinear footprint stay under 5. */
+static const float OUTLINE_MARGIN_TEXELS = 8.0f;
+
+static float turn(const float a[3], const float b[3], const float c[3]) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+/* The convex outline of the slice's corners in the light's clip box. */
+static void fit_outline(const float slice[8][3], uint32_t resolution,
+                        GpuShadowCascade *cascade) {
+  const float *m = cascade->light_view_projection;
+  const float margin = OUTLINE_MARGIN_TEXELS * 2.0f / (float)resolution;
+  GpuShadowOutline *outline = &cascade->outline;
+  float p[8][3], hull[17][3];
+  int i, j, k, n = 0, lower;
+  outline->deepest = -INFINITY;
+  for (i = 0; i < 8; i++) {
+    float at[3];
+    for (k = 0; k < 3; k++)
+      at[k] = slice[i][0] * m[k] + slice[i][1] * m[4 + k] +
+              slice[i][2] * m[8 + k] + m[12 + k];
+    outline->deepest = fmaxf(outline->deepest, at[2]);
+    for (j = i; j > 0 && (at[0] < p[j - 1][0] ||
+                          (at[0] == p[j - 1][0] && at[1] < p[j - 1][1]));
+         j--)
+      memcpy(p[j], p[j - 1], sizeof p[j]);
+    memcpy(p[j], at, sizeof at);
+  }
+  outline->deepest +=
+      OUTLINE_MARGIN_TEXELS * cascade->texel_world / cascade->depth_range;
+  /* Left to right along the bottom, then back along the top. */
+  for (i = 0; i < 8; i++) {
+    while (n >= 2 && turn(hull[n - 2], hull[n - 1], p[i]) <= 0.0f)
+      n--;
+    memcpy(hull[n++], p[i], sizeof p[i]);
+  }
+  lower = n + 1;
+  for (i = 6; i >= 0; i--) {
+    while (n >= lower && turn(hull[n - 2], hull[n - 1], p[i]) <= 0.0f)
+      n--;
+    memcpy(hull[n++], p[i], sizeof p[i]);
+  }
+  outline->edges = 0;
+  for (i = 0; i + 1 < n && outline->edges < 8; i++) {
+    float across = hull[i + 1][0] - hull[i][0];
+    float up = hull[i + 1][1] - hull[i][1];
+    float length = sqrtf(across * across + up * up);
+    float *edge = outline->edge[outline->edges];
+    if (!(length > 0.0f))
+      continue;
+    edge[0] = up / length;
+    edge[1] = -across / length;
+    edge[2] = -INFINITY;
+    for (j = 0; j < 8; j++)
+      edge[2] = fmaxf(edge[2], edge[0] * p[j][0] + edge[1] * p[j][1]);
+    edge[2] += margin;
+    outline->edges++;
+  }
+}
+
 static int fit_cascade(const float slice[8][3], const float right[3],
                        const float up[3], const float direction[3], float reach,
                        uint32_t resolution, GpuShadowCascade *out) {
@@ -222,6 +283,7 @@ static int fit_cascade(const float slice[8][3], const float right[3],
   out->depth_range = range;
   out->depth_bias = DEPTH_BIAS_TEXELS * texel / range;
   out->normal_offset = NORMAL_OFFSET_TEXELS * texel;
+  fit_outline(slice, resolution, out);
   return 1;
 }
 
@@ -311,6 +373,38 @@ void gpu_shadow_draw_matrix(const GpuShadowFramePolicy *frame, unsigned cascade,
   gpu_matrix_multiply(draw->programmable ? frame->inverse_view_projection
                                          : draw->world,
                       frame->cascade[cascade].light_view_projection, out);
+}
+
+int gpu_shadow_caster_reaches(const GpuShadowOutline *outline,
+                              const float matrix[16], const GpuVertexBox *box) {
+  float centre[3], half[3][3];
+  int axis, k;
+  unsigned i;
+  /* A projecting world matrix moves the outline with w. */
+  if (matrix[3] != 0.0f || matrix[7] != 0.0f || matrix[11] != 0.0f ||
+      matrix[15] != 1.0f)
+    return 1;
+  for (k = 0; k < 3; k++) {
+    centre[k] = matrix[12 + k];
+    for (axis = 0; axis < 3; axis++) {
+      centre[k] +=
+          0.5f * (box->low[axis] + box->high[axis]) * matrix[axis * 4 + k];
+      half[axis][k] =
+          0.5f * (box->high[axis] - box->low[axis]) * matrix[axis * 4 + k];
+    }
+  }
+  if (centre[2] - fabsf(half[0][2]) - fabsf(half[1][2]) - fabsf(half[2][2]) >
+      outline->deepest)
+    return 0;
+  for (i = 0; i < outline->edges; i++) {
+    const float *edge = outline->edge[i];
+    float nearest = edge[0] * centre[0] + edge[1] * centre[1];
+    for (axis = 0; axis < 3; axis++)
+      nearest -= fabsf(edge[0] * half[axis][0] + edge[1] * half[axis][1]);
+    if (nearest > edge[2])
+      return 0;
+  }
+  return 1;
 }
 
 } // namespace x2::gpu

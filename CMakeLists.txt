@@ -558,11 +558,11 @@ add_executable(test_gpu_pipeline_warmup tests/test_gpu_pipeline_warmup.cpp
 target_include_directories(test_gpu_pipeline_warmup PRIVATE src/gpu)
 add_test(NAME gpu_pipeline_warmup COMMAND test_gpu_pipeline_warmup)
 
-add_executable(test_d3d8_index_max tests/test_d3d8_index_max.cpp
+add_executable(test_d3d8_draw_range tests/test_d3d8_draw_range.cpp
                src/d3d8/d3d8_draw_range.cpp)
-target_include_directories(test_d3d8_index_max PRIVATE src/d3d8 src/gpu
+target_include_directories(test_d3d8_draw_range PRIVATE src/d3d8 src/gpu
                            src/native src/runtime/x86_abi)
-add_test(NAME d3d8_index_max COMMAND test_d3d8_index_max)
+add_test(NAME d3d8_draw_range COMMAND test_d3d8_draw_range)
 
 add_executable(test_d3d8_texture_layout tests/test_d3d8_texture_layout.cpp
                src/d3d8/d3d8_texture_layout.cpp)
@@ -873,6 +873,10 @@ add_executable(test_shadow_policy tests/test_shadow_policy.cpp
 target_include_directories(test_shadow_policy PRIVATE src/gpu)
 target_link_libraries(test_shadow_policy PRIVATE m)
 add_test(NAME shadow_policy COMMAND test_shadow_policy)
+add_executable(test_gpu_vertex_bounds tests/test_gpu_vertex_bounds.cpp
+               src/gpu/gpu_vertex_bounds.cpp)
+target_include_directories(test_gpu_vertex_bounds PRIVATE src/gpu src/native)
+add_test(NAME gpu_vertex_bounds COMMAND test_gpu_vertex_bounds)
 
 add_executable(test_player_input tests/test_player_input.cpp
                src/input/player_input.cpp src/input/player_participation_policy.cpp
@@ -2532,6 +2536,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_depth_binding.cpp
     src/gpu/gpu_shadow_selftest.cpp
     src/gpu/shadow_policy.cpp
+    src/gpu/gpu_vertex_bounds.cpp
     src/gpu/gpu_frame_submit.cpp
     src/gpu/gpu_present.cpp
     src/gpu/gpu_present_selftest.cpp
