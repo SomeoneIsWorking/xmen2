@@ -621,8 +621,10 @@ private:
       menu_text::fitted_line(call, screen.title, area, text, text_scale(),
                              align | menu_text::kAlignMiddle, with);
     };
+    /* Clear of the frame, whose left side is as wide as half a letter. */
+    constexpr float kTopicPad = 1.2F;
     for (std::size_t i = 0; i < topics.size(); ++i) {
-      line(x2::input::card_text_box(topics[i].box, 0.5F * screen.text),
+      line(x2::input::card_text_box(topics[i].box, kTopicPad * screen.text),
            label_text(call, topics[i]), 0u,
            static_cast<int>(i) == screen.topic ? lit : plain);
     }
