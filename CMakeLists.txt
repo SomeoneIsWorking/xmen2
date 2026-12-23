@@ -2788,7 +2788,10 @@ add_test(NAME runtime_boundary_binary
 # frame, so without this nothing would ever have run that code.
 add_test(NAME vk_frame_path
          COMMAND x2native --no-window --vk-selftest)
-set_tests_properties(vk_frame_path PROPERTIES SKIP_RETURN_CODE 77)
+# "still attached" is libwayland naming what outlived its window: the driver's
+# swapchain, when the window goes before the device lets go of it (issue 237).
+set_tests_properties(vk_frame_path PROPERTIES SKIP_RETURN_CODE 77
+                     FAIL_REGULAR_EXPRESSION "still attached")
 # The host D3D8's ABI tables, vtable dispatch and caps block. Also needs
 # no game: what it checks is that slot N reaches method N and that an
 # unimplemented method REPORTS, which are host-side facts.

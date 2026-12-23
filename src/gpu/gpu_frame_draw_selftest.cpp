@@ -85,6 +85,15 @@ static int check_image(const uint32_t *image, uint32_t width, uint32_t height,
   return ok;
 }
 
+/* The device lets go of the window while both exist, as the game's own
+   DestroyWindow has it: a window destroyed first leaves the driver's swapchain
+   on a surface that is gone, and Wayland aborts the process for it. */
+static void close_frame_path(SDL_Window *window) {
+  gpu_device_attach_window(NULL);
+  SDL_DestroyWindow(window);
+  gpu_device_destroy();
+}
+
 int gpu_frame_draw_selftest(void) {
   struct Vertex {
     float x, y, z, rhw;
@@ -124,23 +133,20 @@ int gpu_frame_draw_selftest(void) {
   if (!gpu_device_create() || !gpu_device_attach_window(window)) {
     x2_log_info("gpu frame-draw selftest: FAILED -- the device or its "
                 "swapchain could not be made for a window that exists.\n");
-    SDL_DestroyWindow(window);
-    gpu_device_destroy();
+    close_frame_path(window);
     return 1;
   }
   if (!gpu_device_set_backbuffer_size(FRAME_W, FRAME_H)) {
     x2_log_info("gpu frame-draw selftest: FAILED -- the logical backbuffer "
                 "could not be sized, so there is no scene to draw into.\n");
-    SDL_DestroyWindow(window);
-    gpu_device_destroy();
+    close_frame_path(window);
     return 1;
   }
   vertices = gpu_buffer_create(GPU_BUF_VERTEX, sizeof tri);
   if (!vertices || !gpu_buffer_upload(vertices, 0, tri, sizeof tri)) {
     x2_log_info("gpu frame-draw selftest: FAILED -- the vertex buffer could "
                 "not be made or filled.\n");
-    SDL_DestroyWindow(window);
-    gpu_device_destroy();
+    close_frame_path(window);
     return 1;
   }
   /* A swapchain image may legitimately not be ready on the first ask. A
@@ -155,8 +161,7 @@ int gpu_frame_draw_selftest(void) {
   if (!began) {
     x2_log_info("gpu frame-draw selftest: FAILED -- no frame began in 60 "
                 "attempts, so the path this test exists for never ran.\n");
-    SDL_DestroyWindow(window);
-    gpu_device_destroy();
+    close_frame_path(window);
     return 1;
   }
   gpu_frame_clear(1u, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0u);
@@ -197,8 +202,7 @@ int gpu_frame_draw_selftest(void) {
     fails++;
   }
 
-  SDL_DestroyWindow(window);
-  gpu_device_destroy();
+  close_frame_path(window);
   if (fails) {
     x2_log_info("gpu frame-draw selftest: FAILED\n");
     return 1;
