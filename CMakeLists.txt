@@ -611,6 +611,11 @@ add_executable(test_gpu_texture_format tests/test_gpu_texture_format.cpp
 target_include_directories(test_gpu_texture_format PRIVATE src/gpu)
 add_test(NAME gpu_texture_format COMMAND test_gpu_texture_format)
 
+add_executable(test_mix_limiter tests/test_mix_limiter.cpp
+    src/audio/mix_limiter.cpp)
+target_include_directories(test_mix_limiter PRIVATE src/audio)
+add_test(NAME mix_limiter COMMAND test_mix_limiter)
+
 add_executable(test_movie_audio tests/test_movie_audio.cpp
                src/audio/movie_audio.cpp)
 target_include_directories(test_movie_audio PRIVATE src/audio)
@@ -2367,6 +2372,7 @@ set(X2_NATIVE_SOURCES
     src/native/xbox_defaults.cpp
     src/native/dsound.cpp
     src/native/dsound_mixer.cpp
+    src/audio/mix_limiter.cpp
     src/audio/movie_audio.cpp
     src/media/fmv_audio_decode.cpp
     src/media/fmv_decoder_drain.cpp

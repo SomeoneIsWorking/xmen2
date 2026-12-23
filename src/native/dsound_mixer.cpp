@@ -9,6 +9,7 @@
 #include "guest_clock.h"
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "mix_limiter.h"
 #include "movie_audio.h"
 #include "win32_sdl.h"
 #include <atomic>
@@ -29,6 +30,7 @@ int g_nbuf, g_capbuf;
 unsigned long g_mix_callbacks, g_mix_frames, g_silent_advances;
 unsigned long g_mix_nonzero;
 float g_mix_peak;
+x2::audio::MixLimiter g_limiter;
 int g_primary_rate = 22050;
 int g_audio_attempted, g_audio_silent;
 double g_silent_time;
@@ -149,11 +151,8 @@ void mix_frames(float *mix, int frames, int rate) {
       advance_buffer(&g_buf[i], frames, rate, mix);
   x2::audio::movie_audio_mix(mix, frames, rate);
   if (mix) {
+    g_limiter.apply(mix, frames, rate);
     for (i = 0; i < frames * 2; ++i) {
-      if (mix[i] > 1.0f)
-        mix[i] = 1.0f;
-      if (mix[i] < -1.0f)
-        mix[i] = -1.0f;
       if (fabsf(mix[i]) > g_mix_peak)
         g_mix_peak = fabsf(mix[i]);
       if (mix[i] != 0.0f)
