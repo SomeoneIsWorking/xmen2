@@ -13,3 +13,6 @@ Asked for on 2026-12-23 for every port: look for a new version, and be able to i
 - Desktop only for now. Goes into the release after v0.5.10.
 - Updates are signed on the PC at release time (the `release` skill). Shown working when an installed copy has updated
   itself from the public release page.
+- The Windows package then imports `winhttp.dll`. target-platform's import audit allows it from `1d77f23`; a kept
+  `build/deps/target-platform` has to move with the pin.
+- The release workflow has to attest its packages, or `release_signing.py sign` refuses them.
