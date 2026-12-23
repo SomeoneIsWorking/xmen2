@@ -7,10 +7,36 @@
 
 namespace x2::gpu {
 
+/* Kept between reads: a run that photographs every frame made and released
+   one per frame, and SDL returned none of that memory to the driver. */
+static SDL_GPUTransferBuffer *g_buffer;
+static uint32_t g_buffer_bytes;
+
+void gpu_readback_shutdown(SDL_GPUDevice *device) {
+  if (device && g_buffer)
+    SDL_ReleaseGPUTransferBuffer(device, g_buffer);
+  g_buffer = NULL;
+  g_buffer_bytes = 0;
+}
+
+static SDL_GPUTransferBuffer *buffer_of(SDL_GPUDevice *device, uint32_t bytes) {
+  SDL_GPUTransferBufferCreateInfo tci;
+
+  if (g_buffer && g_buffer_bytes == bytes)
+    return g_buffer;
+  gpu_readback_shutdown(device);
+  memset(&tci, 0, sizeof tci);
+  tci.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+  tci.size = bytes;
+  g_buffer = SDL_CreateGPUTransferBuffer(device, &tci);
+  if (g_buffer)
+    g_buffer_bytes = bytes;
+  return g_buffer;
+}
+
 int gpu_readback_texture_rgba(SDL_GPUDevice *device, SDL_GPUTexture *texture,
                               uint32_t width, uint32_t height, void *out,
                               uint32_t out_bytes) {
-  SDL_GPUTransferBufferCreateInfo tci;
   SDL_GPUCommandBuffer *cmd;
   SDL_GPUTextureRegion src;
   SDL_GPUTextureTransferInfo dst;
@@ -33,10 +59,7 @@ int gpu_readback_texture_rgba(SDL_GPUDevice *device, SDL_GPUTexture *texture,
                  need, out_bytes);
     return 0;
   }
-  memset(&tci, 0, sizeof tci);
-  tci.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-  tci.size = need;
-  tb = SDL_CreateGPUTransferBuffer(device, &tci);
+  tb = buffer_of(device, need);
   if (!tb) {
     x2_log_error("gpu readback: %s\n", SDL_GetError());
     return 0;
@@ -44,7 +67,6 @@ int gpu_readback_texture_rgba(SDL_GPUDevice *device, SDL_GPUTexture *texture,
   cmd = SDL_AcquireGPUCommandBuffer(device);
   if (!cmd) {
     x2_log_error("gpu readback: no command buffer: %s\n", SDL_GetError());
-    SDL_ReleaseGPUTransferBuffer(device, tb);
     return 0;
   }
   cp = SDL_BeginGPUCopyPass(cmd);
@@ -66,12 +88,10 @@ int gpu_readback_texture_rgba(SDL_GPUDevice *device, SDL_GPUTexture *texture,
   if (!p) {
     x2_log_error("gpu readback: mapping the readback failed: %s\n",
                  SDL_GetError());
-    SDL_ReleaseGPUTransferBuffer(device, tb);
     return 0;
   }
   memcpy(out, p, need);
   SDL_UnmapGPUTransferBuffer(device, tb);
-  SDL_ReleaseGPUTransferBuffer(device, tb);
   return 1;
 }
 

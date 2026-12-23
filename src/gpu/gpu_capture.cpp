@@ -9,6 +9,7 @@
 #include "gpu_frame_submit.h"
 #include "gpu_internal.h"
 #include "gpu_present_luma.h"
+#include "gpu_readback.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -338,6 +339,7 @@ void gpu_capture_shutdown(void) {
     SDL_ReleaseGPUTransferBuffer(g_gpu, g_capture_transfer);
   if (g_gpu && g_capture_texture)
     SDL_ReleaseGPUTexture(g_gpu, g_capture_texture);
+  x2::gpu::gpu_readback_shutdown(g_gpu);
   g_capture_transfer = NULL;
   g_capture_texture = NULL;
   g_capture_texture_width = g_capture_texture_height = 0;

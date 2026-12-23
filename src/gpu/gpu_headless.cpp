@@ -14,6 +14,7 @@
 
 #include "gpu_device.h"
 #include "gpu_internal.h"
+#include "gpu_readback.h"
 #include "gpu_shadow.h"
 
 #include <stdio.h>
@@ -141,15 +142,7 @@ int gpu_device_headless_read(void *bgra_out, uint32_t bytes, uint32_t *w_out,
   x2_log_error("gpu: no SDL in this build, so there is nothing to read.\n");
   return 0;
 #else
-  SDL_GPUTransferBufferCreateInfo tci;
-  SDL_GPUTransferBuffer *tb;
-  SDL_GPUCommandBuffer *cmd;
-  SDL_GPUCopyPass *cp;
-  SDL_GPUTextureRegion src;
-  SDL_GPUTextureTransferInfo dst;
   SDL_GPUFence *fence;
-  uint32_t need = g_headless_w * g_headless_h * 4u;
-  void *p;
 
   if (!g_headless || !g_headless_tex) {
     x2_log_error("gpu: this run is not headless (or no frame has been "
@@ -160,11 +153,6 @@ int gpu_device_headless_read(void *bgra_out, uint32_t bytes, uint32_t *w_out,
     x2_log_error("gpu: the headless target exists but NO frame has been "
                  "rendered into it -- reading it would photograph an "
                  "uninitialised texture.\n");
-    return 0;
-  }
-  if (bytes < need) {
-    x2_log_error("gpu: the readback needs %u bytes, was given %u.\n", need,
-                 bytes);
     return 0;
   }
   /* Whatever is in flight has to have executed before it can be read. The
@@ -184,39 +172,9 @@ int gpu_device_headless_read(void *bgra_out, uint32_t bytes, uint32_t *w_out,
       SDL_ReleaseGPUFence(g_gpu, fence);
     }
   }
-  memset(&tci, 0, sizeof tci);
-  tci.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-  tci.size = need;
-  tb = SDL_CreateGPUTransferBuffer(g_gpu, &tci);
-  if (!tb) {
-    x2_log_error("gpu: %s\n", SDL_GetError());
+  if (!x2::gpu::gpu_readback_texture_rgba(g_gpu, g_headless_tex, g_headless_w,
+                                          g_headless_h, bgra_out, bytes))
     return 0;
-  }
-  cmd = SDL_AcquireGPUCommandBuffer(g_gpu);
-  cp = SDL_BeginGPUCopyPass(cmd);
-  memset(&src, 0, sizeof src);
-  memset(&dst, 0, sizeof dst);
-  src.texture = g_headless_tex;
-  src.w = g_headless_w;
-  src.h = g_headless_h;
-  src.d = 1;
-  dst.transfer_buffer = tb;
-  SDL_DownloadFromGPUTexture(cp, &src, &dst);
-  SDL_EndGPUCopyPass(cp);
-  fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-  if (fence) {
-    SDL_WaitForGPUFences(g_gpu, true, &fence, 1);
-    SDL_ReleaseGPUFence(g_gpu, fence);
-  }
-  p = SDL_MapGPUTransferBuffer(g_gpu, tb, false);
-  if (!p) {
-    x2_log_error("gpu: mapping the readback failed: %s\n", SDL_GetError());
-    SDL_ReleaseGPUTransferBuffer(g_gpu, tb);
-    return 0;
-  }
-  memcpy(bgra_out, p, need);
-  SDL_UnmapGPUTransferBuffer(g_gpu, tb);
-  SDL_ReleaseGPUTransferBuffer(g_gpu, tb);
   if (w_out)
     *w_out = g_headless_w;
   if (h_out)

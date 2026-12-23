@@ -6,9 +6,9 @@
  * the logical D3D backbuffer to separate "the engine drew black" from "the
  * composite presented black". The fence/pass-completion choreography differs
  * per caller, so the shared helper is only: download one texture region
- * through a bounded transfer buffer, wait its own fence, copy it out. The
- * helper reports its own failure with the SDL message; silence here is the
- * exact lie these probes exist to avoid.
+ * through a transfer buffer kept between reads, wait its own fence, copy it
+ * out. The helper reports its own failure with the SDL message; silence here is
+ * the exact lie these probes exist to avoid.
  */
 #pragma once
 
@@ -24,5 +24,8 @@ namespace x2::gpu {
 int gpu_readback_texture_rgba(SDL_GPUDevice *device, SDL_GPUTexture *texture,
                               uint32_t width, uint32_t height, void *out,
                               uint32_t out_bytes);
+
+/* Release the kept buffer, before the device goes. */
+void gpu_readback_shutdown(SDL_GPUDevice *device);
 
 } // namespace x2::gpu
