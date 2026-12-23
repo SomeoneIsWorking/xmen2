@@ -1036,8 +1036,8 @@ Evidence: `touch_source`, `touch_controls`, `touch_layout` and
 device and no window. The CMake sources list builds all four touch owners
 unconditionally into `x2native`, outside the `if(ANDROID)` branches.
 The two-thumb layout was inspected in the actual 1280x720 RmlUi/Vulkan game
-presentation; `docs/screenshots/touch-controls.png` records the 2026-09-25
-rendering: A/B/X/Y and Start glyphs in their own circles, and a power button
+presentation, and in `docs/screenshots/touch-controls.webp` (v0.5.9). The 2026-09-25
+rendering had: A/B/X/Y and Start glyphs in their own circles, and a power button
 drawn with the game's icon for the hero's power; the 2026-09-24 observation in
 `docs/touch-play.md#power-buttons` saw its hold raise the retail RT ring. Pause leaves the
 retail center notification icons unobscured. This verifies presentation, not

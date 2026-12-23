@@ -7,7 +7,26 @@ properly.
 **You need your own installed copy of the 2005 PC release.** The downloads contain no part of the
 game; they ask for your copy on the first start and leave it unchanged.
 
-![The team in a fight, in the insect hive](docs/screenshots/fight.png)
+**[Download the latest release](https://github.com/SomeoneIsWorking/xmen2/releases/latest)**
+
+## Showcase
+
+[![Watch the trailer](docs/screenshots/trailer.webp)](https://youtu.be/zT0wkrm-hsw)
+
+*[Watch the trailer](https://youtu.be/zT0wkrm-hsw) (37 seconds), or its [upright version](https://youtube.com/shorts/3UNWPqdH27A) for phones.*
+
+![A fight in the jungle on an ultrawide screen](docs/screenshots/ultrawide.webp)
+
+*Ultrawide: more of the level is in view, and nothing is stretched.*
+
+![Both screens of one online game](docs/screenshots/online.webp)
+
+*Both screens of one online game.*
+
+| | |
+|---|---|
+| ![Four players in one fight](docs/screenshots/four-players.webp) *Four players on one screen* | ![Touch controls](docs/screenshots/touch-controls.webp) *Touch controls* |
+| ![The same street without and with shadows](docs/screenshots/shadows.webp) *Without the shadows and with them* | ![The Buttons page of the Options menu](docs/screenshots/buttons.webp) *Buttons can be changed for each player* |
 
 ## Start playing
 
@@ -42,26 +61,21 @@ have the same one:
 
 ## What the port adds
 
-- **Controllers that just work**: plug one in at any time, up to four players, triggers that act
-  as two separate buttons, and the button pictures of your own controller on screen.
+- **Widescreen and ultrawide**, at any resolution, windowed, borderless or full screen, with sharp text.
+- **Online play again.** The 2005 servers are gone, so friends join with a code from Play Online, and
+  games on the same network find each other from the main menu.
 - **Touch controls** on any touch screen, in the game's own style. They appear when a finger is
   playing and leave when a controller or keyboard is.
-- **Any resolution and widescreen**, windowed, borderless or full screen, with sharp text and
-  real shadows from the characters.
+- **Controllers that just work**: plug one in at any time, up to four players on one screen. Triggers
+  act as two separate buttons, and Xbox controllers get their own button pictures.
+- **Shadows** cast by the characters and the level.
 - **New Options pages** in the game's own art, for sound, video, camera, HUD, controls and
   gameplay. Keys and controller buttons can be changed for each player.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
 - **Cutscenes can be skipped.**
-- **Playing together again**: the 2005 servers are gone, so games on the same network find each
-  other from the main menu, and friends elsewhere join with a code
-  from Play Online.
 - **Bug reports from inside the game**: press **F8**, write what went wrong, and a folder with the
   picture, the log and your save is made for you to send.
-
-![The Gameplay page of the Options menu](docs/screenshots/options.png)
-
-![Touch controls](docs/screenshots/touch-controls.png)
 
 ## Playing with others
 
@@ -79,7 +93,7 @@ files and the rest of your computer; keep it up to date before playing online.
 
 - **Android**: big fights still dip on phones, and on some tablets the first start and level loads
   take half a minute or more.
-- **Windows**: we check it under Wine on Linux, not on a Windows PC. If something goes wrong there,
+- **Windows**: it is checked under Wine on Linux, not on a Windows PC. If something goes wrong there,
   please send a report.
 - **macOS**: the game has only been played by a test script on an M2 Mac, without a window, sound or a
   controller. The app is not notarised, so macOS blocks it until you allow it as described above.

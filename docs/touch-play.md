@@ -707,9 +707,9 @@ measured 11–19 against the 27 a working tap produced.
 
 ### Native presentation observation, 2026-09-25
 
-The [actual RmlUi/game capture](screenshots/touch-controls.png) is the shipping
-renderer's final frame at 2728×1264, a phone's shape, shown at half size
-(the control channel's `/screenshot`),
+The capture was the shipping renderer's final frame at 2728×1264, a phone's shape
+(the control channel's `/screenshot`; the README's
+[current picture](screenshots/touch-controls.webp) is from v0.5.9),
 from a windowed run in a private Xvfb display with an isolated profile forcing
 `input.touch_controls=2` and SDL dummy audio. The opening conversation's
 last line was continued by a tap on it. In control, the overlay shows the move

@@ -1,0 +1,14 @@
+{
+ "music": "music.wav", "music_from": 0, "bpm": 128, "music_db": -7.5, "sfx_db": -7.5,
+ "caption": {"font": "Adwaita-Sans-Black", "text": "#ffffff", "band": "#3a0d06", "accent": "#ff8a1f"},
+ "shots": [
+  {"name": "wide", "src": "wide.mov", "frame": 0, "beats": 16, "paspect": 1.7778, "caption": "Widescreen and ultrawide", "caption_at": "top"},
+  {"name": "four", "src": "four.mov", "frame": 4, "beats": 12, "paspect": 1.7778, "caption": "Up to four players on one screen", "above": true},
+  {"name": "code", "src": "code.mov", "frame": 30, "beats": 4, "zoom": 2.0, "cx": 0.27, "cy": 0.46, "paspect": 1.25, "caption": "Send a friend a code..."},
+  {"name": "online", "frame": 24, "beats": 12, "aspect": 1.3333, "caption": "...and play online together", "panels": [{"src": "online-host.mov", "label": "PLAYER 1"}, {"src": "online-friend.mov", "label": "PLAYER 2"}]},
+  {"name": "touch", "src": "touch-fingers.mov", "frame": 20, "beats": 12, "paspect": 1.7778, "caption": "Touch controls", "above": true},
+  {"name": "shadow", "src": "shadow-off.mov", "frame": 40, "beats": 8, "zoom": 1.6, "cx": 0.55, "cy": 0.5, "paspect": 1.0, "caption": "Real shadows", "wipe": {"src": "shadow-on.mov", "from": 50, "to": 115}},
+  {"name": "controls", "src": "controls.mov", "frame": 70, "beats": 8, "zoom": 1.25, "cx": 0.64, "cy": 0.48, "paspect": 1.25, "caption": "Controllers, with buttons you can change"}
+ ],
+ "card": {"frame": 0, "beats": 8}
+}
