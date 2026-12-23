@@ -2569,6 +2569,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_selftest.cpp
     src/gpu/gpu_lit_mvp_selftest.cpp
     src/gpu/gpu_frame_draw_selftest.cpp
+    src/gpu/gpu_near_clip_selftest.cpp
     src/gpu/gpu_texture_selftest.cpp
     src/vulkan/igvk_slots_lifecycle.cpp
     src/vulkan/igvk_slots_frame.cpp

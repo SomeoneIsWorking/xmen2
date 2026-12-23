@@ -272,6 +272,10 @@ SDL_GPUGraphicsPipeline *build_pipeline(const PipeKey *k) {
    * cannot preserve its answer merely by still covering the centre pixel.
    */
   ci.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+  /* D3D8 cuts what the model-space path projects past the near and far
+     planes; a clamp would flatten it onto them, one mesh over another.
+     Screen-space vertices are not cut: the game's pointer has z -0.1. */
+  ci.rasterizer_state.enable_depth_clip = !k->pretransformed;
 
   ct.format = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
   ct.blend_state.enable_blend = k->blend_enable ? true : false;

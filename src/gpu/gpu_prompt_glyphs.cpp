@@ -251,7 +251,7 @@ int gpu_prompt_glyphs_selftest(void) {
   /* Row-vector matrix for the same (x, 0, y) plane used by stock text. */
   static const float pixel_mvp[16] = {
       2.0f / 96.0f, 0.0f,          0.0f, 0.0f, 0.0f,  1.0f, 0.0f, 0.0f,
-      0.0f,         -2.0f / 64.0f, 1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f,
+      0.0f,         -2.0f / 64.0f, 0.0f, 0.0f, -1.0f, 1.0f, 0.5f, 1.0f,
   };
   const struct x2_prompt_cell *cell = &x2_prompt_cells[1]; /* red face B */
   struct x2::native::PromptQuad full = {

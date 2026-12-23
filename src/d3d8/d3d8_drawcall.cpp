@@ -315,6 +315,7 @@ static int fan_expand(const D3D8DrawRequest *req, GpuDraw *out) {
 static int g_ft_on = -1, g_ft_done;
 static unsigned long g_ft_frame, g_ft_draw;
 
+static unsigned long g_ft_armed_in; /* frames presented when it was armed */
 static unsigned long g_ft_arms;
 static int g_ft_manual;   /* armed by F9: the person watching is the gate */
 static int g_ft_probed;   /* the constant-file probe fires once per arm */
@@ -367,6 +368,7 @@ void d3d8_frame_table_arm(void) {
   g_ft_frame = 0;
   g_ft_draw = 0;
   g_ft_manual = 1;
+  g_ft_armed_in = gpu_frames_presented();
   g_ft_probed = 0;
   g_ft_arms++;
   obj_open_if_wanted();
@@ -725,6 +727,8 @@ static void frame_table_note(const D3D8State *s, const D3D8DrawRequest *req,
     static long minimum = -1;
     if (!g_ft_manual && !k32_file_gate_open())
       return;
+    if (g_ft_manual && gpu_frames_presented() == g_ft_armed_in)
+      return; /* part of this frame is drawn already */
     if (minimum < 0) {
       const char *e =
           config_override_get(x2::config::ConfigOverride::LightDumpMin);
