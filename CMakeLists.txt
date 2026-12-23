@@ -2658,7 +2658,20 @@ if(NOT EXISTS "${X2_DECOMP_IMAGES}")
         "x2native: external/xmen2-decomp is not checked out; run "
         "`git submodule update --init --recursive`.")
 endif()
-x86port_symbol_constants(x2_symbols IMAGES "${X2_DECOMP_IMAGES}" NAMESPACE x2::symbols)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c
+            "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
+            "${CMAKE_SOURCE_DIR}/tools" symbol-constants cmake/symbol_constants.cmake
+    OUTPUT_VARIABLE X2_SYMBOL_CONSTANTS_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_VARIABLE X2_SYMBOL_CONSTANTS_WHY RESULT_VARIABLE X2_SYMBOL_CONSTANTS_RC)
+if(X2_SYMBOL_CONSTANTS_RC)
+    message(FATAL_ERROR
+        "x2native: the shared symbol-constants generator could not be resolved.\n"
+        "${X2_SYMBOL_CONSTANTS_WHY}"
+        "Run ./run.sh to provision it, or set SHARED_DIR to a checkout root.")
+endif()
+include("${X2_SYMBOL_CONSTANTS_DIR}/cmake/symbol_constants.cmake")
+symbol_constants(x2_symbols IMAGES "${X2_DECOMP_IMAGES}" NAMESPACE x2::symbols)
 target_link_libraries(x2native PRIVATE x2_symbols)
 
 add_executable(test_guest_memory_window tests/test_guest_memory_window.cpp

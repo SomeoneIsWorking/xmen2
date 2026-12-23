@@ -15,7 +15,7 @@ the decomp first; the port bumps the submodule in the change that uses it.
 
 ## Where it stands
 
-- Stage 1 is built: x86port `tools/symbol_constants.py` and `x86port_symbol_constants()` generate
+- Stage 1 is built: `shared/symbol-constants` (`symbol_constants()`) generates
   `x2::symbols::<image>` into `build/native/x2_symbols/include/` (target `x2_symbols`), checked
   against `config/images.toml` on every build.
 - Stage 2's ordered owners use the generated names: `popup_touch.cpp`, `extraction_revive.cpp`,
@@ -29,11 +29,12 @@ the decomp first; the port bumps the submodule in the change that uses it.
   and igDxVisualContext's construction helpers named.
 - XMen2.exe map names that still carry a port-file prefix (`StickAxisOverride_FN_PADS`) are
   used by the remaining exe owners as a literal, `#define` or RVA.
-- Structure sizes and field offsets are not in the map yet.
+- Structure sizes and field offsets are not in the decomp yet. The generator reads them from
+  `config/layouts/<image>.txt` (`struct Object; // size:0x420`, `Object.Selection = 0x364;`).
 
 ## Stages
 
-1. **Generator.** One generator in `shared/x86port` reads splat `symbol_addrs` files (name,
+1. **Generator.** One generator in `shared/symbol-constants` reads splat `symbol_addrs` files (name,
    address, `type:func|label`, optional `size:`) into a C++ header of `inline constexpr`
    constants in a title namespace under `build/`, run by CMake when a symbol file changes. It
    refuses a duplicate name or address and a symbol outside its image's sections (the rule
@@ -46,8 +47,8 @@ the decomp first; the port bumps the submodule in the change that uses it.
    read their image's map. Each step resolves its `our-names.md` entries to the map's name.
 3. **Unnamed literals.** Name each remaining address in the decomp, then use the constant;
    override registration takes the generated function constant instead of a literal.
-4. **Layouts.** Move structure sizes and field offsets into the decomp (a struct header the
-   generator emits as offsets), then drop the port's hand-written memory layouts.
+4. **Layouts.** Move structure sizes and field offsets into the decomp (`config/layouts/`, which
+   the generator emits as offsets), then drop the port's hand-written memory layouts.
 
 ## Done when
 

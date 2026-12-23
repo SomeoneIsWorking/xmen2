@@ -44,6 +44,8 @@ SHARED_REPOS = (
     SharedRepo("bug-report", "https://github.com/SomeoneIsWorking/bug-report.git",
                "44dc636a7858e5791f93bd4c839c95971746987f",
                "include/bug_report/form.h"),
+    SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
+               "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
     SharedRepo("web-port", "https://github.com/SomeoneIsWorking/web-port.git",
                "819108f2edd409f065663685fae2cebb7c70aedc", "tools/web_port.py"),
     SharedRepo("ubuntu-build-image", "https://github.com/SomeoneIsWorking/ubuntu-build-image.git",
