@@ -10,7 +10,7 @@ import urllib.parse
 from pathlib import Path
 
 from live_harness import Case, TUTORIAL_MAP
-from live_menu import keyboard_into_gameplay
+from live_menu import keyboard_into_gameplay, read_menu
 from live_game import (
     live_stick,
     live_viewport,
@@ -571,3 +571,58 @@ def case_stick_hitch(case: Case) -> None:
     case.check("and the hero still walks", walked > 20.0)
     case.shot("after-hitch")
     contact(cx, cy + radius, "up")
+
+
+def case_pad_team_heroes(case: Case) -> None:
+    """Issue #248: on a hero's details RT turns to the next hero and LT to the
+    one before; on the skills tab LT is Details and turns nothing."""
+    case.prepare_profile(["boot.mode=continue"])
+    case.seed_save("autosave0.save")
+    case.launch({"X2_VIRTUAL_PAD": "f60"})
+    case.wait_control(60)
+    menu = keyboard_into_gameplay(case, 300)
+    case.check("Continue reached gameplay", menu.get("active") is False,
+               str(menu.get("menu")))
+    case.check("the pad is player 1's",
+               case.http("/assignment?player=1&pad=0")[0] == 200
+               and wait_pad_polled(case, 60))
+
+    def texts() -> dict[str, str]:
+        return {text["name"]: text["label"]
+                for text in read_menu(case).get("texts", [])}
+
+    def press_until(control: str, shown) -> bool:
+        """Press, wait for `shown`; a press the menu slept through is
+        repeated."""
+        for _ in range(4):
+            case.http("/pad?%s&hold=0.3" % control)
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                if shown(texts()):
+                    return True
+                time.sleep(0.2)
+        return False
+
+    party = press_until("button=back", lambda now: "char_summary01" in now)
+    details = party and press_until("button=y", lambda now: "name" in now)
+    case.check("Back and Y opened a hero's details", details)
+    if not details:
+        return
+    first = texts()["name"]
+    case.check("RT turned to another hero",
+               press_until("axis=righttrigger&value=1",
+                           lambda now: now.get("name", first) != first),
+               texts().get("name", ""))
+    case.check("LT turned back",
+               press_until("axis=lefttrigger&value=1",
+                           lambda now: now.get("name") == first),
+               texts().get("name", ""))
+    case.shot("first-hero")
+    case.check("the stick moved to the skills tab",
+               press_until("axis=leftx&value=1",
+                           lambda now: "label_skillpoints" in now),
+               str(sorted(texts())))
+    case.http("/pad?axis=lefttrigger&value=1&hold=0.3")
+    time.sleep(1.5)
+    case.check("LT turns no hero on the skills tab",
+               texts().get("name") == first, texts().get("name", ""))

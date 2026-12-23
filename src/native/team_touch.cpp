@@ -31,6 +31,7 @@
 #include "menu_text.hpp"
 #include "option_card.hpp"
 #include "retail_menu_model.hpp"
+#include "team_hero_back.hpp"
 #include "text_item_touch.hpp"
 #include "touch_menu_source.hpp"
 #include "x86rt_native.h"
@@ -844,6 +845,7 @@ extern "C" void x2_override_005e25c0(CPU *cpu) {
 extern "C" void x2_override_005e66c0(CPU *cpu) {
   g_team_touch.before_update(*cpu, cpu->reg[kX86pEcx],
                              x2::input::touch_runtime_active() != 0);
+  x2::native::team_hero_back(*cpu, cpu->reg[kX86pEcx]);
   x86_guest_body(cpu, "XMen2.exe", exe::MenuTeam_Update);
 }
 

@@ -2319,6 +2319,7 @@ set(X2_NATIVE_SOURCES
     src/native/options_screen.cpp
     src/native/options_screen_art.cpp
     src/native/options_volume_bar.cpp
+    src/native/team_hero_back.cpp
     src/native/team_touch.cpp
     src/native/popup_touch_drawn.cpp
     src/native/menu_item_tap.cpp
@@ -2375,8 +2376,8 @@ set(X2_NATIVE_SOURCES
     src/native/dsound.cpp
     src/native/dsound_mixer.cpp
     src/audio/mix_limiter.cpp
-    src/audio/movie_audio.cpp
     src/audio/track_join.cpp
+    src/audio/movie_audio.cpp
     src/media/fmv_audio_decode.cpp
     src/media/fmv_decoder_drain.cpp
     src/media/fmv_player.cpp
@@ -2568,8 +2569,8 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_device_selftest.cpp
     src/gpu/gpu_selftest.cpp
     src/gpu/gpu_lit_mvp_selftest.cpp
-    src/gpu/gpu_frame_draw_selftest.cpp
     src/gpu/gpu_near_clip_selftest.cpp
+    src/gpu/gpu_frame_draw_selftest.cpp
     src/gpu/gpu_texture_selftest.cpp
     src/vulkan/igvk_slots_lifecycle.cpp
     src/vulkan/igvk_slots_frame.cpp
