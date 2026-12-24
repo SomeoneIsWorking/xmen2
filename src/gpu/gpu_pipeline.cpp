@@ -316,9 +316,15 @@ SDL_GPUGraphicsPipeline *build_pipeline(const PipeKey *k) {
 } // namespace
 
 SDL_GPUGraphicsPipeline *gpu_pipeline_for(const PipeKey *k) {
+  /* Draws come in runs of one state, so the last answer is tried first. */
+  static int s_last;
+  if (s_last < g_npipes && memcmp(&g_pipes[s_last].key, k, sizeof *k) == 0)
+    return g_pipes[s_last].pipe;
   for (int i = 0; i < g_npipes; i++)
-    if (memcmp(&g_pipes[i].key, k, sizeof *k) == 0)
+    if (memcmp(&g_pipes[i].key, k, sizeof *k) == 0) {
+      s_last = i;
       return g_pipes[i].pipe;
+    }
   if (g_npipes == MAX_PIPES) {
     x2_log_error("gpu: more than %d distinct pipeline states.\n", MAX_PIPES);
     return NULL;

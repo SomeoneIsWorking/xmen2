@@ -270,9 +270,16 @@ static SDL_GPUGraphicsPipeline *pipeline_for(const GpuDraw *draw) {
     key.vs_program = 1;
     key.vs_inputs = draw->vs_program->inputs;
   }
+  /* Casters come in runs of one state, so the last answer is tried first. */
+  static unsigned s_last;
+  if (s_last < g_pipeline_count &&
+      memcmp(&g_pipelines[s_last].key, &key, sizeof key) == 0)
+    return g_pipelines[s_last].pipeline;
   for (i = 0; i < g_pipeline_count; i++)
-    if (memcmp(&g_pipelines[i].key, &key, sizeof key) == 0)
+    if (memcmp(&g_pipelines[i].key, &key, sizeof key) == 0) {
+      s_last = i;
       return g_pipelines[i].pipeline;
+    }
   if (g_pipeline_count == sizeof g_pipelines / sizeof g_pipelines[0]) {
     x2_log_error("gpu shadow: depth pipeline cache is full.\n");
     return NULL;

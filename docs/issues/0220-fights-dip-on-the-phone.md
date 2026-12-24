@@ -180,3 +180,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   finds it in one before the object itself: about 470,000 per fight frame before, 370,000 after.
 - **The stamp on every host call** (`guest_clock.cpp`) divided to turn nanoseconds into seconds; it multiplies:
   116,000 per fight frame before, 56,000 after.
+- **Looking for the pipeline of a draw** (`gpu_pipeline.cpp`, `gpu_shadow.cpp`) compared a draw's state with every
+  known one from the first on. The last answer is tried first, since draws come in runs of one state: comparisons
+  took about 210,000 per fight frame before, 150,000 after.
