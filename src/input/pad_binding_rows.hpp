@@ -16,6 +16,7 @@
    A, B, X and Y each cast the power drawn on their side. */
 namespace x2::input {
 
+inline constexpr std::uint32_t kPadLeftShoulder = 0x19u;
 inline constexpr std::uint32_t kPadLeftTrigger = 0x1fu;
 inline constexpr std::uint32_t kPadRightTrigger = 0x20u;
 /* The binding row of Use Powers. */
@@ -42,6 +43,11 @@ bool pad_binding_restore(x2::config::PadProfile &profile, unsigned row);
 /* `profile` while Use Powers is held: A, B, X and Y are the four powers and
    nothing else. */
 x2::config::PadProfile pad_power_layout(const x2::config::PadProfile &profile);
+
+/* What every controller has in a menu, whatever its player chose for a fight:
+   the console layout, and LB for the menus' "previous" action, which the game
+   gives a key only (menus.md, "The team menu"). */
+x2::config::PadProfile pad_menu_layout();
 
 /* The name of `code` on an Xbox controller. */
 const char *pad_code_name(std::uint32_t code);

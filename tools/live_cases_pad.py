@@ -574,8 +574,8 @@ def case_stick_hitch(case: Case) -> None:
 
 
 def case_pad_team_heroes(case: Case) -> None:
-    """Issue #248: on a hero's details RT turns to the next hero and LT to the
-    one before; on the skills tab LT is Details and turns nothing."""
+    """Issue #248: on a hero's details RT turns to the next hero, LB and LT
+    to the one before; on the skills tab LT is Details and turns nothing."""
     case.prepare_profile(["boot.mode=continue"])
     case.seed_save("autosave0.save")
     case.launch({"X2_VIRTUAL_PAD": "f60"})
@@ -626,3 +626,11 @@ def case_pad_team_heroes(case: Case) -> None:
     time.sleep(1.5)
     case.check("LT turns no hero on the skills tab",
                texts().get("name") == first, texts().get("name", ""))
+    case.check("LB turns to the hero before on the skills tab",
+               press_until("button=leftshoulder",
+                           lambda now: now.get("name", first) != first),
+               texts().get("name", ""))
+    case.check("RT turned back on the skills tab",
+               press_until("axis=righttrigger&value=1",
+                           lambda now: now.get("name") == first),
+               texts().get("name", ""))

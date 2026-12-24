@@ -267,8 +267,12 @@ int main(void) {
   menu_up = 1;
   x2::input::player_input_sync(&cpu);
   CHECK(slots[4 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x15);
+  /* LB is the menus' "previous", and nothing in a fight. */
+  CHECK(slots[4 + 1][11][INPUT_BINDING_ALT_SLOT].code == 0x19);
+  CHECK(slots[12 + 1][11][INPUT_BINDING_ALT_SLOT].code == 0x19);
   menu_up = 0;
   x2::input::player_input_sync(&cpu);
+  CHECK(slots[4 + 1][11][INPUT_BINDING_ALT_SLOT].code == 0);
   CHECK(slots[4 + 1][4][INPUT_BINDING_ALT_SLOT].code == 0x19);
   settings.pad_profile[1] = {};
   x2::input::player_input_sync(&cpu);

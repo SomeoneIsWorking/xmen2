@@ -8,7 +8,7 @@
 namespace x2::input {
 namespace {
 
-/* The PC's Solo row, "Call Allies". */
+/* The PC's Solo row: "Call Allies" in a fight, "previous" in a menu. */
 constexpr unsigned kCallAllies = 11u;
 /* Attack, Smash, Jump and Use, which cast the powers. */
 constexpr unsigned kFirstFaceRow = 4u;
@@ -106,6 +106,12 @@ x2::config::PadProfile pad_power_layout(const x2::config::PadProfile &profile) {
       put(out, row, 0u);
     }
   }
+  return out;
+}
+
+x2::config::PadProfile pad_menu_layout() {
+  x2::config::PadProfile out{};
+  put(out, kCallAllies, kPadLeftShoulder);
   return out;
 }
 

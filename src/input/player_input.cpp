@@ -141,7 +141,7 @@ void assign_arrived_pads(const x2::config::Settings *settings) {
 }
 
 /* The buttons `player`'s controller follows. The menus read the same working
-   set a fight does, so while one is up it holds the console's buttons: A
+   set a fight does, so while one is up it holds the menus' buttons: A
    chooses and B goes back whatever they do in a fight. The drawn touch controls
    press the console layout's own buttons, so while they feed `pad` it keeps
    that layout whatever the player chose for a controller. With Use Powers held,
@@ -150,8 +150,11 @@ x2::config::PadProfile pad_layout(const x2::config::Settings &settings,
                                   unsigned player, int pad, bool in_menu) {
   const bool touch = pad >= 0 && x2::input::touch_runtime_active() != 0 &&
                      pad == dinput_pad_virtual_slot();
-  if (touch || in_menu) {
+  if (touch) {
     return {};
+  }
+  if (in_menu) {
+    return pad_menu_layout();
   }
   const x2::config::PadProfile &own = settings.pad_profile[player];
   const uint32_t power = pad_binding_code(own, kPowerRow);
@@ -214,7 +217,7 @@ void publish_player(CPU *cpu, const x2::config::Settings *settings,
                             : NULL;
   unsigned row;
   uint32_t pad_kind = controller_slot < 0 ? 0u : 3u + (uint32_t)controller_slot;
-  static const x2::config::PadProfile console{};
+  static const x2::config::PadProfile menu = pad_menu_layout();
   char why[192];
   const uint32_t menu_set =
       input_bindings_object_at(INPUT_SET_MENU + player, why, (int)sizeof why);
@@ -237,7 +240,7 @@ void publish_player(CPU *cpu, const x2::config::Settings *settings,
     input_bindings_write_player(cpu, player, row, INPUT_BINDING_ALT_SLOT,
                                 pad_code ? pad_kind : 0u, pad_code);
     /* What the menus' prompts name. */
-    const uint32_t menu_code = pad_kind ? pad_binding_code(console, row) : 0u;
+    const uint32_t menu_code = pad_kind ? pad_binding_code(menu, row) : 0u;
     if (menu_set && menu_code != pad_code) {
       input_bindings_write(cpu, menu_set, row, INPUT_BINDING_ALT_SLOT,
                            menu_code ? pad_kind : 0u, menu_code);
