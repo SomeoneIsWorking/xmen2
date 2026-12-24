@@ -30,6 +30,11 @@ enum {
 static unsigned failures = 0;
 static uint32_t s_hit_count = 0;
 
+template <size_t N>
+static void put_string(uint32_t address, const char (&text)[N]) {
+  memcpy(guest_memory_pointer(address), text, N);
+}
+
 void x87_fault(const char *what) {
   fprintf(stderr, "test_x86_import_fastpath: x87_fault(%s)\n", what);
   exit(1);
@@ -119,8 +124,8 @@ static void test_stricmp_leaf(void) {
   WR32(STACK + 4u, STR1);
   WR32(STACK + 8u, STR2);
 
-  strcpy((char *)guest_memory_pointer(STR1), "Hello World!");
-  strcpy((char *)guest_memory_pointer(STR2), "HELLO WORLD!");
+  put_string(STR1, "Hello World!");
+  put_string(STR2, "HELLO WORLD!");
 
   uint32_t stricmp_addr = x86_native_thunk("MSVCR71.DLL", "_stricmp");
   cpu.eip = stricmp_addr;
@@ -131,8 +136,8 @@ static void test_stricmp_leaf(void) {
   CHECK(cpu.eip == RET_ADDR, "stricmp did not set EIP");
 
   /* Test unequal strings */
-  strcpy((char *)guest_memory_pointer(STR1), "Alpha");
-  strcpy((char *)guest_memory_pointer(STR2), "Beta");
+  put_string(STR1, "Alpha");
+  put_string(STR2, "Beta");
   cpu = init_cpu(STACK);
   WR32(STACK, RET_ADDR);
   WR32(STACK + 4u, STR1);
@@ -206,8 +211,8 @@ static void test_toupper_tolower_strstr_tls(void) {
   CHECK(cpu.reg[kX86pEax] == (uint32_t)'z', "tolower 'Z' -> 'z'");
 
   /* strstr */
-  strcpy((char *)guest_memory_pointer(STR1), "The quick brown fox");
-  strcpy((char *)guest_memory_pointer(STR2), "quick");
+  put_string(STR1, "The quick brown fox");
+  put_string(STR2, "quick");
   cpu = init_cpu(STACK);
   WR32(STACK, RET_ADDR);
   WR32(STACK + 4u, STR1);

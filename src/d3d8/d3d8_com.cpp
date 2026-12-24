@@ -36,8 +36,8 @@ typedef struct {
 typedef struct {
   const char *name;
   const MethodAbi *abi;
-  int nmethods;
   MethodRec *recs; /* nmethods entries, one per slot */
+  int nmethods;
   uint32_t vtable; /* guest address, 0 until built */
 } Iface;
 
@@ -60,8 +60,8 @@ D3D8_INTERFACES(D3D8_DEFINE_SLOTS)
 #undef D3D8_DEFINE_SLOTS
 
 #define D3D8_IFACE_ROW(iface)                                                  \
-  {#iface, ABI_##iface, (int)(sizeof ABI_##iface / sizeof ABI_##iface[0]),     \
-   NULL, 0},
+  {#iface, ABI_##iface, NULL,                                                  \
+   (int)(sizeof ABI_##iface / sizeof ABI_##iface[0]), 0},
 
 static Iface g_iface[] = {D3D8_INTERFACES(D3D8_IFACE_ROW)};
 
