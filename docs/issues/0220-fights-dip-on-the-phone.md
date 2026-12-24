@@ -188,3 +188,8 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   wrote the bookkeeping of a timing diagnostic that is off. The method's record holds all it needs now, the
   device is remembered, and the diagnostic is one test. By samples the way to a method cost about 560,000
   main-thread instructions per fight frame before and 350,000 after.
+- **Every world matrix the game sets** (`ui_transform.cpp`). The port keeps a copy of the engine's matrices for the button
+  pictures in text, so each of about 360 matrices per frame left the translated code, ran the game's function in a
+  nested run and came back. For a world matrix that function only hands back the address it was given, so the port
+  answers it where it is called, copy included: about 260,000 instructions per fight frame went on the round trips
+  before, none now. Projection and view matrices, a few per frame, still run the game's function.

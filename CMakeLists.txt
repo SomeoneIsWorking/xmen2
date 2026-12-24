@@ -1236,7 +1236,7 @@ add_executable(test_ui_transform tests/test_ui_transform.cpp
 target_include_directories(test_ui_transform
                            PRIVATE src/runtime/x86_abi src/native src/gpu)
 target_compile_definitions(test_ui_transform PRIVATE X86_NATIVE)
-target_link_libraries(test_ui_transform PRIVATE pthread)
+target_link_libraries(test_ui_transform PRIVATE pthread x2_symbols)
 add_test(NAME ui_transform COMMAND test_ui_transform)
 
 add_executable(test_dialog_prompts tests/test_dialog_prompts.cpp

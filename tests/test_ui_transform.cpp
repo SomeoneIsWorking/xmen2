@@ -2,6 +2,7 @@
  */
 #include "gpu_matrix.h"
 #include "guest_memory.h"
+#include "override_leaf.h"
 #include "ui_transform.h"
 #include "x86rt.h"
 
@@ -12,11 +13,15 @@
 #include <string.h>
 
 int native_stubs_registered(const char *module, uint32_t linked_ep);
+x86_override_leaf_fn native_stubs_leaf(const char *module, uint32_t linked_ep);
 
 #define GUEST_PAGE 0x71000000u
 #define GUEST_STACK (GUEST_PAGE + 0x100u)
 #define OUTPUT_REF (GUEST_PAGE + 0x200u)
 #define OUTPUT_MATRIX (GUEST_PAGE + 0x300u)
+#define INPUT_MATRIX (GUEST_PAGE + 0x400u)
+/* The engine's "constant matrix made" byte, libIGGfx 0x10187fc5. */
+#define READY (GUEST_PAGE + 0x500u)
 /* Past the one mapped page: the guest memory owner refuses to read it. */
 #define UNMAPPED_MATRIX (GUEST_PAGE + 0x2000u)
 
@@ -27,6 +32,8 @@ static int matrix_readable = 1;
 static int mutate_super_context;
 static int pre_super_publish;
 static float super_diagonal;
+
+uint32_t x86_module_base(const char *) { return READY - 0x187fc5u; }
 
 static void check(int condition, const char *what) {
   if (!condition) {
@@ -79,6 +86,59 @@ static int diagonal_is(const float matrix[16], float diagonal) {
       return 0;
   }
   return 1;
+}
+
+/* The leaf on one call of computeMatrix_Dx, entered as its CALL would. */
+static int leaf_call(CPU *cpu, uint32_t context, uint32_t selector,
+                     uint32_t input, float diagonal) {
+  memset(cpu, 0, sizeof *cpu);
+  WR32(OUTPUT_REF, 0u);
+  WR32(GUEST_STACK, 0xfeedfaceu);
+  WR32(GUEST_STACK + 4u, selector);
+  WR32(GUEST_STACK + 8u, OUTPUT_REF);
+  WR32(GUEST_STACK + 0xcu, input);
+  cpu->reg[kX86pEsp] = GUEST_STACK;
+  cpu->reg[kX86pEcx] = context;
+  for (unsigned i = 0; i < 16; i++)
+    *(float *)guest_memory_pointer(INPUT_MATRIX + i * sizeof(float)) =
+        i % 5u == 0 ? diagonal : 0.0f;
+  return native_stubs_leaf("libIGGfx.dll", 0x1003ec10u)(cpu);
+}
+
+static void check_leaf(uint32_t context) {
+  CPU cpu;
+  float mvp[16];
+
+  WR8(READY, 0);
+  check(!leaf_call(&cpu, context, TEST_WORLD, INPUT_MATRIX, 3.0f) &&
+            cpu.reg[kX86pEsp] == GUEST_STACK && RD32(OUTPUT_REF) == 0u,
+        "the first call of all is left to the body, untouched");
+
+  WR8(READY, 1);
+  capture(&cpu, context, TEST_PROJECTION, 2.0f);
+  capture(&cpu, context, TEST_VIEW, 5.0f);
+  check(leaf_call(&cpu, context, TEST_WORLD, INPUT_MATRIX, 3.0f) &&
+            RD32(OUTPUT_REF) == INPUT_MATRIX &&
+            cpu.reg[kX86pEax] == OUTPUT_REF &&
+            cpu.reg[kX86pEdx] == INPUT_MATRIX &&
+            cpu.reg[kX86pEcx] == ((context & ~0xffu) | 1u) &&
+            cpu.reg[kX86pEsp] == GUEST_STACK + 0x14u,
+        "a world matrix is answered with the input's own address");
+  check(x2::native::ui_transform_current(context, mvp) &&
+            diagonal_is(mvp, 30.0f),
+        "and is retained for the text plane");
+  check(leaf_call(&cpu, context, 10u, INPUT_MATRIX, 7.0f) &&
+            leaf_call(&cpu, context, 13u, INPUT_MATRIX, 7.0f) &&
+            x2::native::ui_transform_current(context, mvp) &&
+            diagonal_is(mvp, 30.0f),
+        "selectors 10 to 13 are answered and retain nothing");
+  check(!leaf_call(&cpu, context, TEST_PROJECTION, INPUT_MATRIX, 7.0f) &&
+            !leaf_call(&cpu, context, 2u, INPUT_MATRIX, 7.0f) &&
+            !leaf_call(&cpu, context, 9u, INPUT_MATRIX, 7.0f) &&
+            !leaf_call(&cpu, context, TEST_VIEW, INPUT_MATRIX, 7.0f) &&
+            !leaf_call(&cpu, context, TEST_WORLD, UNMAPPED_MATRIX, 7.0f) &&
+            cpu.reg[kX86pEsp] == GUEST_STACK && RD32(OUTPUT_REF) == 0u,
+        "a converted or unreadable matrix is left to the body");
 }
 
 int main(void) {
@@ -136,6 +196,8 @@ int main(void) {
   capture(&cpu, context_a, 99u, 1.0f);
   check(!x2::native::ui_transform_current(context_b, mvp),
         "even an untracked selector on another context prevents mixing");
+
+  check_leaf(context_a);
 
   printf("  the report reads:\n");
   x2::native::ui_transform_report();
