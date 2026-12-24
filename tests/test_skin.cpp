@@ -1,5 +1,5 @@
 /*
- * skin.cpp against hand-worked cases. Each discriminator is a sum whose value
+ * skin.h against hand-worked cases. Each discriminator is a sum whose value
  * depends on the order the guest adds in, on a separate rounding of each
  * product, or on the sign a +0 accumulator gives -0: an implementation that
  * reorders, fuses or starts from the first term comes out different.

@@ -1471,7 +1471,7 @@ if(X2_HAS_LONG_DOUBLE_64)
     add_test(NAME x87_real_double COMMAND test_x87_real_double)
 endif()
 
-add_executable(test_skin tests/test_skin.cpp src/native/skin.cpp)
+add_executable(test_skin tests/test_skin.cpp)
 target_include_directories(test_skin PRIVATE src/native)
 add_test(NAME skin COMMAND test_skin)
 
@@ -2157,7 +2157,6 @@ set(X2_NATIVE_SOURCES
     src/native/box_cull.cpp
     src/native/box_cull_override.cpp
     src/native/x87_exact.cpp
-    src/native/skin.cpp
     src/native/skin_override.cpp
     src/native/ig_matrix.cpp
     src/native/ig_matrix_override.cpp

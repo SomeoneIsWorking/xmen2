@@ -25,20 +25,59 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 
 namespace x2::native {
 
 inline constexpr unsigned SKIN_MATRIX_FLOATS = 16u;
 inline constexpr unsigned SKIN_POSITION_FLOATS = 4u;
 
+/* x, y, z and a fourth lane that is computed and dropped, as the guest's
+   registers hold them. Inline: a mesh is a loop over one of these. */
+typedef float SkinLanes __attribute__((vector_size(16)));
+
+inline SkinLanes skin_lanes(const float *from) {
+  SkinLanes lanes;
+  memcpy(&lanes, from, sizeof lanes);
+  return lanes;
+}
+
+inline SkinLanes skin_transform(const float *matrix, const float position[4]) {
+/* Contraction would fuse a multiply and an add into one rounding that the
+   guest's mulps/addps pair does not make. */
+#pragma STDC FP_CONTRACT OFF
+  SkinLanes r = skin_lanes(matrix) * position[0];
+  const SkinLanes y = skin_lanes(matrix + 4u) * position[1];
+  const SkinLanes z = skin_lanes(matrix + 8u) * position[2];
+  r = r + y;
+  r = r + z;
+  r = r + skin_lanes(matrix + 12u);
+  return r;
+}
+
 /* One vertex of 0x10022df0: `bones` (index, weight) pairs, read from
    `indices` and `weights` in order, blended into out[0..2]. */
-void skin_blend_vertex(float out[3], const float position[4],
-                       const uint8_t *indices, const float *weights,
-                       unsigned bones, const float *matrices);
+inline void skin_blend_vertex(float out[3], const float position[4],
+                              const uint8_t *indices, const float *weights,
+                              unsigned bones, const float *matrices) {
+#pragma STDC FP_CONTRACT OFF
+  SkinLanes sum = {0.0f, 0.0f, 0.0f, 0.0f};
+  for (unsigned bone = 0; bone < bones; bone++) {
+    const SkinLanes weighted =
+        skin_transform(matrices + indices[bone] * SKIN_MATRIX_FLOATS,
+                       position) *
+        weights[bone];
+    sum = sum + weighted;
+  }
+  memcpy(out, &sum, 3u * sizeof(float));
+}
 
 /* One vertex of 0x10022e80 through the matrix `index` names. */
-void skin_rigid_vertex(float out[3], const float position[4], uint8_t index,
-                       const float *matrices);
+inline void skin_rigid_vertex(float out[3], const float position[4],
+                              uint8_t index, const float *matrices) {
+  const SkinLanes sum =
+      skin_transform(matrices + index * SKIN_MATRIX_FLOATS, position);
+  memcpy(out, &sum, 3u * sizeof(float));
+}
 
 } // namespace x2::native

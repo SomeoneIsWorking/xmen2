@@ -200,3 +200,7 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **The ARM64 translator** (x86port `893a5d8`), the one the phone uses. On an Apple M-series Mac, two runs of each
   version: 35.8-35.9 M main-thread instructions per idle frame before, 30.1 M after, and 46.4-47.6 M per fight frame before,
   39.9-40.1 M after.
+- **Moving characters' vertices with their bones** (`skin.h`). Each vertex of a mesh was a function call that worked out x and y
+  together and z on its own, and each bone's matrix row was loaded in parts. A row is one load and one multiply now,
+  inside the mesh's own loop: about 800,000 main-thread instructions per fight frame before, 460,000 after.
+  `math.skin_verify` matched 65,536 meshes with the game's own code, bit for bit.

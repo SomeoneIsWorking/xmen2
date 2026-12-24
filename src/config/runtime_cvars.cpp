@@ -79,14 +79,14 @@ lucent::cvar::Var<bool> g_sg_box_cull{"sg.box_cull", true};
 lucent::cvar::Var<bool> g_sg_box_cull_verify{"sg.box_cull_verify", false};
 
 /* on: native overrides for libIGMath.dll's SSE vertex skinning -- weighted
- * blend (0x10022df0) and one bone per vertex (0x10022e80), skin.cpp. off
+ * blend (0x10022df0) and one bone per vertex (0x10022e80), skin.h. off
  * restores full guest JIT execution of both. */
 lucent::cvar::Var<bool> g_math_skin{"math.skin", true};
 
 /* on: after each native skinning answer, re-run the guest's own body from the
  * same start state and abort on any difference in the output vertices, the
  * argument slots it writes, ESP, EAX, ECX or EDX. The differential proof for
- * skin.cpp; off in normal play. */
+ * skin.h; off in normal play. */
 lucent::cvar::Var<bool> g_math_skin_verify{"math.skin_verify", false};
 
 /* on: native override for libIGMath.dll's igMatrix44f::multiply

@@ -1,6 +1,6 @@
 /*
  * skin_override.cpp -- libIGMath.dll 0x10022df0 and 0x10022e80 as native
- * overrides over skin.cpp.
+ * overrides over skin.h.
  *
  * Both are cdecl, with eight stack arguments:
  *
@@ -178,7 +178,7 @@ static void verify_or_abort(const CPU *C, uint32_t ep, const SkinCall *call,
   if (!same) {
     x2_log_error("math.skin_verify: the native %s!0x%08x disagrees with the "
                  "guest body: eax %08x/%08x, ecx %08x/%08x, edx %08x/%08x, "
-                 "count slot %u/%u, vertex %u of %u. skin.cpp is wrong; not "
+                 "count slot %u/%u, vertex %u of %u. skin.h is wrong; not "
                  "continuing.\n",
                  LIBIGMATH, ep, native.eax, guest.reg[kX86pEax], native.ecx,
                  guest.reg[kX86pEcx], native.edx, guest.reg[kX86pEdx],
