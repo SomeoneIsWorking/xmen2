@@ -35,6 +35,12 @@ endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+# Functions and lines are enough to read a crash; full debug information is most
+# of a build tree. An Android tree gets this from android-port's toolchain file.
+if(NOT ANDROID AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options($<$<CONFIG:RelWithDebInfo>:-gline-tables-only>)
+endif()
+
 if(MINGW)
     # MinGW-w64 declares gmtime_r and localtime_r only when asked for them.
     add_compile_definitions(_POSIX_THREAD_SAFE_FUNCTIONS=200112L)
@@ -2895,7 +2901,7 @@ if(ANDROID)
         DEPENDS "${_x2_android_res}/mipmap-mdpi/xmen2_port_icon.png")
     add_dependencies(x2native x2_android_launcher_icon)
     set(_x2_android_properties
-        "x2.nativeLibrary=$<TARGET_FILE:x2native>\n"
+        "x2.nativeLibrary=${CMAKE_BINARY_DIR}/stripped/libmain.so\n"
         "x2.sdlLibrary=$<TARGET_FILE:${X2_SDL}>\n"
         "x2.cxxLibrary=${X2_ANDROID_CXX_LIBRARY}\n"
         "x2.androidAbi=${ANDROID_ABI}\n"

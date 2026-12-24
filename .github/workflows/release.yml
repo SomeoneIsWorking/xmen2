@@ -212,6 +212,12 @@ jobs:
         with:
           name: android-apk
           path: build/release/X-Men-Legends-II-arm64-v8a.apk
+      # Not a release file: it turns a crash's addresses into functions and lines.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: android-symbols
+          path: build/android-arm64-v8a/libmain.so
+          retention-days: 90
 
   publish:
     name: Publish GitHub Release

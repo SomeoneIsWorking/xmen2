@@ -83,19 +83,14 @@ def android_port_tool() -> Path:
     return root / "tools" / "android_port.py"
 
 
-def native_prefix(build_root: Path, api: int, abi: str) -> Path:
-    """Return the ABI and Android-API-specific shared native dependency prefix."""
-    return build_root / "deps/android" / f"android-{api}" / abi
-
-
 @cache
 def libzt_prefix(ndk: Path, api: int, abi: str) -> Path:
     """libzt for this ABI and API, built with the NDK's own toolchain file."""
     return libzt_deps.provision(
         f"android{api}-{abi}-ndk{ndk.name}",
-        (f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build/cmake/android.toolchain.cmake'}",
-         f"-DANDROID_ABI={abi}", f"-DANDROID_PLATFORM=android-{api}", "-DANDROID_STL=c++_shared",
-         "-DZTS_NDK_ONLY=ON"),
+        # Installed away from its build tree, so its libraries hold their objects.
+        (*shared_android().toolchain_arguments(ndk, abi, api),
+         "-DANDROID_PORT_THIN_ARCHIVES=OFF", "-DZTS_NDK_ONLY=ON"),
         native_jobs())
 
 
@@ -342,7 +337,8 @@ def main() -> int:
     ndk = ndk_path()
     gradle_java = java_home() if not args.no_assemble else None
     signing = release_signing() if not args.no_assemble and not args.debug else None
-    prefix = native_prefix(build_root, args.api, args.abi)
+    android = shared_android()
+    prefix = android.shared_prefix(android.ndk_version(ndk), args.abi, args.api)
     if not args.skip_deps:
         run(
             [
@@ -351,8 +347,6 @@ def main() -> int:
                 "build-native-deps",
                 "--ndk",
                 str(ndk),
-                "--prefix",
-                str(prefix),
                 "--abi",
                 args.abi,
                 "--api",
@@ -372,10 +366,7 @@ def main() -> int:
             str(build),
             "-G",
             NATIVE_GENERATOR,
-            f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build/cmake/android.toolchain.cmake'}",
-            f"-DANDROID_ABI={args.abi}",
-            f"-DANDROID_PLATFORM=android-{args.api}",
-            "-DANDROID_STL=c++_shared",
+            *android.toolchain_arguments(ndk, args.abi, args.api),
             "-DCMAKE_BUILD_TYPE=Release",
             # A diagnostic cache entry must never leak from a local Android
             # investigation into the packaged product tree.
@@ -387,7 +378,9 @@ def main() -> int:
         cwd=root,
     )
     run(["cmake", "--build", str(build), "--target", "x2native", f"-j{native_jobs()}"], cwd=root)
-    shared_android().verify_native_entry(build / "libmain.so", ndk)
+    # The unstripped library stays in the build tree, for reading crashes.
+    android.verify_native_entry(build / "libmain.so", ndk)
+    android.stage_stripped_library(build / "libmain.so", build / "stripped/libmain.so", ndk)
     if not args.no_assemble:
         assert gradle_java is not None
         gradle_environment = os.environ.copy()

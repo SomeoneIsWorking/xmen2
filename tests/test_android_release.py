@@ -24,9 +24,6 @@ def main() -> int:
     assert build_android.DEFAULT_ANDROID_API == 21
     assert build_android.native_jobs({}) == 2
     assert build_android.native_jobs({"X2_ANDROID_NATIVE_JOBS": "6"}) == 6
-    assert build_android.native_prefix(Path("build"), 33, "x86_64") == (
-        Path("build/deps/android/android-33/x86_64")
-    )
     for invalid in ("0", "-1", "many"):
         try:
             build_android.native_jobs({"X2_ANDROID_NATIVE_JOBS": invalid})
