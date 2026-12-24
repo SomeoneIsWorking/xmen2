@@ -217,3 +217,14 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   over the same test on an M2 Mac, and a standing frame took 24.6 M instructions before and 23.6 M after. The fights of that test
   differed too much from each other to compare. Its option to forget flags between blocks (`x86p_jit_engine_set_flag_flow`)
   saved 1% more of a standing frame and no measurable part of a fight, so the port leaves it off.
+
+## Code translated the first time it is reached
+
+Asked on 2026-12-24: do the dips come from translating code in the middle of play? Nothing is kept between starts.
+
+- The phone's worst stretch above had no translation in it, so those 40 seconds were not caused by it.
+- On the PC, by 5-second heartbeats: 65,600 of a run's 71,200 blocks are translated while booting and loading, 3,500 on
+  loading another area, and 0-45 per heartbeat in ordinary play. A fight's first 20 seconds took 5,900 more, up to 3,400 in
+  one heartbeat, and then 25-35 per heartbeat. So it can cost the first seconds of a new area or fight, not a whole fight.
+- Not known: how long a block takes on the phone, and in how many of its slow frames one was translated. That needs the
+  time spent translating as a counter in x86port, read once per frame.
