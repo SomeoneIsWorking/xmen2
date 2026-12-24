@@ -24,6 +24,10 @@ typedef struct OverrideLeaf {
   const char *module;
   uint32_t linked_ep;
   x86_override_leaf_fn fn;
+  /* Over the guest's own code, not an override; `mapped` is where that is,
+     0 until the resolver has asked. */
+  bool guest;
+  uint32_t mapped;
   uint64_t completed;
   uint64_t declined;
 } OverrideLeaf;
@@ -151,8 +155,8 @@ leaf_slots(std::integer_sequence<unsigned, Slots...>) {
 static constexpr auto kLeafSlots =
     leaf_slots(std::make_integer_sequence<unsigned, X2_MAX_OVERRIDE_LEAVES>());
 
-void x86_register_override_leaf(const char *module, uint32_t linked_ep,
-                                x86_override_leaf_fn leaf) {
+static void register_leaf(const char *module, uint32_t linked_ep,
+                          x86_override_leaf_fn leaf, bool guest) {
   for (int i = 0; i < g_nleaf; i++) {
     if (g_leaf[i].linked_ep == linked_ep && !strcmp(g_leaf[i].module, module)) {
       x2_log_error("x86_register_override_leaf: %s 0x%08x registered twice; "
@@ -170,7 +174,43 @@ void x86_register_override_leaf(const char *module, uint32_t linked_ep,
   g_leaf[g_nleaf].module = module;
   g_leaf[g_nleaf].linked_ep = linked_ep;
   g_leaf[g_nleaf].fn = leaf;
+  g_leaf[g_nleaf].guest = guest;
   g_nleaf++;
+}
+
+void x86_register_override_leaf(const char *module, uint32_t linked_ep,
+                                x86_override_leaf_fn leaf) {
+  register_leaf(module, linked_ep, leaf, false);
+}
+
+void x86_register_guest_leaf(const char *module, uint32_t linked_ep,
+                             x86_override_leaf_fn leaf) {
+  register_leaf(module, linked_ep, leaf, true);
+}
+
+/* The leaf over the guest code at mapped `target`, or NULL. Asked while
+   translating, when every module has been placed. */
+static X86pJitLeafFn guest_leaf_at(uint32_t target) {
+  for (int i = 0; i < g_nleaf; i++) {
+    OverrideLeaf *leaf = &g_leaf[i];
+    if (!leaf->guest) {
+      continue;
+    }
+    if (!leaf->mapped) {
+      char why[256];
+      if (x86_override_resolve_check(leaf->module, leaf->linked_ep,
+                                     &leaf->mapped, why, sizeof why) != 0) {
+        x2_log_error("x86_register_guest_leaf: %s 0x%08x: %s; not "
+                     "continuing.\n",
+                     leaf->module, leaf->linked_ep, why);
+        abort();
+      }
+    }
+    if (leaf->mapped == target) {
+      return kLeafSlots[i];
+    }
+  }
+  return NULL;
 }
 
 void x86_register_thunk_leaf(uint32_t thunk) {
@@ -229,7 +269,8 @@ X86pJitLeafFn x86_override_leaf_at(uint32_t target, void *user) {
   const char *module;
   uint32_t linked_ep;
   if (!x86_override_at(target, &module, &linked_ep)) {
-    return import_stub_leaf_at(target);
+    const X86pJitLeafFn guest = guest_leaf_at(target);
+    return guest ? guest : import_stub_leaf_at(target);
   }
   for (int i = 0; i < g_nleaf; i++) {
     if (g_leaf[i].linked_ep == linked_ep && !strcmp(g_leaf[i].module, module)) {

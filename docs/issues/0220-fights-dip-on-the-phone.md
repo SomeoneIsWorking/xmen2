@@ -165,3 +165,10 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   and the calls between them. That was about 390 of 2,840 boxes per fight frame, and is none now: the test multiplies the
   pair itself and leaves the product where the game keeps it. `sg.box_cull_verify` matched 16,777,216 answers, the
   product included, with the guest's, and none was left to the guest.
+- **Walking to what is out of view** (`box_cull_override.cpp`, decomp `docs/notes/scene_walk.md`). The scene walk went
+  through three functions of game code and a virtual call for each node before and after its box test, though four
+  nodes in five turn out to be out of view and end there. A step over the walk's dispatch answers those itself, and
+  goes on through the neighbours of one that are out of view too, so the game's code sees only nodes that are drawn or
+  opened. Most of what was left was waiting for each node and its box to arrive from memory: the next ones are asked
+  for ahead now. By samples of a fight's main thread, the walk's game code was 9.3% of the frame before and 2.8% after,
+  where the step itself costs about 290,000 of 20 M instructions. `sg.box_cull_verify` matched 16,777,216 answers and found every box the step expected to be asked for asked for.

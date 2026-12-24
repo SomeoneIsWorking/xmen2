@@ -34,6 +34,8 @@ enum {
   STUB = ARENA + 0x100u, /* JMP [SLOT] */
   SLOT = ARENA + 0x200u,
   NOT_A_STUB = ARENA + 0x300u,
+  GUEST_LINKED = 0x10001000u, /* guest code with a leaf and no override */
+  GUEST_MAPPED = ARENA + 0x400u,
 };
 
 static uint32_t thunk_at(uint32_t slot) { return THUNK_BASE + slot * 16u; }
@@ -66,6 +68,16 @@ int x86_override_at(uint32_t addr, const char **module, uint32_t *linked_ep) {
   (void)addr;
   (void)module;
   (void)linked_ep;
+  return 0;
+}
+
+int x86_override_resolve_check(const char *module, uint32_t linked_ep,
+                               uint32_t *mapped_out, char *why, size_t whyn) {
+  if (strcmp(module, "foo.dll") != 0 || linked_ep != GUEST_LINKED) {
+    snprintf(why, whyn, "the test maps no such function");
+    return 1;
+  }
+  *mapped_out = GUEST_MAPPED;
   return 0;
 }
 
@@ -180,6 +192,30 @@ static void test_an_import_stub_runs_its_slots_thunk_leaf(void) {
          "a stub to an unregistered thunk has a leaf");
 }
 
+static int s_guest_leaf_answer;
+
+static int guest_leaf(CPU *C) {
+  if (s_guest_leaf_answer) {
+    C->reg[kX86pEsp] += 8u;
+  }
+  return s_guest_leaf_answer;
+}
+
+/* A leaf over guest code is found where the module was placed, and a declined
+   call leaves the CPU as the CALL entered it. */
+static void test_a_guest_leaf_is_found_at_its_mapped_address(void) {
+  CPU c;
+  expect(x86_override_leaf_at(GUEST_LINKED, NULL) == NULL,
+         "a guest leaf answers at its linked address");
+  s_guest_leaf_answer = 1;
+  expect(call_leaf(GUEST_MAPPED, &c) == 1, "the guest leaf declined");
+  expect(c.reg[kX86pEsp] == 0x1008u, "the guest leaf lost its pops");
+  s_guest_leaf_answer = 0;
+  expect(call_leaf(GUEST_MAPPED, &c) == 0, "the guest leaf completed");
+  expect(c.eip == GUEST_MAPPED && c.reg[kX86pEsp] == 0x1000u,
+         "a declined guest leaf changed the CPU");
+}
+
 /* The guard is silent outside a leaf, including after one returns. */
 static void test_the_guard_is_silent_outside_a_leaf(void) {
   CPU c;
@@ -229,12 +265,14 @@ int main(int argc, char **argv) {
     return 1;
   }
   x86_register_thunk_leaf(thunk_at(NAMED_SLOT));
+  x86_register_guest_leaf("foo.dll", GUEST_LINKED, guest_leaf);
   if (argc == 2 && strcmp(argv[1], kAbortChild) == 0) {
     return leaf_breaks_contract();
   }
   test_the_resolver_answers_registered_and_fastpath_thunks();
   test_a_thunk_leaf_runs_the_dispatchers_path();
   test_an_import_stub_runs_its_slots_thunk_leaf();
+  test_a_guest_leaf_is_found_at_its_mapped_address();
   test_the_guard_is_silent_outside_a_leaf();
   test_the_guard_aborts_inside_a_leaf(argv[0]);
   if (failures) {

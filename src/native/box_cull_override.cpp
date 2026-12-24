@@ -28,6 +28,13 @@
  * A direct CALL to any of the three takes its native answer in place
  * (override_leaf.h); the cases that need the guest body, and every call while
  * verifying, decline and take the ordinary path.
+ *
+ * THE WALK. igTraversal::dispatch(node) runs the handler of the node's type,
+ * igFrustCullNode for one that can be left out, which runs the driver on the
+ * node's box and answers 0 for a box outside the view. A leaf over dispatch
+ * gives that answer at once, with what the driver would have left behind; for
+ * a box in view it declines and keeps the verdict for the driver, which the
+ * guest's handler asks next (decomp docs/notes/scene_walk.md).
  */
 #include "box_cull.h"
 #include "ig_matrix.h"
@@ -58,6 +65,16 @@ namespace igsg = x2::symbols::libigsg;
 /* igFrustCullTraversal: its composite matrix, and the two matrices it was
    composed from. */
 #define TRAVERSAL_ATTRIBUTES 0x34u
+/* igTraversal: set while a callback sees each node first; its handlers. */
+#define TRAVERSAL_CALLBACK 0x8u
+#define TRAVERSAL_HANDLERS 0x1cu
+/* igFrustCullTraversal's flags, and the one that has boxes tested. */
+#define TRAVERSAL_CULL_FLAGS 0xe4u
+#define CULL_BOXES 0x200u
+#define NODE_BOUND 0xcu
+#define NODE_TYPE 0x18u
+#define LIST_DATA 0x10u
+#define VIRTUAL_GET_META 0x50u
 #define TRAVERSAL_COMPOSITE 0x1dcu
 #define TRAVERSAL_COMPOSED_VIEW 0x21cu
 #define TRAVERSAL_COMPOSED_PROJECTION 0x220u
@@ -92,9 +109,7 @@ static int native_exact(const CPU *C, unsigned pushes) {
 }
 
 static void read_floats(uint32_t address, float *out, unsigned count) {
-  for (unsigned i = 0; i < count; i++) {
-    out[i] = x86_loadf32(address + i * 4u);
-  }
+  guest_memory_read(address, out, count * sizeof *out);
 }
 
 static uint32_t libigsg_base(void) {
@@ -227,6 +242,93 @@ static x2::native::BoxCullVerdict classify_corners(const float *corners,
   return banded;
 }
 
+/* What the driver tests a traversal's boxes against, and what composing it
+   leaves behind. */
+struct WalkView {
+  uint32_t traversal;
+  /* The composite was computed from a changed pair, and is to be stored. */
+  bool recomposed;
+  AttributeMatrices from;
+  float composite[16];
+  x2::native::BoxCullGuardBand guard;
+  float zero;
+};
+
+/* The driver's answer for one box of a view: kBoxCullUndecided where only the
+   guest body can say. `status` is the x87 status word it leaves. */
+struct BoxAnswer {
+  WalkView view;
+  uint32_t box;
+  x2::native::BoxCullVerdict verdict;
+  uint16_t status;
+};
+
+/* Fills `view` and prepares s_frustum for it, changing no guest state. */
+static void view_boxes(uint32_t traversal, WalkView *view) {
+  view->traversal = traversal;
+  view->from = attribute_matrices(RD32(traversal + TRAVERSAL_ATTRIBUTES));
+  view->recomposed =
+      RD32(traversal + TRAVERSAL_COMPOSED_VIEW) != view->from.view ||
+      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) != view->from.projection;
+  if (view->recomposed) {
+    float from_view[16], projection[16];
+    read_floats(view->from.view, from_view, 16u);
+    read_floats(view->from.projection, projection, 16u);
+    x2::native::ig_matrix44_multiply(view->composite, from_view, projection);
+  } else {
+    read_floats(traversal + TRAVERSAL_COMPOSITE, view->composite, 16u);
+  }
+  view->guard = guard_band();
+  view->zero = x86_loadf32(libigsg_mapped(igsg::c_FloatZero));
+  if (!x2::native::box_cull_prepared_for(s_frustum, view->composite,
+                                         view->guard, view->zero)) {
+    x2::native::box_cull_prepare(&s_frustum, view->composite, view->guard,
+                                 view->zero);
+  }
+}
+
+/* The verdict on `box` in answer->view, the view s_frustum is prepared for,
+   entered with the x87 status word `status`. */
+static void answer_box(uint32_t box, uint16_t status, BoxAnswer *answer) {
+  const WalkView &view = answer->view;
+  float bounds[6];
+  read_floats(box + BOX_BOUNDS, bounds, 6u);
+  /* The driver keeps its corners to itself, so only the verdict must be the
+     guest's: the bounded one where it is certain, the exact one otherwise. */
+  x2::native::BoxCullVerdict verdict =
+      x2::native::box_cull_bounded_verdict(&s_frustum, bounds);
+  if (verdict == x2::native::kBoxCullUndecided) {
+    float extent[3];
+    float corners[x2::native::BOX_CULL_CORNER_FLOATS];
+    x2::native::box_cull_extent(extent, bounds);
+    x2::native::box_cull_corners(corners, bounds, extent, view.composite,
+                                 view.zero);
+    verdict = classify_corners(corners, &status);
+  } else if (verdict == x2::native::kBoxCullCrossesGuardBand ||
+             verdict == x2::native::kBoxCullInsideGuardBand) {
+    status = x2::native::box_cull_guard_band_status(status, view.guard);
+  }
+  answer->box = box;
+  answer->status = status;
+  answer->verdict = verdict;
+}
+
+/* What the driver leaves behind besides its verdict. */
+static void leave_answer(CPU *C, const WalkView &view, uint16_t status) {
+  if (view.recomposed) {
+    guest_memory_write(view.traversal + TRAVERSAL_COMPOSITE, view.composite,
+                       sizeof view.composite);
+    WR32(view.traversal + TRAVERSAL_COMPOSED_VIEW, view.from.view);
+    WR32(view.traversal + TRAVERSAL_COMPOSED_PROJECTION, view.from.projection);
+  }
+  C->x87.status = status;
+}
+
+/* The answer dispatch's leaf worked out for a node it declined, for the
+   driver call that follows. */
+static BoxAnswer s_walk;
+static bool s_walk_holds;
+
 static int driver_native(CPU *C) {
   if (!native_exact(C, CORNERS_PUSHES)) {
     return 0;
@@ -234,58 +336,142 @@ static int driver_native(CPU *C) {
   const uint32_t esp = C->reg[kX86pEsp];
   const uint32_t traversal = RD32(esp + 4u);
   const uint32_t box = RD32(esp + 8u);
-  const uint32_t attributes = RD32(traversal + TRAVERSAL_ATTRIBUTES);
-  const AttributeMatrices current = attribute_matrices(attributes);
-  const bool recompose =
-      RD32(traversal + TRAVERSAL_COMPOSED_VIEW) != current.view ||
-      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) != current.projection;
-  float bounds[6];
-  float matrix[16];
-  read_floats(box + BOX_BOUNDS, bounds, 6u);
-  if (recompose) {
-    float view[16], projection[16];
-    read_floats(current.view, view, 16u);
-    read_floats(current.projection, projection, 16u);
-    x2::native::ig_matrix44_multiply(matrix, view, projection);
-  } else {
-    read_floats(traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
+  if (!s_walk_holds || s_walk.view.traversal != traversal ||
+      s_walk.box != box) {
+    view_boxes(traversal, &s_walk.view);
+    answer_box(box, C->x87.status, &s_walk);
   }
-  const x2::native::BoxCullGuardBand guard = guard_band();
-  const float zero = x86_loadf32(libigsg_mapped(igsg::c_FloatZero));
-  if (!x2::native::box_cull_prepared_for(s_frustum, matrix, guard, zero)) {
-    x2::native::box_cull_prepare(&s_frustum, matrix, guard, zero);
-  }
-  /* The driver keeps its corners to itself, so only the verdict must be the
-     guest's: the bounded one where it is certain, the exact one otherwise. */
-  uint16_t status = C->x87.status;
-  x2::native::BoxCullVerdict verdict =
-      x2::native::box_cull_bounded_verdict(&s_frustum, bounds);
-  if (verdict == x2::native::kBoxCullUndecided) {
-    float extent[3];
-    float corners[x2::native::BOX_CULL_CORNER_FLOATS];
-    x2::native::box_cull_extent(extent, bounds);
-    x2::native::box_cull_corners(corners, bounds, extent, matrix, zero);
-    verdict = classify_corners(corners, &status);
-  } else if (verdict == x2::native::kBoxCullCrossesGuardBand ||
-             verdict == x2::native::kBoxCullInsideGuardBand) {
-    status = x2::native::box_cull_guard_band_status(status, guard);
-  }
-  if (verdict == x2::native::kBoxCullUndecided) {
+  s_walk_holds = false;
+  if (s_walk.verdict == x2::native::kBoxCullUndecided) {
     s_undecided += (uint64_t)s_verify;
     return 0;
   }
   if (s_verify) {
-    verify_or_abort(C, igsg::FrustCull_TestBox, (uint32_t)verdict, status,
-                    traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
+    verify_or_abort(C, igsg::FrustCull_TestBox, (uint32_t)s_walk.verdict,
+                    s_walk.status, traversal + TRAVERSAL_COMPOSITE,
+                    s_walk.view.composite, 16u);
   }
-  if (recompose) {
-    guest_memory_write(traversal + TRAVERSAL_COMPOSITE, matrix, sizeof matrix);
-    WR32(traversal + TRAVERSAL_COMPOSED_VIEW, current.view);
-    WR32(traversal + TRAVERSAL_COMPOSED_PROJECTION, current.projection);
-  }
-  C->x87.status = status;
-  C->reg[kX86pEax] = (uint32_t)verdict;
+  leave_answer(C, s_walk.view, s_walk.status);
+  C->reg[kX86pEax] = (uint32_t)s_walk.verdict;
   C->reg[kX86pEsp] = esp + 4u;
+  return 1;
+}
+
+/* Whether igFrustCullNode would test `bound` as it is: its getMeta, here the
+   ordinary `MOV EAX, [meta]; RET`, answers igAABox's. The class is its table
+   of virtuals, so one yes stands for every bound with the same table. */
+static bool bound_is_a_box(uint32_t bound) {
+  static uint32_t s_box_virtuals;
+  const uint32_t virtuals = RD32(bound);
+  if (virtuals == s_box_virtuals) {
+    return true;
+  }
+  const uint32_t get_meta = RD32(virtuals + VIRTUAL_GET_META);
+  if (RD8(get_meta) != 0xa1u || RD8(get_meta + 5u) != 0xc3u ||
+      RD32(RD32(get_meta + 1u)) !=
+          RD32(RD32(libigsg_mapped(igsg::imp_AABoxMeta)))) {
+    return false;
+  }
+  s_box_virtuals = virtuals;
+  return true;
+}
+
+/* The box igFrustCullNode would test for `node`, or 0 when another handler
+   takes the node, or its bound is no box. */
+static uint32_t box_of_node(uint32_t handlers, uint32_t node) {
+  if (RD32(handlers + RD32(node + NODE_TYPE) * 4u) !=
+      libigsg_mapped(igsg::FrustCull_Node)) {
+    return 0u;
+  }
+  const uint32_t bound = RD32(node + NODE_BOUND);
+  return bound && bound_is_a_box(bound) ? bound : 0u;
+}
+
+/* The nodes and their boxes are all over memory, and waiting for them is most
+   of what the walk costs: the children after `at` are asked for early, the
+   nodes first and, once a node is here, its box. */
+static void ask_for_children(uint32_t at, uint32_t end) {
+  if (end - at > 8u) {
+    __builtin_prefetch(guest_memory_const_pointer(RD32(at + 8u)));
+  }
+  if (end - at > 4u) {
+    __builtin_prefetch(
+        guest_memory_const_pointer(RD32(RD32(at + 4u) + NODE_BOUND)));
+  }
+}
+
+/* igTraversal::dispatch, thiscall with the node its one argument: completed
+   for a node igFrustCullNode would leave out, and, called from
+   igTraverseGroup, for the children after it that are left out too. While
+   verifying it only holds its answer, which the driver then compares with the
+   guest's; an answer the driver was never asked for means the guest took
+   another way. */
+static int dispatch_leaf(CPU *C) {
+  if (!native_exact(C, CORNERS_PUSHES)) {
+    return 0;
+  }
+  if (s_verify && s_walk_holds) {
+    x2_log_error("sg.box_cull_verify: the walk expected the box 0x%08x to be "
+                 "tested and the guest did not test it.\n",
+                 s_walk.box);
+    abort();
+  }
+  const uint32_t esp = C->reg[kX86pEsp];
+  const uint32_t traversal = C->reg[kX86pEcx];
+  if (RD8(traversal + TRAVERSAL_CALLBACK) != 0u ||
+      !(RD32(traversal + TRAVERSAL_CULL_FLAGS) & CULL_BOXES)) {
+    s_walk_holds = false;
+    return 0;
+  }
+  const uint32_t handlers =
+      RD32(RD32(traversal + TRAVERSAL_HANDLERS) + LIST_DATA);
+  /* The child's place in its group, and the group's end; no more than the one
+     child for another caller. */
+  const bool in_group =
+      RD32(esp) == libigsg_mapped(igsg::TraverseGroup_Visited);
+  uint32_t at = in_group ? C->reg[kX86pEsi] : 0u;
+  const uint32_t end = in_group ? C->reg[kX86pEdi] : 0u;
+  if (in_group) {
+    ask_for_children(at, end);
+  }
+  uint32_t box = box_of_node(handlers, RD32(esp + 4u));
+  if (!box) {
+    s_walk_holds = false;
+    return 0;
+  }
+  /* The child a run stopped at is asked for next, its answer already held. */
+  if (!s_walk_holds || s_walk.view.traversal != traversal ||
+      s_walk.box != box) {
+    view_boxes(traversal, &s_walk.view);
+    answer_box(box, C->x87.status, &s_walk);
+  }
+  s_walk_holds = true;
+  if (s_verify || s_walk.verdict != x2::native::kBoxCullOutside) {
+    return 0;
+  }
+  uint16_t status = s_walk.status;
+  s_walk_holds = false;
+  while (in_group && end - at > 4u) {
+    ask_for_children(at + 4u, end);
+    box = box_of_node(handlers, RD32(at + 4u));
+    if (!box) {
+      break;
+    }
+    answer_box(box, status, &s_walk);
+    if (s_walk.verdict != x2::native::kBoxCullOutside) {
+      s_walk_holds = true;
+      break;
+    }
+    status = s_walk.status;
+    at += 4u;
+  }
+  leave_answer(C, s_walk.view, status);
+  s_walk.view.recomposed = false;
+  if (in_group) {
+    C->reg[kX86pEsi] = at;
+  }
+  C->reg[kX86pEax] = 0u;
+  C->reg[kX86pEsp] = esp + 8u;
   return 1;
 }
 
@@ -376,4 +562,6 @@ __attribute__((constructor)) static void box_cull_register_overrides(void) {
                              corners_leaf);
   x86_register_override_leaf("libIGSg.dll", igsg::FrustCull_ClassifyCorners,
                              classify_leaf);
+  x86_register_guest_leaf("libIGSg.dll", igsg::Traversal_Dispatch,
+                          dispatch_leaf);
 }

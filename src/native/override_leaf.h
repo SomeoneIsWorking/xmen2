@@ -33,6 +33,12 @@ typedef int (*x86_override_leaf_fn)(CPU *C);
 void x86_register_override_leaf(const char *module, uint32_t linked_ep,
                                 x86_override_leaf_fn leaf);
 
+/* Declare `leaf` for the guest function at module!linked_ep, which has no
+   override: a declined call runs the guest's own code, chained like any CALL,
+   so this is for a function whose answer is often known without running it. */
+void x86_register_guest_leaf(const char *module, uint32_t linked_ep,
+                             x86_override_leaf_fn leaf);
+
 /* Declare the bound thunk at `thunk` leaf-safe: its whole dispatch, stub
    included, completes the call without running guest code or releasing the
    guest lock. Its owner promises that; x86_override_leaf_forbid enforces it.
