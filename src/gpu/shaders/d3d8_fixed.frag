@@ -113,6 +113,9 @@ float cascade_visibility(int c, vec3 world, vec3 normal, float facing,
     return lit / 9.0;
 }
 
+/* From this cosine to the light on, a shadow is drawn at full strength. */
+const float FULLY_CAUGHT_FACING = 0.25;
+
 float shadow_visibility()
 {
     if (fs.shadow_enabled == 0u || v_shadow.w <= 0.0) return 1.0;
@@ -126,6 +129,11 @@ float shadow_visibility()
     vec3 normal = normal_length > 1e-4 ? v_shadow_normal / normal_length
                                        : vec3(0.0);
     float facing = clamp(dot(normal, -sh.shadow_light.xyz), 0.0, 1.0);
+    /* A surface turned away gets none of this light, so a shadow has nothing
+     * to take from it; one that only just catches it loses as little. */
+    float caught = normal_length > 1e-4
+                       ? smoothstep(0.0, FULLY_CAUGHT_FACING, facing) : 1.0;
+    if (caught <= 0.0) return 1.0;
 
     float known;
     float visibility = cascade_visibility(c, world, normal, facing, known);
@@ -140,7 +148,7 @@ float shadow_visibility()
                                                  next_known);
         visibility = mix(visibility, next_visibility, blend * next_known);
     }
-    return 1.0 - sh.shadow_darkness * (1.0 - visibility);
+    return 1.0 - sh.shadow_darkness * caught * (1.0 - visibility);
 }
 
 vec4 combiner_arg(uint which, vec4 diffuse, vec4 current, vec4 texel)

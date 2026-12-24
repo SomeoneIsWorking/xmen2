@@ -153,6 +153,36 @@ static int program_caster_check(GpuBuffer caster_buffer, GpuDraw *receiver,
   }
   return 0;
 }
+
+/* A receiver whose normals turn it away from the light has none of it to lose:
+   behind the same caster, and behind itself, it looks as it does with shadows
+   off (issue #251). */
+static int turned_away_check(GpuDraw *caster, GpuDraw receiver,
+                             GpuBuffer turned_buffer) {
+  static uint32_t off[SHADOW_TEST_W * SHADOW_TEST_H];
+  static uint32_t on[SHADOW_TEST_W * SHADOW_TEST_H];
+  unsigned seen = 0, differ = 0;
+
+  receiver.vertices = turned_buffer;
+  receiver.global_ambient[0] = receiver.global_ambient[1] = 0.5f;
+  receiver.global_ambient[2] = 0.5f;
+  for (float &ambient : receiver.mat_ambient)
+    ambient = 1.0f;
+  if (!render_answer(0, 1, caster, &receiver, off) ||
+      !render_answer(1, 1, caster, &receiver, on))
+    return 1;
+  for (unsigned i = 0; i < SHADOW_TEST_W * SHADOW_TEST_H; i++) {
+    seen += rgb_sum(off[i]) > 60;
+    differ += off[i] != on[i];
+  }
+  if (seen < 1000 || differ) {
+    x2_log_info("gpu shadow selftest: FAILED -- of %u pixels of a surface "
+                "turned away from the light, shadows changed %u.\n",
+                seen, differ);
+    return 1;
+  }
+  return 0;
+}
 #endif
 
 int gpu_shadow_selftest(void) {
@@ -181,7 +211,8 @@ int gpu_shadow_selftest(void) {
   static uint32_t disabled[SHADOW_TEST_W * SHADOW_TEST_H];
   static uint32_t enabled[SHADOW_TEST_W * SHADOW_TEST_H];
   static uint32_t no_caster[SHADOW_TEST_W * SHADOW_TEST_H];
-  GpuBuffer caster_buffer, receiver_buffer;
+  ShadowTestVertex turned_vertices[6];
+  GpuBuffer caster_buffer, receiver_buffer, turned_buffer;
   GpuDraw caster, receiver;
   unsigned darker = 0, caster_dependent = 0, unchanged = 0;
   int result = 1;
@@ -191,11 +222,18 @@ int gpu_shadow_selftest(void) {
     return 1;
   caster_buffer = gpu_buffer_create(GPU_BUF_VERTEX, sizeof caster_vertices);
   receiver_buffer = gpu_buffer_create(GPU_BUF_VERTEX, sizeof receiver_vertices);
-  if (!caster_buffer || !receiver_buffer ||
+  turned_buffer = gpu_buffer_create(GPU_BUF_VERTEX, sizeof turned_vertices);
+  memcpy(turned_vertices, receiver_vertices, sizeof turned_vertices);
+  for (ShadowTestVertex &vertex : turned_vertices)
+    for (float &component : vertex.normal)
+      component = -component;
+  if (!caster_buffer || !receiver_buffer || !turned_buffer ||
       !gpu_buffer_upload(caster_buffer, 0, caster_vertices,
                          sizeof caster_vertices) ||
       !gpu_buffer_upload(receiver_buffer, 0, receiver_vertices,
-                         sizeof receiver_vertices))
+                         sizeof receiver_vertices) ||
+      !gpu_buffer_upload(turned_buffer, 0, turned_vertices,
+                         sizeof turned_vertices))
     goto done;
   describe_draw(&caster, caster_buffer, 2);
   describe_draw(&receiver, receiver_buffer, 2);
@@ -228,13 +266,14 @@ int gpu_shadow_selftest(void) {
                 darker, caster_dependent, unchanged);
     goto done;
   }
-  if (program_caster_check(caster_buffer, &receiver, no_caster))
+  if (program_caster_check(caster_buffer, &receiver, no_caster) ||
+      turned_away_check(&caster, receiver, turned_buffer))
     goto done;
   x2_log_info(
       "gpu shadow selftest: PASSED -- %u pixels darkened only when the "
       "shadow pass was sampled; %u vanished when the caster was removed; "
       "%u control pixels stayed unchanged; a VS 1.1 caster shadowed the "
-      "same pixels.\n",
+      "same pixels; a surface turned away kept its brightness.\n",
       darker, caster_dependent, unchanged);
   result = 0;
 
@@ -243,6 +282,8 @@ done:
     gpu_buffer_destroy(caster_buffer);
   if (receiver_buffer)
     gpu_buffer_destroy(receiver_buffer);
+  if (turned_buffer)
+    gpu_buffer_destroy(turned_buffer);
   gpu_device_destroy();
   return result;
 #endif
