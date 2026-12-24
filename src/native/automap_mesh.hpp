@@ -12,6 +12,7 @@
  */
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -35,7 +36,7 @@ struct AutoMapFog {
 };
 static_assert(offsetof(AutoMapFog, origin_x) == 0x350);
 
-bool automap_unseen(const AutoMapFog &fog, float x, float y);
+bool automap_unseen(const AutoMapFog &fog, int32_t x, int32_t y);
 
 struct AutoMapView {
   float hero_x, hero_y;
@@ -81,6 +82,9 @@ private:
   const int16_t *previous_ = nullptr;
   float rim_;  /* nothing shows past it */
   float fade_; /* and the fade starts here */
+  /* Squared distances that need no root: whole below one, nothing past the
+     other. */
+  float inside_ = 0.0f, outside_ = INFINITY;
 };
 
 } // namespace x2::native

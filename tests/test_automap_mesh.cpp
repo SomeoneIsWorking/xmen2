@@ -40,13 +40,13 @@ struct Built {
 static void test_fog() {
   AutoMapFog fog = seen_fog();
   hide(fog, 3, 40);
-  expect("inside the cell", automap_unseen(fog, 360.0f, 4800.0f), 1);
-  expect("the cell is centred", automap_unseen(fog, 419.0f, 4741.0f), 1);
-  expect("past its side", automap_unseen(fog, 421.0f, 4800.0f), 0);
+  expect("inside the cell", automap_unseen(fog, 360, 4800), 1);
+  expect("the cell is centred", automap_unseen(fog, 419, 4741), 1);
+  expect("past its side", automap_unseen(fog, 421, 4800), 0);
   fog.origin_x = 2;
-  expect("the origin moves it", automap_unseen(fog, 600.0f, 4800.0f), 1);
+  expect("the origin moves it", automap_unseen(fog, 600, 4800), 1);
   std::memset(fog.unseen, 0xff, sizeof fog.unseen);
-  expect("off the map is seen", automap_unseen(fog, -900.0f, 4800.0f), 0);
+  expect("off the map is seen", automap_unseen(fog, -900, 4800), 0);
 }
 
 static void test_cells() {

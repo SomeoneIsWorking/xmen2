@@ -208,3 +208,8 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   80-bit arithmetic on x64: about 290,000 main-thread instructions per fight frame before and 33,000 after, in double.
   `gfx.particles_verify` matched 65,536 answers with the game's own code. ARM64 already used double, so this does not
   reach the phone.
+- **The minimap's colours** (`automap_mesh.cpp`). Its vertices are made again every frame, and each looked up five places of
+  the fog with ten conversions from a fraction and took a square root for the fade. The places are whole numbers now, worked
+  out once per vertex, and only a vertex on the fading rim needs the root. A synthetic map of 700 strips took
+  950,000 instructions and 1,550,000 cycles per build before, 670,000 and 210,000 after, on x64; 105 million vertices of
+  random maps came out the same as before.

@@ -9,25 +9,53 @@
 namespace x2::native {
 namespace {
 
-constexpr float kFogPerUnit = 1.0f / 120.0f; /* 0x006e433c */
+/* 0x006e433c, one part in 120, as a whole number of 2^-30. A map vertex is a
+   whole number too, so the guest's sum for a cell is exact in 64 bits. */
+constexpr float kFogPerUnit = 1.0f / 120.0f;
+constexpr int kFogShift = 30;
+constexpr int64_t kFogOne = int64_t{1} << kFogShift;
+constexpr int64_t kFogStep = (int64_t)(kFogPerUnit * (float)kFogOne);
+static_assert((float)kFogStep / (float)kFogOne == kFogPerUnit);
 constexpr int32_t kFogCells = 82;
+/* Far wider than the rounding of a distance to a float. */
+constexpr float kRounding = 1e-5f;
 constexpr uint32_t kSeenBeside = 0x77u; /* a seen vertex next to unseen map */
 
 /* The guest's __ftol: the low word of the truncated 64-bit integer. */
 int32_t truncated(x87_real value) { return (int32_t)(int64_t)value; }
 
+/* A place on the map against the fog. */
+class FogPlace {
+public:
+  FogPlace(const AutoMapFog &fog, int32_t x, int32_t y)
+      : fog_(fog), column_(scaled(x, fog.origin_x)),
+        row_(scaled(y, fog.origin_y)) {}
+
+  /* Whether the ground `dx`, `dy` world units from it is unseen. */
+  bool unseen(int32_t dx, int32_t dy) const {
+    const int64_t column = cell(column_ + dx * kFogStep);
+    const int64_t row = cell(row_ + dy * kFogStep);
+    if ((uint64_t)column >= kFogCells || (uint64_t)row >= kFogCells) {
+      return false;
+    }
+    const uint32_t bit = (uint32_t)(row * kFogCells + column);
+    return ((fog_.unseen[bit / 32u] >> (bit % 32u)) & 1u) != 0u;
+  }
+
+private:
+  static int64_t scaled(int32_t at, int16_t origin) {
+    return at * kFogStep - origin * kFogOne + kFogOne / 2;
+  }
+  static int64_t cell(int64_t value) { return value / kFogOne; }
+
+  const AutoMapFog &fog_;
+  int64_t column_, row_;
+};
+
 } // namespace
 
-bool automap_unseen(const AutoMapFog &fog, float x, float y) {
-  const int32_t column =
-      truncated((x87_real)x * kFogPerUnit - fog.origin_x + 0.5f);
-  const int32_t row =
-      truncated((x87_real)y * kFogPerUnit - fog.origin_y + 0.5f);
-  if (column < 0 || column >= kFogCells || row < 0 || row >= kFogCells) {
-    return false;
-  }
-  const uint32_t bit = (uint32_t)(row * kFogCells + column);
-  return ((fog.unseen[bit / 32u] >> (bit % 32u)) & 1u) != 0u;
+bool automap_unseen(const AutoMapFog &fog, int32_t x, int32_t y) {
+  return FogPlace(fog, x, y).unseen(0, 0);
 }
 
 AutoMapCells automap_cells(float hero, int16_t origin, int32_t reach) {
@@ -59,6 +87,10 @@ AutoMapStrips::AutoMapStrips(const AutoMapView &view, const AutoMapFog &fog,
   const x87_real rim = (x87_real)(view.reach - 1) * kAutoMapCellUnits;
   rim_ = (float)rim;
   fade_ = (float)(rim - kAutoMapCellUnits);
+  if (fade_ > 0.0f) {
+    inside_ = fade_ * fade_ * (1.0f - kRounding);
+    outside_ = rim_ * rim_ * (1.0f + kRounding);
+  }
 }
 
 void AutoMapStrips::place(const AutoMapVertex &vertex, float (&at)[3]) const {
@@ -76,7 +108,14 @@ uint32_t AutoMapStrips::faded(const AutoMapVertex &vertex) const {
   }
   const x87_real dx = (x87_real)view_.hero_x - (float)vertex.x;
   const x87_real dy = (x87_real)view_.hero_y - (float)vertex.y;
-  const float distance = (float)std::sqrt(dx * dx + dy * dy);
+  const x87_real squared = dx * dx + dy * dy;
+  if (squared < inside_) {
+    return alpha;
+  }
+  if (squared > outside_) {
+    return 0u;
+  }
+  const float distance = (float)std::sqrt(squared);
   if (distance > rim_) {
     return 0u;
   }
@@ -90,16 +129,14 @@ uint32_t AutoMapStrips::faded(const AutoMapVertex &vertex) const {
 }
 
 uint32_t AutoMapStrips::coloured(const AutoMapVertex &vertex) const {
-  const float x = vertex.x;
-  const float y = vertex.y;
-  if (automap_unseen(fog_, x, y)) {
+  const FogPlace place(fog_, vertex.x, vertex.y);
+  if (place.unseen(0, 0)) {
     return 0xffu;
   }
   const uint32_t alpha = faded(vertex) << 24;
-  if (automap_unseen(fog_, x - kAutoMapCellUnits, y) ||
-      automap_unseen(fog_, x, y - kAutoMapCellUnits) ||
-      automap_unseen(fog_, x + kAutoMapCellUnits, y) ||
-      automap_unseen(fog_, x, y + kAutoMapCellUnits)) {
+  constexpr auto kBeside = (int32_t)kAutoMapCellUnits;
+  if (place.unseen(-kBeside, 0) || place.unseen(0, -kBeside) ||
+      place.unseen(kBeside, 0) || place.unseen(0, kBeside)) {
     return alpha | kSeenBeside;
   }
   return alpha | (vertex.colour & 0xffffffu);
