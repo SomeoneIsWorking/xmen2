@@ -2385,5 +2385,5 @@ Gaps:
 
 Plan [#246](plans/0246-the-port-updates-itself.md). Options' Updates page and the main menu's line read the shared
 `self-update` module; a new version is installed from the main menu only. Shown by `tools/live_case.py updates-page`
-and `tools/update_check.py linux|windows`. Gap: no public release has replaced an installed one yet, and the macOS
-package's update is not shown.
+and `tools/update_check.py linux|windows`; v0.5.12 replaced itself with v0.5.13 from the public page on Linux and,
+under Wine, on Windows. Gap: the macOS package's update is not shown.

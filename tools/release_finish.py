@@ -128,7 +128,9 @@ def update_the_previous(version: str, folder: Path) -> None:
         print("release: the version before has no updater, so none is tried")
         return
     download(f"v{previous}", (LINUX, WINDOWS), folder)
+    limit = Path(shared_dir("self-update", "tools/github_limit.py")) / "tools/github_limit.py"
     for system, name in (("linux", LINUX), ("windows", WINDOWS)):
+        run([sys.executable, str(limit)])
         run([sys.executable, "tools/update_check.py", system, "--live", version,
              "--old", str(folder / name), "--old-version", previous])
 

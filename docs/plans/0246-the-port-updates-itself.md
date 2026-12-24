@@ -24,5 +24,7 @@ Asked for on 2026-12-23 for every port: look for a new version, and be able to i
   for Windows under Wine: the newer one ran in its place, the version before was removed and the settings were kept.
   The Linux check found that the AppImage's own `--appimage` was handed to the new AppImage, which refused it.
 - The release workflow names the version and attests its packages; `tools/release_finish.py` signs and publishes.
-- Left: a release with the updater, and an installed copy that updates itself from the public page to the one after it.
-  The macOS package's update has not been tried.
+- v0.5.12, the first release with the updater, updated itself to v0.5.13 from the public page, on Linux and for Windows
+  under Wine: the new version ran in its place, the one before was removed and the settings were kept. The first try met
+  GitHub's limit of 60 unnamed requests an hour, which the page said; `release_finish.py` waits for it now.
+- Left: the macOS package's update has not been tried.
