@@ -213,3 +213,7 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   out once per vertex, and only a vertex on the fading rim needs the root. A synthetic map of 700 strips took
   950,000 instructions and 1,550,000 cycles per build before, 670,000 and 210,000 after, on x64; 105 million vertices of
   random maps came out the same as before.
+- **The ARM64 translator again** (x86port `0d1e23c`): translated code takes half the room, 37 MB of it before and 17 MB after
+  over the same test on an M2 Mac, and a standing frame took 24.6 M instructions before and 23.6 M after. The fights of that test
+  differed too much from each other to compare. Its option to forget flags between blocks (`x86p_jit_engine_set_flag_flow`)
+  saved 1% more of a standing frame and no measurable part of a fight, so the port leaves it off.
