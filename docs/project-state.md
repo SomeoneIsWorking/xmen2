@@ -2387,3 +2387,9 @@ Plan [#246](plans/0246-the-port-updates-itself.md). Options' Updates page and th
 `self-update` module; a new version is installed from the main menu only. Shown by `tools/live_case.py updates-page`
 and `tools/update_check.py linux|windows`; v0.5.12 replaced itself with v0.5.13 from the public page on Linux and,
 under Wine, on Windows. Gap: the macOS package's update is not shown.
+
+### S029 — anti-aliasing: verified
+
+Plan [#253](plans/0253-anti-aliasing.md). Options > Video offers what the graphics card has of 2x, 4x and 8x, off by
+default; the retail FSAA choice is not offered. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on
+Linux.

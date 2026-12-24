@@ -20,6 +20,30 @@ void gpu_depth_forget(void) { g_depth_fmt = SDL_GPU_TEXTUREFORMAT_INVALID; }
 
 } // namespace x2::gpu
 
+/*
+ * The depth/stencil buffer.
+ *
+ * D3D8 gives the device an automatic depth surface (the game asks for
+ * D3DFMT_D16 via depth=auto) and then depth-tests every piece of world
+ * geometry against it. Without one, 476,531 draws in a menu run asked for a
+ * depth test that could not happen and drew in submission order instead --
+ * which is not a subtle difference: it is what makes the far wall paint over
+ * the character standing in front of it.
+ *
+ * The format is CHOSEN by asking the driver, not assumed: D24_UNORM_S8_UINT is
+ * the usual one but is not universal, so the alternatives are tried in turn
+ * and the failure to find any is reported by name rather than left to show up
+ * as a pass that will not begin.
+ */
+/*
+ * The format is resolved on FIRST ASK, not on first pass.
+ *
+ * A pipeline is built before the pass it will draw into is opened, and it has
+ * to declare the same depth format the pass attaches -- so if the format were
+ * only decided when the pass opened, the first pipeline of the run would
+ * declare "no depth" and then be bound against a pass that has one. That is a
+ * validation error, and it would have been the FIRST draw of every run.
+ */
 SDL_GPUTextureFormat gpu_depth_format(void) {
   static const SDL_GPUTextureFormat WANT[] = {
       SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT,

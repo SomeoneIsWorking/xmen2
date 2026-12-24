@@ -6,6 +6,7 @@
 #include "gpu_host_timer.h"
 #include "gpu_index_storage.h"
 #include "gpu_internal.h"
+#include "gpu_multisample.h"
 #include "gpu_pipeline.h"
 #include "gpu_readback.h"
 #include "gpu_shadow.h"
@@ -503,7 +504,7 @@ typedef struct {
   uint32_t stage1_enabled, stage1_color_op;
   uint32_t stage1_color_arg1, stage1_color_arg2;
   uint32_t stage1_alpha_op, stage1_alpha_arg1, stage1_alpha_arg2;
-  uint32_t stage1_pad;
+  uint32_t samples;
   uint32_t shadow_enabled;
   uint32_t shadow_pad[3];
 } PixelUniforms;
@@ -790,10 +791,9 @@ int gpu_draw(const GpuDraw *d) {
   pu.texture_op = (uint32_t)d->texop;
   pu.alpha_test = d->alpha_test ? 1u : 0u;
   pu.alpha_ref = d->alpha_ref;
-  pu.is_cube = (d->texgen != GPU_TEXGEN_NONE && d->texture &&
-                gpu_texture_is_cube(d->texture))
-                   ? 1u
-                   : 0u;
+  pu.samples = x2::gpu::gpu_multisample_per_pixel();
+  pu.is_cube = d->texgen != GPU_TEXGEN_NONE && d->texture &&
+               gpu_texture_is_cube(d->texture);
   /* GPU_TA_DEFAULT resolves HERE, to D3D8's default for that slot, so a
      zeroed draw keeps the meaning it had before these fields existed. The
      shader sees only 0 diffuse / 1 texture / 2 factor. */

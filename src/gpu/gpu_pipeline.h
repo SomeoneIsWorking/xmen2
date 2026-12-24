@@ -65,6 +65,11 @@ SDL_GPUSampler *gpu_sampler_for(int clamp, int mag_point, int min_filter,
 unsigned long gpu_pipelines_built(void);
 int gpu_pipelines_cached(void);
 
+/* Release every cached pipeline; the next draws build them again, ahead of
+   need like the first ones. For a change they all bake in
+   (gpu_multisample.h). */
+void gpu_pipelines_drop(void);
+
 /* Release every cached pipeline, sampler and shader. */
 void gpu_pipeline_shutdown(void);
 

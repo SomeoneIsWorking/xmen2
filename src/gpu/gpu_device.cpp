@@ -33,6 +33,7 @@
 #include "gpu_headless.h"
 #include "gpu_host_timer.h"
 #include "gpu_internal.h"
+#include "gpu_multisample.h"
 #include "gpu_pass_attachments.h"
 #include "gpu_present.h"
 #include "gpu_prompt_glyphs.h"
@@ -96,6 +97,7 @@ int gpu_device_create(void) {
   x2::config::Settings *settings = x2::config::settings_store();
   x2::gpu::gpu_frame_timing_report_install();
   gpu_shadow_configure(settings->dynamic_shadows, settings->shadow_resolution);
+  x2::gpu::gpu_multisample_configure(settings->anti_aliasing);
   if (g_gpu)
     return 1;
   if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_Init(SDL_INIT_VIDEO))
@@ -151,6 +153,7 @@ void gpu_device_destroy(void) {
   gpu_draw_shutdown();
   gpu_capture_shutdown();
   gpu_present_shutdown(g_gpu);
+  x2::gpu::gpu_multisample_shutdown();
   x2::gpu::gpu_depth_binding_destroy(g_gpu);
 #endif
 #ifdef X2_WITH_SDL
@@ -307,30 +310,6 @@ void gpu_set_offscreen_target(SDL_GPUTexture *t, uint32_t w, uint32_t h) {
   }
 }
 
-/*
- * The depth/stencil buffer.
- *
- * D3D8 gives the device an automatic depth surface (the game asks for
- * D3DFMT_D16 via depth=auto) and then depth-tests every piece of world
- * geometry against it. Without one, 476,531 draws in a menu run asked for a
- * depth test that could not happen and drew in submission order instead --
- * which is not a subtle difference: it is what makes the far wall paint over
- * the character standing in front of it.
- *
- * The format is CHOSEN by asking the driver, not assumed: D24_UNORM_S8_UINT is
- * the usual one but is not universal, so the alternatives are tried in turn
- * and the failure to find any is reported by name rather than left to show up
- * as a pass that will not begin.
- */
-/*
- * The format is resolved on FIRST ASK, not on first pass.
- *
- * A pipeline is built before the pass it will draw into is opened, and it has
- * to declare the same depth format the pass attaches -- so if the format were
- * only decided when the pass opened, the first pipeline of the run would
- * declare "no depth" and then be bound against a pass that has one. That is a
- * validation error, and it would have been the FIRST draw of every run.
- */
 unsigned long gpu_frames_presented(void) { return g_frames_presented; }
 int gpu_frame_limit_reached(void) { return g_frame_limit_hit; }
 
@@ -374,6 +353,8 @@ static void pass_begin(int reopen) {
   x2::gpu::gpu_pass_color_target(&ct, g_swap, &g_clear, reopen);
   depth = gpu_depth_target(g_swap_w, g_swap_h);
   x2::gpu::gpu_pass_depth_target(&dt, depth, &g_clear, reopen);
+  if (!x2::gpu::gpu_multisample_attach(&ct, &dt, g_swap_w, g_swap_h))
+    return;
 
   g_pass = SDL_BeginGPURenderPass(g_cmd, &ct, 1, depth ? &dt : NULL);
   if (!g_pass) {

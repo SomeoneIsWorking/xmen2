@@ -7,6 +7,7 @@
 #include "binding_rows.h"
 #include "display_geometry.h"
 #include "game_update.hpp"
+#include "gpu_multisample.h"
 #include "gpu_shadow.h"
 #include "live_resolution.h"
 #include "pad_glyphs.h"
@@ -161,6 +162,29 @@ bool shadows(Settings *settings, bool quality, int direction, char *why,
   return saved;
 }
 
+/* The next number of samples this device has, wrapping through off. */
+std::uint8_t next_anti_aliasing(unsigned samples, int direction) {
+  static constexpr unsigned kChoices[] = {0u, 2u, 4u, 8u};
+  const unsigned shown = x2::gpu::gpu_multisample_supported(samples);
+  auto at = static_cast<unsigned>(std::ranges::find(kChoices, shown) -
+                                  std::begin(kChoices));
+  do {
+    at = cycle(at, std::size(kChoices), direction);
+  } while (x2::gpu::gpu_multisample_supported(kChoices[at]) != kChoices[at]);
+  return static_cast<std::uint8_t>(kChoices[at]);
+}
+
+bool anti_aliasing(Settings *settings, int direction, char *why, int whyn) {
+  const bool saved = stored(
+      settings,
+      [&](Settings &s) {
+        s.anti_aliasing = next_anti_aliasing(s.anti_aliasing, direction);
+      },
+      why, whyn);
+  x2::gpu::gpu_multisample_configure(settings->anti_aliasing);
+  return saved;
+}
+
 bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
            char *why, int whyn) {
   Settings *settings = x2::config::settings_store();
@@ -176,6 +200,9 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     }
     return x2::presentation::live_resolution_apply(window, settings, &before,
                                                    why, whyn) != 0;
+  }
+  if (key == "anti_aliasing") {
+    return anti_aliasing(settings, direction, why, whyn);
   }
   if (key == "shadows" || key == "shadow_quality") {
     return shadows(settings, key == "shadow_quality", direction, why, whyn);
@@ -365,6 +392,11 @@ std::string port_option_value(const PortOptionRow &row) {
   }
   if (key == "window_mode") {
     return x2::config::window_mode_label(s.window_mode);
+  }
+  if (key == "anti_aliasing") {
+    const unsigned samples =
+        x2::gpu::gpu_multisample_supported(s.anti_aliasing);
+    return samples != 0 ? std::to_string(samples) + "x" : "Off";
   }
   if (key == "shadows") {
     return s.dynamic_shadows ? "On" : "Off";

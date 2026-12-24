@@ -33,6 +33,20 @@ layout(set = 2, binding = 1) uniform samplerCube texcube;
 layout(set = 2, binding = 2) uniform sampler2D tex1;
 layout(set = 2, binding = 3) uniform sampler2DShadow shadow_map;
 
+#ifdef X2_SAMPLE_MASK
+/* Where a pixel's samples lie, from its centre, in pixels: the standard
+   positions for 2, 4 and 8. */
+const vec2 kSamples2[2] = vec2[](vec2(0.25), vec2(-0.25));
+const vec2 kSamples4[4] = vec2[](
+    vec2(-0.125, -0.375), vec2(0.375, -0.125),
+    vec2(-0.375, 0.125), vec2(0.125, 0.375));
+const vec2 kSamples8[8] = vec2[](
+    vec2(0.0625, -0.1875), vec2(-0.0625, 0.1875),
+    vec2(0.3125, 0.0625), vec2(-0.1875, -0.3125),
+    vec2(-0.3125, 0.3125), vec2(-0.4375, -0.0625),
+    vec2(0.1875, 0.4375), vec2(0.4375, -0.4375));
+#endif
+
 layout(set = 3, binding = 0) uniform PixelState {
     uint  texture_op;      /* 0 none, 1 modulate, 2 select-arg1, 3 add,
                               4 select-arg2, 5 add-glossed (stage 1) */
@@ -53,7 +67,7 @@ layout(set = 3, binding = 0) uniform PixelState {
     uint  stage1_enabled, stage1_color_op;
     uint  stage1_color_arg1, stage1_color_arg2;
     uint  stage1_alpha_op, stage1_alpha_arg1, stage1_alpha_arg2;
-    uint  stage1_pad;
+    uint  samples;         /* of one pixel of the scene: 1, 2, 4 or 8 */
     uint  shadow_enabled;
 } fs;
 
@@ -146,6 +160,26 @@ vec4 combine(uint op, vec4 a1, vec4 a2)
     return a1;
 }
 
+#ifdef X2_SAMPLE_MASK
+/* The samples of this pixel that pass the alpha test, one bit each: the edge of
+ * a cut-out texture (leaves, fences, hair) is smoothed like the edge of a
+ * triangle. The alpha at a sample follows from how it changes across the
+ * pixel. */
+int samples_kept(float alpha)
+{
+    if (fs.samples <= 1u) return alpha < fs.alpha_ref ? 0 : -1;
+    vec2 slope = vec2(dFdx(alpha), dFdy(alpha));
+    int kept = 0;
+    for (int i = 0; i < int(fs.samples); i++) {
+        vec2 at = fs.samples == 2u ? kSamples2[i & 1]
+                : fs.samples == 4u ? kSamples4[i & 3]
+                                   : kSamples8[i & 7];
+        if (alpha + dot(slope, at) >= fs.alpha_ref) kept |= 1 << i;
+    }
+    return kept;
+}
+#endif
+
 void main()
 {
     vec4 c = v_color;
@@ -181,7 +215,17 @@ void main()
 
     /* D3DCMP_GREATEREQUAL is what the engine sets when it enables the alpha
        test; anything else is refused where the state is read. */
+#ifdef X2_SAMPLE_MASK
+    gl_SampleMask[0] = -1;
+    if (fs.alpha_test != 0u) {
+        int kept = samples_kept(c.a);
+        if (kept == 0) discard;
+        gl_SampleMask[0] = kept;
+    }
+#else
+    /* The converter to WGSL has no sample mask. */
     if (fs.alpha_test != 0u && c.a < fs.alpha_ref) discard;
+#endif
 
     o_color = c;
 }

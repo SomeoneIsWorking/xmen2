@@ -40,6 +40,7 @@ foreach(entry IN LISTS X2_SHADER_ENTRIES)
         add_custom_command(
             OUTPUT ${_out}
             COMMAND ${X2_GLSLC} -fshader-stage=${st} -DX2_SHADOW_CLIP_DISTANCE
+                    -DX2_SAMPLE_MASK
                     ${_src} -mfmt=c -o ${_out}
             DEPENDS ${_src} ${X2_SHADER_INCLUDES}
             COMMENT "x2native: compiling ${shader}.${st} to SPIR-V"

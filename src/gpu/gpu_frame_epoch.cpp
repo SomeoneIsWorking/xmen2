@@ -2,6 +2,7 @@
    gpu_internal.h. */
 #ifdef X2_WITH_SDL
 #include "gpu_internal.h"
+#include "gpu_multisample.h"
 
 /* Frame command buffers acquired. */
 static uint64_t g_frame_epoch;
@@ -11,6 +12,7 @@ int gpu_frame_command_acquire(void) {
   if (!g_cmd)
     return 0;
   g_frame_epoch++;
+  x2::gpu::gpu_multisample_frame_begin();
   return 1;
 }
 

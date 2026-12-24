@@ -107,6 +107,12 @@ void keyboard_profile_restore_all(KeyboardProfile *profile) {
     memset(profile, 0, sizeof *profile);
 }
 
+namespace {
+bool anti_aliasing_valid(unsigned samples) {
+  return samples == 0 || samples == 2 || samples == 4 || samples == 8;
+}
+} // namespace
+
 void settings_defaults(Settings *settings) {
   unsigned i;
   memset(settings, 0, sizeof *settings);
@@ -116,6 +122,7 @@ void settings_defaults(Settings *settings) {
   settings->window_mode = WindowMode::Windowed;
   settings->dynamic_shadows = 1;
   settings->shadow_resolution = 2048;
+  settings->anti_aliasing = 0;
   settings->text_scale = 0.0f; /* auto */
   settings->boot_mode = BootMode::Normal;
   settings->touch_controls = kTouchControlsAuto;
@@ -270,6 +277,13 @@ int parse_line(ParseState *state, char *line) {
     settings->shadow_resolution = (uint16_t)resolution;
     return 1;
   }
+  if (strcmp(key, "video.anti_aliasing") == 0) {
+    unsigned samples;
+    if (!number(value, 0, 8, &samples) || !anti_aliasing_valid(samples))
+      return 0;
+    settings->anti_aliasing = (uint8_t)samples;
+    return 1;
+  }
   if (strcmp(key, "ui.text_scale") == 0) {
     /* 0 is AUTO and the only value below 0.5; above 4 the text stops
        fitting any panel the game has. Both ends REFUSE rather than
@@ -373,6 +387,8 @@ int settings_valid(const Settings *settings) {
                                         settings->shadow_resolution != 1024 &&
                                         settings->shadow_resolution != 2048 &&
                                         settings->shadow_resolution != 4096))
+    return 0;
+  if (!anti_aliasing_valid(settings->anti_aliasing))
     return 0;
   for (i = 0; i < kSettingsKeyboardProfiles; i++) {
     int owner = settings->keyboard_player[i];
@@ -536,6 +552,7 @@ int settings_save(const Settings *settings, const char *path, char *why,
     fprintf(file, "video.resolution=%u\n", settings->render_lines);
   fprintf(file, "video.dynamic_shadows=%u\nvideo.shadow_resolution=%u\n",
           settings->dynamic_shadows, settings->shadow_resolution);
+  fprintf(file, "video.anti_aliasing=%u\n", settings->anti_aliasing);
   fprintf(file, "ui.text_scale=%g\n", (double)settings->text_scale);
   if (!x2_hud_settings_write(&settings->hud, file)) {
     reason(why, whyn, "cannot write HUD settings");

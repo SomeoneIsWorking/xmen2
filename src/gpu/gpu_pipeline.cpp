@@ -12,6 +12,7 @@
 #ifdef X2_WITH_SDL
 #include "gpu_draw.h"
 #include "gpu_internal.h"
+#include "gpu_multisample.h"
 #include "gpu_pipeline_store.h"
 #include "gpu_shader_data.h"
 
@@ -289,6 +290,7 @@ SDL_GPUGraphicsPipeline *build_pipeline(const PipeKey *k) {
   }
   ci.target_info.color_target_descriptions = &ct;
   ci.target_info.num_color_targets = 1;
+  ci.multisample_state.sample_count = gpu_multisample_count();
   /*
    * The pipeline must declare exactly what the pass attaches. gpu_pass_begin
    * attaches the depth target whenever one could be made, so the format is
@@ -405,17 +407,23 @@ SDL_GPUSampler *gpu_sampler_for(int clamp, int mag_point, int min_filter,
 unsigned long gpu_pipelines_built(void) { return g_pipes_built; }
 int gpu_pipelines_cached(void) { return g_npipes; }
 
-void gpu_pipeline_shutdown(void) {
-  int i;
+void gpu_pipelines_drop(void) {
   if (!g_gpu)
     return;
   g_building_ahead = false;
   for (SDL_GPUGraphicsPipeline *pipe : pipeline_store_stop())
     SDL_ReleaseGPUGraphicsPipeline(g_gpu, pipe);
-  for (i = 0; i < g_npipes; i++)
+  for (int i = 0; i < g_npipes; i++)
     if (g_pipes[i].pipe)
       SDL_ReleaseGPUGraphicsPipeline(g_gpu, g_pipes[i].pipe);
   g_npipes = 0;
+}
+
+void gpu_pipeline_shutdown(void) {
+  int i;
+  if (!g_gpu)
+    return;
+  gpu_pipelines_drop();
   for (i = 0; i < g_nsamplers; i++)
     if (g_sampler[i].sampler) {
       SDL_ReleaseGPUSampler(g_gpu, g_sampler[i].sampler);

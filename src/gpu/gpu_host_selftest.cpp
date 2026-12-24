@@ -48,6 +48,7 @@ static const GpuSelftestEntry kBattery[] = {
        never reaches (it uses D3DFVF_XYZRHW). */
     {"lit/MVP draw", gpu_lit_mvp_selftest},
     {"near clip", gpu_near_clip_selftest},
+    {"multisample", gpu_multisample_selftest},
     /* Issue #152 again: the production frame path, which every check
        above replaces with a private off-screen target. */
     {"frame draw", gpu_frame_draw_selftest},

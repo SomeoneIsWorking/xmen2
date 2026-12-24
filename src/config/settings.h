@@ -67,6 +67,9 @@ struct Settings {
   WindowMode window_mode;
   uint8_t dynamic_shadows;
   uint16_t shadow_resolution;
+  /* video.anti_aliasing: samples a pixel of the scene has (0, 2, 4 or 8), 0
+     off. More than the device has means the most it has. */
+  uint8_t anti_aliasing;
   /* Multiplier on every glyph the engine loads. 0 means AUTO: hold the
      share of the screen the text has at 800x600. See ui_text_scale.cpp. */
   float text_scale;

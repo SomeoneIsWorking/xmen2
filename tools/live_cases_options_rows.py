@@ -25,7 +25,7 @@ from live_menu import (OPTIONS_MENU_LABELS, focused_label, key_to, open_options,
                        wait_menu)
 
 PORT_ROWS = {
-    "video": ["resolution", "window mode", "dynamic shadows", "shadow quality"],
+    "video": ["resolution", "window mode", "anti-aliasing", "dynamic shadows", "shadow quality"],
     "hud": ["hud layout", "health size", "potion size", "portrait size",
             "edge spacing"],
     "controls": ["touch controls"],
@@ -128,6 +128,14 @@ def desktop(case: Case) -> None:
     case.check("desktop: Left steps back to 720p",
                change(case, "/key?name=Left&hold=0.15", to_720, "video.resolution", "720"),
                setting(case, "video.resolution"))
+    case.check("desktop: the keyboard walks to Anti-aliasing",
+               key_to(case, "anti-aliasing"), focused_label(read_menu(case)))
+    case.check("desktop: Right on Anti-aliasing draws with more samples and saves it",
+               change(case, "/key?name=Right&hold=0.15", "PORT OPTIONS: Anti-aliasing is now 2x",
+                      "video.anti_aliasing", "2")
+               and case.wait_log("the scene is drawn with 2 sample(s) a pixel", 10),
+               setting(case, "video.anti_aliasing"))
+    shot_size(case, "desktop-anti-aliasing")
     time.sleep(1.5)
     menu = read_menu(case)
     shadows = row(menu, "dynamic shadows").get("tap")
