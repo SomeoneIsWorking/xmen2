@@ -31,7 +31,7 @@
  * deltas, decoded to module+name by the heartbeat.
  */
 #define HOTEP_MAX 4096
-static unsigned g_hotep_cap;
+unsigned x86_hotep_capacity;
 static uint32_t g_hotep_key[HOTEP_MAX];
 static unsigned long g_hotep_n[HOTEP_MAX];
 static unsigned long long g_hotep_ns[HOTEP_MAX];
@@ -39,18 +39,18 @@ static unsigned g_hotep_collisions;
 
 void x86_hotep_arm(const char *arg) {
   unsigned long want = arg ? strtoul(arg, NULL, 10) : 0;
-  g_hotep_cap = want > HOTEP_MAX ? HOTEP_MAX : (unsigned)want;
+  x86_hotep_capacity = want > HOTEP_MAX ? HOTEP_MAX : (unsigned)want;
   g_hotep_collisions = 0;
-  if (g_hotep_cap)
+  if (x86_hotep_capacity)
     x2_log_error("[HOTEP] armed for the top %u guest entry points.\n",
-                 g_hotep_cap);
+                 x86_hotep_capacity);
 }
 
 void x86_hotep_count(uint32_t ep, unsigned long long ns) {
   unsigned long h;
-  if (!g_hotep_cap)
+  if (!x86_hotep_capacity)
     return;
-  h = ((ep * 2654435761u) >> 8) % g_hotep_cap;
+  h = ((ep * 2654435761u) >> 8) % x86_hotep_capacity;
   if (!g_hotep_key[h]) {
     g_hotep_key[h] = ep;
     g_hotep_n[h] = 1;
@@ -79,7 +79,7 @@ unsigned int x86_hotep_sorted(uint32_t *ep, unsigned long long *ns,
                               unsigned long *hits, unsigned int cap) {
   unsigned int n = 0;
   unsigned i;
-  for (i = 0; i < g_hotep_cap && n < cap; i++) {
+  for (i = 0; i < x86_hotep_capacity && n < cap; i++) {
     unsigned long long d;
     int j;
     if (!g_hotep_key[i])
@@ -99,5 +99,3 @@ unsigned int x86_hotep_sorted(uint32_t *ep, unsigned long long *ns,
 }
 
 unsigned int x86_hotep_collisions(void) { return g_hotep_collisions; }
-
-int x86_hotep_armed(void) { return g_hotep_cap != 0; }

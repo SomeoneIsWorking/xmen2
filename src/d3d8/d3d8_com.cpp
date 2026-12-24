@@ -24,16 +24,21 @@ typedef struct {
   D3D8IfaceId id;
   const char *name;
   int slot;
+  int args;           /* the ABI table's, excluding this */
+  D3D8MethodFn impl;  /* NULL where unimplemented */
   unsigned long hits; /* only counted while unimplemented */
+  /* The object the last call was on, checked then: nearly every call is on
+     the one device. An object keeps its address and interface for good. */
+  D3D8Object *self;
+  uint32_t self_guest;
 } MethodRec;
 
 typedef struct {
   const char *name;
   const MethodAbi *abi;
   int nmethods;
-  D3D8MethodFn *impl; /* nmethods entries, NULL where unimplemented */
-  MethodRec *recs;    /* nmethods entries, one per slot */
-  uint32_t vtable;    /* guest address, 0 until built */
+  MethodRec *recs; /* nmethods entries, one per slot */
+  uint32_t vtable; /* guest address, 0 until built */
 } Iface;
 
 /* Each interface's table, expanded from d3d8_abi.h. The slot number in the
@@ -56,7 +61,7 @@ D3D8_INTERFACES(D3D8_DEFINE_SLOTS)
 
 #define D3D8_IFACE_ROW(iface)                                                  \
   {#iface, ABI_##iface, (int)(sizeof ABI_##iface / sizeof ABI_##iface[0]),     \
-   NULL,   NULL,        0},
+   NULL, 0},
 
 static Iface g_iface[] = {D3D8_INTERFACES(D3D8_IFACE_ROW)};
 
@@ -253,7 +258,6 @@ D3D8Object *d3d8_object_from_guest(uint32_t g) { return g_by_guest.find(g); }
 /* The method currently executing, so d3d8_ret knows what to pop and so a
    diagnostic anywhere below can name where it is. */
 static const MethodRec *g_cur;
-static const MethodAbi *g_cur_abi;
 static int g_returned;
 static int g_permissive;
 
@@ -275,15 +279,15 @@ void *d3d8_guest_ptr(uint32_t a, const char *what) {
 }
 
 uint32_t d3d8_arg(CPU *C, int i) {
-  if (!g_cur_abi) {
+  if (!g_cur) {
     x2_log_error("d3d8: d3d8_arg outside a dispatched method\n");
     abort();
   }
-  if (i < 0 || i >= g_cur_abi->args) {
+  if (i < 0 || i >= g_cur->args) {
     x2_log_error("d3d8: %s takes %d argument(s); asked for #%d.\n"
                  "  Either the ABI table is wrong or this "
                  "implementation is reading past its arguments.\n",
-                 d3d8_current_method(), g_cur_abi->args, i);
+                 d3d8_current_method(), g_cur->args, i);
     abort();
   }
   return A(i + 1); /* +1: argument 0 is `this` */
@@ -299,7 +303,7 @@ float d3d8_argf(CPU *C, int i) {
 }
 
 void d3d8_ret(CPU *C, uint32_t hr) {
-  if (!g_cur_abi) {
+  if (!g_cur) {
     x2_log_error("d3d8: d3d8_ret outside a dispatched method\n");
     abort();
   }
@@ -307,7 +311,7 @@ void d3d8_ret(CPU *C, uint32_t hr) {
      declared argument. The count comes from the ABI table rather than from
      the implementation, so an implementation cannot get it wrong. */
   C->reg[kX86pEax] = hr;
-  C->reg[kX86pEsp] += 4u + 4u + (uint32_t)g_cur_abi->args * 4u;
+  C->reg[kX86pEsp] += 4u + 4u + (uint32_t)g_cur->args * 4u;
   g_returned++;
 }
 
@@ -356,37 +360,17 @@ static void report_unimplemented(MethodRec *r, const MethodAbi *abi, CPU *C) {
   abort();
 }
 
-static void dispatch(CPU *C) {
-  MethodRec *r = (MethodRec *)x86_callback_ctx();
-  Iface *f;
-  const MethodAbi *abi;
-  const MethodRec *prev_rec = g_cur;
-  const MethodAbi *prev_abi = g_cur_abi;
-  int prev_returned = g_returned;
-  D3D8Object *self;
-  uint32_t this_ptr;
-
-  if (!r) {
-    x2_log_error("d3d8: a vtable slot dispatched with no method "
-                 "context; the callback was registered wrong.\n");
-    abort();
-  }
-  f = &g_iface[r->id];
-  abi = &f->abi[r->slot];
-
-  g_cur = r;
-  g_cur_abi = abi;
-  g_returned = 0;
-
-  this_ptr = A(0);
-  self = d3d8_object_from_guest(this_ptr);
+/* The object a method was called on, or the end of the run: a this-pointer
+   that is none of ours, or is another interface's, cannot be answered. */
+static D3D8Object *called_object(const MethodRec *r, uint32_t this_ptr) {
+  D3D8Object *self = d3d8_object_from_guest(this_ptr);
   if (!self) {
     x2_log_error(
         "\n*** %s::%s was called with this = 0x%08x, which is not an "
         "object this host created.\n"
         "    A COM pointer the guest holds came from somewhere else -- "
         "it is not safe to guess what it is.\n",
-        f->name, r->name, this_ptr);
+        g_iface[r->id].name, r->name, this_ptr);
     x86_diag_dump();
     abort();
   }
@@ -396,25 +380,44 @@ static void dispatch(CPU *C) {
        the pointer over. */
     x2_log_error("\n*** %s::%s was called on a %s. The vtable and the object "
                  "disagree about what this is.\n",
-                 f->name, r->name, g_iface[self->iface].name);
+                 g_iface[r->id].name, r->name, g_iface[self->iface].name);
     abort();
   }
+  return self;
+}
 
-  if (f->impl && f->impl[r->slot])
-    f->impl[r->slot](self, C);
+static void dispatch(CPU *C) {
+  MethodRec *r = (MethodRec *)x86_callback_ctx();
+  const MethodRec *prev_rec = g_cur;
+  int prev_returned = g_returned;
+
+  if (!r) {
+    x2_log_error("d3d8: a vtable slot dispatched with no method "
+                 "context; the callback was registered wrong.\n");
+    abort();
+  }
+  g_cur = r;
+  g_returned = 0;
+
+  const uint32_t this_ptr = A(0);
+  if (this_ptr != r->self_guest || !this_ptr) {
+    r->self = called_object(r, this_ptr);
+    r->self_guest = this_ptr;
+  }
+  if (r->impl)
+    r->impl(r->self, C);
   else
-    report_unimplemented(r, abi, C);
+    report_unimplemented(r, &g_iface[r->id].abi[r->slot], C);
 
   if (g_returned != 1) {
     x2_log_error("\n*** %s::%s called d3d8_ret %d times. Exactly one is "
                  "required: the guest stack is now %s, and the fault that "
                  "follows will name some unrelated function.\n",
-                 f->name, r->name, g_returned,
+                 g_iface[r->id].name, r->name, g_returned,
                  g_returned ? "over-popped" : "short by this method's frame");
     abort();
   }
   g_cur = prev_rec;
-  g_cur_abi = prev_abi;
   g_returned = prev_returned;
 }
 
@@ -436,6 +439,7 @@ uint32_t d3d8_iface_vtable(D3D8IfaceId id) {
     f->recs[k].id = id;
     f->recs[k].name = f->abi[k].name;
     f->recs[k].slot = k;
+    f->recs[k].args = f->abi[k].args;
     WR32(f->vtable + (uint32_t)k * 4u,
          x86_native_callback(dispatch, f->name, f->abi[k].name, &f->recs[k]));
   }
@@ -454,13 +458,8 @@ void d3d8_iface_implement(D3D8IfaceId id, const D3D8MethodFn *impl, int n) {
     abort();
   }
   d3d8_iface_vtable(id); /* records exist before we index */
-  f->impl = (D3D8MethodFn *)calloc((size_t)n, sizeof *f->impl);
-  if (!f->impl) {
-    x2_log_error("d3d8: out of memory\n");
-    abort();
-  }
   for (k = 0; k < n; k++)
-    if ((f->impl[k] = impl[k]) != NULL)
+    if ((f->recs[k].impl = impl[k]) != NULL)
       have++;
   x2_log_info("  d3d8: %-26s %3d of %3d methods implemented\n", f->name, have,
               n);

@@ -56,7 +56,7 @@ unsigned long long x86_thunk_probe_clock_ns(void) { return 0; }
 } // namespace x2::native
 
 /* Unarmed, so the dispatch path takes its untimed branch. */
-int x86_hotep_armed(void) { return 0; }
+unsigned x86_hotep_capacity;
 
 uint32_t k32_tls_get_value(uint32_t index) { return 0x77000000u | index; }
 

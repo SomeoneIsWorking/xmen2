@@ -36,7 +36,10 @@ void x86_thunk_probe_note(uint32_t index, unsigned long long ns) {
   if (index >= THUNK_MAX)
     return;
   g_calls[index]++;
-  g_ns[index] += ns;
+  /* Only a timed call has any, and the row is a wait for memory. */
+  if (ns) {
+    g_ns[index] += ns;
+  }
 }
 
 X86ThunkProbe *x86_thunk_probe_create(void) {

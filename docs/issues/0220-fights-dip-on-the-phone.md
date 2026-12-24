@@ -183,3 +183,8 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **Looking for the pipeline of a draw** (`gpu_pipeline.cpp`, `gpu_shadow.cpp`) compared a draw's state with every
   known one from the first on. The last answer is tried first, since draws come in runs of one state: comparisons
   took about 210,000 per fight frame before, 150,000 after.
+- **Calling a Direct3D method** (`d3d8_com.cpp`, `x86_thunk_probe.cpp`, `x86_hotep.h`). Each of the roughly 4,500 calls
+  in a fight frame looked up its method in two tables, looked up its object again even when it was the device itself, and
+  wrote the bookkeeping of a timing diagnostic that is off. The method's record holds all it needs now, the
+  device is remembered, and the diagnostic is one test. By samples the way to a method cost about 560,000
+  main-thread instructions per fight frame before and 350,000 after.

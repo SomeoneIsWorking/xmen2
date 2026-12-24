@@ -13,7 +13,8 @@
 void x86_hotep_arm(const char *arg);
 
 /* Whether arming happened, for callers that must not pay to measure a span. */
-int x86_hotep_armed(void);
+extern unsigned x86_hotep_capacity;
+inline int x86_hotep_armed(void) { return x86_hotep_capacity != 0u; }
 
 /* One dispatch of `ep` that took `ns` nanoseconds, exclusive of its callees. */
 void x86_hotep_count(uint32_t ep, unsigned long long ns);
