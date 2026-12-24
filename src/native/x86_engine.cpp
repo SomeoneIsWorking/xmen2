@@ -1,5 +1,6 @@
 #include "x86_engine.h"
 
+#include "gpu_frame_timing.h"
 #include "guest_memory.h"
 #include "override_leaf.h"
 #include "platform_mman.h"
@@ -110,6 +111,9 @@ int engine_init(char *reason, unsigned reason_len) {
     g_engine.mem.edge_guard = window.edge_guard;
   }
   g_engine.jit = x86_engine_jit_pool_create(&g_engine.mem, reason, reason_len);
+  x2::gpu::gpu_frame_timing_frame_hook = [](unsigned long long dt_ns) {
+    x86_engine_report_frame(g_engine.jit, dt_ns);
+  };
   if (!g_engine.jit)
     return 0;
   g_engine.ready = 1;

@@ -21,6 +21,10 @@ namespace x2::native {
  */
 int x86_engine_report_request(void);
 
+/* A frame of `frame_ns` ended, on the thread that runs the guest. */
+void x86_engine_report_frame(const X86EngineJitPool *jit,
+                             std::uint64_t frame_ns);
+
 /*
  * Emit the report if one was asked for, and clear the request. Called from the
  * guest boundary, with the pool and the crossing count the engine owns.

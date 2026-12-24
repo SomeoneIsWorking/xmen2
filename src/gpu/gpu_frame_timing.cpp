@@ -47,6 +47,8 @@ static int bucket_of(unsigned long long nanoseconds) {
 void (*gpu_frame_timing_slow_hook)(unsigned long frame,
                                    unsigned long long dt_ns);
 
+void (*gpu_frame_timing_frame_hook)(unsigned long long dt_ns);
+
 static int compare_ns(const void *left, const void *right) {
   const unsigned long long a = *(const unsigned long long *)left;
   const unsigned long long b = *(const unsigned long long *)right;
@@ -88,6 +90,8 @@ void gpu_frame_timing_note(unsigned long long now_ns, unsigned long frame) {
       g_recent_count++;
     if (g_window_count < GPU_FRAME_TIMING_SAMPLE_CAPACITY)
       g_window_count++;
+    if (gpu_frame_timing_frame_hook)
+      gpu_frame_timing_frame_hook(dt);
     if (dt > SLOW_FRAME_NS) {
       if (gpu_frame_timing_slow_hook)
         gpu_frame_timing_slow_hook(frame, dt);

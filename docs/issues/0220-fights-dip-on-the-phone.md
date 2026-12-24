@@ -226,5 +226,9 @@ Asked on 2026-12-24: do the dips come from translating code in the middle of pla
 - On the PC, by 5-second heartbeats: 65,600 of a run's 71,200 blocks are translated while booting and loading, 3,500 on
   loading another area, and 0-45 per heartbeat in ordinary play. A fight's first 20 seconds took 5,900 more, up to 3,400 in
   one heartbeat, and then 25-35 per heartbeat. So it can cost the first seconds of a new area or fight, not a whole fight.
-- Not known: how long a block takes on the phone, and in how many of its slow frames one was translated. That needs the
-  time spent translating as a counter in x86port, read once per frame.
+- The heartbeat has a `translating:` line now: blocks and time per stretch, and for the frames over 25 ms how many had
+  translation in them, how much of their time it was and how many would not have been slow without it
+  (`translation_frames.cpp`, x86port's `translate_ns`). On the PC a block takes 6-10 us. The first 15 s of a fight
+  translated 4,268 blocks in 33 ms, spread over 4,012 frames, none of them slow. Loading Dead Zone 2 had four slow
+  frames of 1,305 ms together, 22 ms of it translation. No frame of the run was slow because of it.
+- So a list of reached blocks kept between starts is not built. The next phone run gives the same line there.

@@ -1,5 +1,7 @@
 #include "x86_engine_report.h"
 
+#include "translation_frames.hpp"
+
 #include "x86_engine_dispatch_report.h"
 
 #include "guest_memory.h"
@@ -230,6 +232,32 @@ static void report_last_block_entry(const X86EngineJitPool *jit,
       100.0 * (double)js->blocks_reentered / (double)js->blocks_entered, last);
 }
 
+/* Fed and read by the thread that runs the guest. */
+static TranslationFrames g_translation_frames;
+
+void x86_engine_report_frame(const X86EngineJitPool *jit,
+                             std::uint64_t frame_ns) {
+  if (jit) {
+    X86pJitEngineStats js;
+    x86_engine_jit_pool_stats(jit, &js);
+    g_translation_frames.frame(frame_ns, js.blocks_translated, js.translate_ns);
+  }
+}
+
+static void report_translation_frames() {
+  const TranslationFrames::Stretch s = g_translation_frames.take();
+  lucent_log_info(
+      "engine",
+      "[HB] translating: %llu block(s) in %.1f ms over %llu frame(s); %llu "
+      "frame(s) took over 25 ms, %llu of them translated code and %llu would "
+      "not have without it; it was %.1f of their %.1f ms",
+      (unsigned long long)s.blocks, (double)s.translate_ns / 1e6,
+      (unsigned long long)s.frames, (unsigned long long)s.slow,
+      (unsigned long long)s.slow_translating,
+      (unsigned long long)s.slow_by_translating,
+      (double)s.slow_translate_ns / 1e6, (double)s.slow_ns / 1e6);
+}
+
 void x86_engine_report_live_if_requested(const X86EngineJitPool *jit,
                                          unsigned long callouts) {
   /* Every engine call passes here, so the stats block is zeroed only once a
@@ -285,6 +313,7 @@ void x86_engine_report_live_if_requested(const X86EngineJitPool *jit,
       (unsigned long long)js.x87_stores_inline,
       (unsigned long long)js.x87_stores_translated);
   report_last_block_entry(jit, &js);
+  report_translation_frames();
   report_compaction(&js, refusal_reason(jit), "[HB] ");
   report_invalidation(&js);
   report_block_cache(&js);

@@ -575,6 +575,11 @@ add_executable(test_gpu_frame_timing tests/test_gpu_frame_timing.cpp
 target_include_directories(test_gpu_frame_timing PRIVATE src/gpu)
 add_test(NAME gpu_frame_timing COMMAND test_gpu_frame_timing)
 
+add_executable(test_translation_frames tests/test_translation_frames.cpp
+               src/native/translation_frames.cpp)
+target_include_directories(test_translation_frames PRIVATE src/native)
+add_test(NAME translation_frames COMMAND test_translation_frames)
+
 add_executable(test_present_luma tests/test_present_luma.cpp
                src/gpu/gpu_present_luma.cpp src/native/x2_log.cpp)
 target_include_directories(test_present_luma PRIVATE src/gpu)
@@ -2125,6 +2130,7 @@ set(X2_NATIVE_SOURCES
     src/native/x86_engine_jit_pool.cpp
     src/native/override_leaf.cpp
     src/native/x86_engine_report.cpp
+    src/native/translation_frames.cpp
     src/native/x86_engine_dispatch_report.cpp
     src/native/guest_command_line.cpp
     src/native/guest_modules.cpp

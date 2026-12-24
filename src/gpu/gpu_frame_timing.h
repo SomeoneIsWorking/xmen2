@@ -14,6 +14,8 @@ inline constexpr int GPU_FRAME_TIMING_SAMPLE_CAPACITY = 262144;
    need the host-share internals. */
 extern void (*gpu_frame_timing_slow_hook)(unsigned long frame,
                                           unsigned long long dt_ns);
+/* Called with every interval, on the thread that ends the frame. */
+extern void (*gpu_frame_timing_frame_hook)(unsigned long long dt_ns);
 void gpu_frame_timing_note(unsigned long long now_ns, unsigned long frame);
 void gpu_frame_timing_reset(void);
 
