@@ -1,7 +1,7 @@
 ---
 id: 220
 title: Fights dip on the phone
-status: investigating
+status: resolved
 symptom: On the HONOR phone the frame rate drops during fights; ordinary walking is better
 state_items: S010, S018
 tags: performance,android,combat
@@ -239,7 +239,9 @@ Asked on 2026-12-24: do the dips come from translating code in the middle of pla
   frames of 1,305 ms together, 22 ms of it translation. No frame of the run was slow because of it.
 - So a list of reached blocks kept between starts is not built. The next phone run gives the same line there.
 
-## What closes this
+## Closed
 
-Decided on 2026-12-24: no further causes are looked for. The next fights on the phone with v0.5.16 or later decide; if they hold
-up, this is closed.
+On 2026-12-24 the user played v0.5.18 on the phone: performance is good. What remains are short stops, taken to be the graphics
+driver building a shader the first time it is needed, and those are accepted.
+
+The cause was fight work done again every frame, or more often than it was needed, by many owners; each fix is listed above.

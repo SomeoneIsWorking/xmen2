@@ -26,10 +26,8 @@ States: `verified` means the stated outcome was observed with durable evidence;
 
 ## Current focus
 
-**S010 / S018 — fights dip on the phone** ([issue
-220](issues/0220-fights-dip-on-the-phone.md)): remove per-frame fight work at its owner, measured in
-one repeatable fight. S003's undrawn drop ([issue
-202](issues/0202-a-dropped-item-can-be-usable-and-undrawn.md)) follows.
+**S003 — a dropped item can be usable and undrawn** ([issue
+202](issues/0202-a-dropped-item-can-be-usable-and-undrawn.md)).
 
 ## Capability inventory
 
