@@ -42,8 +42,11 @@ constexpr float kHingeDrop = 6.5F;
 
 float middle(const SceneBox &box) { return 0.5F * (box.bottom + box.top); }
 
-bool hidden(std::uint32_t row) {
-  return (RD8(row + item::kFlags) & x2::menu::kItemHidden) != 0u;
+/* The menu's plan switches a row it has no use for off, not hidden. */
+bool absent(std::uint32_t row) {
+  const std::uint8_t flags = RD8(row + item::kFlags);
+  return (flags & x2::menu::kItemHidden) != 0u ||
+         (flags & x2::menu::kItemEnabled) == 0u;
 }
 
 xmlb::Node *named(xmlb::Node &root, std::string_view name) {
@@ -70,7 +73,7 @@ public:
     if (!vectors) {
       return false;
     }
-    if (hidden(row_)) {
+    if (absent(row_)) {
       art_.hide(call);
       return false;
     }
@@ -105,7 +108,7 @@ public:
   /* True when the pointer message was over the row, which takes it. */
   bool pointer(const CPU &cpu, std::uint32_t menu, ScenePoint point,
                std::uint32_t message) {
-    if (row_ == 0u || menu != menu_ || hidden(row_) ||
+    if (row_ == 0u || menu != menu_ || absent(row_) ||
         !item::box(row_).contains(point)) {
       return false;
     }
