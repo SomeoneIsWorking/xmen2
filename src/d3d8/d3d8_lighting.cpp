@@ -105,10 +105,11 @@ void d3d8_fill_lighting(const D3D8State *s, GpuDraw *out) {
   }
 
   out->nlights = 0;
-  for (i = 0; i < D3D8_MAX_LIGHTS; i++) {
+  for (i = d3d8_light_next_on(s, 0u); i < D3D8_MAX_LIGHTS;
+       i = d3d8_light_next_on(s, i + 1u)) {
     const float *L = s->light[i];
     GpuLight *g;
-    if (!s->light_set[i] || !s->light_on[i])
+    if (!s->light_set[i])
       continue;
     if (out->nlights == GPU_MAX_LIGHTS) {
       if (!told_toomany++)

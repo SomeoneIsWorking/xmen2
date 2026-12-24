@@ -605,6 +605,9 @@ add_executable(test_d3d8_texture_luma tests/test_d3d8_texture_luma.cpp
                src/d3d8/d3d8_texture_luma.cpp src/config/environment.cpp)
 target_include_directories(test_d3d8_texture_luma PRIVATE src/d3d8 src/config)
 add_test(NAME d3d8_texture_luma COMMAND test_d3d8_texture_luma)
+add_executable(test_d3d8_lights_on tests/test_d3d8_lights_on.cpp)
+target_include_directories(test_d3d8_lights_on PRIVATE src/d3d8)
+add_test(NAME d3d8_lights_on COMMAND test_d3d8_lights_on)
 
 add_executable(test_gpu_texture_format tests/test_gpu_texture_format.cpp
     src/gpu/gpu_texture_format.cpp)

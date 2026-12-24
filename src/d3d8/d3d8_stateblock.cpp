@@ -158,13 +158,13 @@ int d3d8_sb_apply(uint32_t token, D3D8State *dst) {
       done++;
       if (memcmp(dst->light, b->state.light, sizeof dst->light) != 0 ||
           memcmp(dst->light_on, b->state.light_on, sizeof dst->light_on) != 0)
-        x2_log_error("d3d8 sb apply %ld/%ld: THE LIGHT TABLE "
-                     "CHANGES. light[7] diffuse %.3f %.3f %.3f -> %.3f "
-                     "%.3f %.3f, light_on[7] %u -> %u\n",
-                     done, want, dst->light[7][1], dst->light[7][2],
-                     dst->light[7][3], b->state.light[7][1],
-                     b->state.light[7][2], b->state.light[7][3],
-                     dst->light_on[7], b->state.light_on[7]);
+        x2_log_error(
+            "d3d8 sb apply %ld/%ld: THE LIGHT TABLE "
+            "CHANGES. light[7] diffuse %.3f %.3f %.3f -> %.3f "
+            "%.3f %.3f, light_on[7] %u -> %u\n",
+            done, want, dst->light[7][1], dst->light[7][2], dst->light[7][3],
+            b->state.light[7][1], b->state.light[7][2], b->state.light[7][3],
+            d3d8_light_is_on(dst, 7u), d3d8_light_is_on(&b->state, 7u));
       else
         x2_log_error("d3d8 sb apply %ld/%ld: light table unchanged "
                      "(light[7] diffuse %.3f %.3f %.3f)\n",
@@ -206,7 +206,8 @@ int d3d8_sb_apply(uint32_t token, D3D8State *dst) {
       unsigned i;
       int lit_before = 0, lit_after = 0;
       for (i = 0; i < D3D8_MAX_LIGHTS; i++) {
-        int on_b = dst->light_on[i], on_a = b->state.light_on[i];
+        const int on_b = d3d8_light_is_on(dst, i);
+        const int on_a = d3d8_light_is_on(&b->state, i);
         int nz_b = dst->light[i][1] != 0.0f || dst->light[i][2] != 0.0f ||
                    dst->light[i][3] != 0.0f;
         int nz_a = b->state.light[i][1] != 0.0f ||

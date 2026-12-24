@@ -172,3 +172,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   opened. Most of what was left was waiting for each node and its box to arrive from memory: the next ones are asked
   for ahead now. By samples of a fight's main thread, the walk's game code was 9.3% of the frame before and 2.8% after,
   where the step itself costs about 290,000 of 20 M instructions. `sg.box_cull_verify` matched 16,777,216 answers and found every box the step expected to be asked for asked for.
+- **256 light slots per lit draw** (`d3d8_state.h`, `d3d8_lighting.cpp`). Every lit draw looked at all 256 of
+  Direct3D's light slots to find the few that are on. The lights that are on are a set of bits now and a draw goes
+  through those: by samples about 270,000 main-thread instructions per fight frame before, 72,000 after.

@@ -28,7 +28,7 @@ void d3d8_light_selftest_configure(D3D8State *state) {
   light[18] = 1.0f;
   light[19] = 1000.0f;
   state->light_set[CONTROL_LIGHT_INDEX] = 1;
-  state->light_on[CONTROL_LIGHT_INDEX] = 1;
+  d3d8_light_turn(state, CONTROL_LIGHT_INDEX, true);
 }
 
 int d3d8_light_selftest(void) {

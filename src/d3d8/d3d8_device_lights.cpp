@@ -386,7 +386,7 @@ void d3d8_dev_LightEnable(D3D8Object *self, CPU *C) {
     d3d8_ret(C, D3DERR_INVALIDCALL);
     return;
   }
-  d3d8_device_state()->light_on[idx] = on != 0;
+  d3d8_light_turn(d3d8_device_state(), idx, on != 0);
   d3d8_ret(C, D3D_OK);
 }
 

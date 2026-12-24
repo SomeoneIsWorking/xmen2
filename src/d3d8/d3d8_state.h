@@ -17,6 +17,8 @@
 
 #include <stdint.h>
 
+#include <bit>
+
 /* D3D8's render-state enum tops out below 210; 256 covers it with room for
    the driver-specific ones a title may set. An index past this is refused by
    name rather than clamped -- a clamp would silently merge two states. */
@@ -89,7 +91,9 @@ typedef struct {
 
   float light[D3D8_MAX_LIGHTS][26]; /* D3DLIGHT8 is 26 dwords */
   uint32_t light_set[D3D8_MAX_LIGHTS];
-  uint32_t light_on[D3D8_MAX_LIGHTS];
+  /* A bit a light, since every lit draw goes through those that are on:
+     d3d8_light_is_on, d3d8_light_turn. */
+  uint64_t light_on[D3D8_MAX_LIGHTS / 64];
 
   uint32_t texture[D3D8_MAX_STAGES]; /* guest IDirect3DBaseTexture8* */
 
@@ -106,6 +110,28 @@ typedef struct {
   float viewport_minz, viewport_maxz;
   uint32_t viewport_set;
 } D3D8State;
+
+inline bool d3d8_light_is_on(const D3D8State *s, unsigned light) {
+  return (s->light_on[light / 64u] >> (light % 64u)) & 1u;
+}
+
+/* The first light from `light` on that is on, D3D8_MAX_LIGHTS when none is. */
+inline unsigned d3d8_light_next_on(const D3D8State *s, unsigned light) {
+  while (light < D3D8_MAX_LIGHTS) {
+    const uint64_t rest = s->light_on[light / 64u] >> (light % 64u);
+    if (rest) {
+      return light + (unsigned)std::countr_zero(rest);
+    }
+    light = (light / 64u + 1u) * 64u;
+  }
+  return D3D8_MAX_LIGHTS;
+}
+
+inline void d3d8_light_turn(D3D8State *s, unsigned light, bool on) {
+  const uint64_t bit = uint64_t{1} << (light % 64u);
+  uint64_t &word = s->light_on[light / 64u];
+  word = on ? word | bit : word & ~bit;
+}
 
 void d3d8_state_reset(D3D8State *s);
 
