@@ -78,6 +78,12 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   override now, box walk and triangle test, with the guest keeping what a hit does.
   `collision.sweep_verify` matched every box, every walk without a hit and 8,388,608 triangles of the
   fight against the guest's bodies, bit for bit.
+- **Triangles the sweep cannot reach** (`sweep_trace.cpp`). The trace carried every triangle of a reached box into the sphere's
+  space and ran the whole test on it. Now the triangle has to pass the box test its node passed first. Three million
+  triangles recorded in a fight, replayed without the game on x64: 1,565 M instructions before, about 500 M after; nine
+  of ten triangles stop there, and all 24,389 that touch the sphere are still found. In the fights measured the two
+  steps took 0.45-1.14 M main-thread instructions per frame before.
+  `collision.sweep_verify` held 8,388,608 of them to the guest's own test.
 - **The scripted-event queue's bookkeeping** (`cutscene_event_player.cpp`). Every effect, sound and
   delayed hit of a fight goes into it. Each insertion read and checked the whole queue twice and
   compared the two lists pair by pair, for a cutscene watcher that only exists during a cutscene, and
@@ -232,3 +238,8 @@ Asked on 2026-12-24: do the dips come from translating code in the middle of pla
   translated 4,268 blocks in 33 ms, spread over 4,012 frames, none of them slow. Loading Dead Zone 2 had four slow
   frames of 1,305 ms together, 22 ms of it translation. No frame of the run was slow because of it.
 - So a list of reached blocks kept between starts is not built. The next phone run gives the same line there.
+
+## What closes this
+
+Decided on 2026-12-24: no further causes are looked for. The next fights on the phone with v0.5.16 or later decide; if they hold
+up, this is closed.

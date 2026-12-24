@@ -140,6 +140,36 @@ static void test_box() {
               sweep_misses_box(state, out_min, out_max), true);
 }
 
+/* The same sweep past one triangle; the words beside its corners are bits, not
+   coordinates. */
+static void test_triangle_box() {
+  SweepState state;
+  std::memset(&state, 0, sizeof state);
+  state.box_min = {-1.0f, -1.0f, -1.0f};
+  state.box_max = {11.0f, 6.0f, 1.0f};
+  state.radius = 1.0f;
+  state.slab_inverse[0] = 0.1f;
+  state.slab_inverse[1] = 0.2f;
+  const SweepTriangle on = {{4.0f, 2.0f, 0.0f}, 0xffffffffu,
+                            {5.0f, 2.0f, 0.0f}, 0x7f800000u,
+                            {4.0f, 3.0f, 0.0f}, 0xffffffffu};
+  expect_bool("a triangle on the line", sweep_misses_triangle(state, on),
+              false);
+  const SweepTriangle around = {{-50.0f, -50.0f, 0.0f}, 0u,
+                                {60.0f, -50.0f, 0.0f},  0u,
+                                {0.0f, 90.0f, 0.0f},    0u};
+  expect_bool("corners outside, the line inside",
+              sweep_misses_triangle(state, around), false);
+  const SweepTriangle off = {{8.0f, 0.0f, 0.0f}, 0u, {9.0f, 0.0f, 0.0f}, 0u,
+                             {9.0f, 1.0f, 0.0f}, 0u};
+  expect_bool("a triangle off the line", sweep_misses_triangle(state, off),
+              true);
+  const SweepTriangle above = {{4.0f, 2.0f, 2.0f}, 0u, {5.0f, 2.0f, 2.0f}, 0u,
+                               {4.0f, 3.0f, 1.5f}, 0u};
+  expect_bool("a triangle above the swept box",
+              sweep_misses_triangle(state, above), true);
+}
+
 static void test_child_order() {
   SweepState state;
   std::memset(&state, 0, sizeof state);
@@ -161,6 +191,7 @@ int main() {
   test_surface();
   test_unit_corners();
   test_box();
+  test_triangle_box();
   test_child_order();
   if (failures == 0) {
     puts("sweep_trace: all cases match");

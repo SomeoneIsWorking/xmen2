@@ -91,6 +91,12 @@ static_assert(sizeof(SweepTriangle) == 0x30);
 bool sweep_misses_box(const SweepState &state, const float min[3],
                       const float max[3]);
 
+/* Whether the sweep cannot reach the triangle, by the test its node's box had
+   to pass. The guest has no such test: it puts every triangle of a node it
+   reaches through 0x005fd7e0, where most of them are too far away. */
+bool sweep_misses_triangle(const SweepState &state,
+                           const SweepTriangle &triangle);
+
 /* The corners 0x005fd7e0 is given: the mesh triangle carried into unit space.
  */
 struct SweepCorners {

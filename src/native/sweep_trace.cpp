@@ -5,6 +5,7 @@
 #include "x87_exact.h"
 
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 
 /* Each product rounds before its sum, as on the x87; no fused multiply-add. */
@@ -268,6 +269,31 @@ bool sweep_misses_box(const SweepState &state, const float min[3],
     }
   }
   return false;
+}
+
+bool sweep_misses_triangle(const SweepState &state,
+                           const SweepTriangle &triangle) {
+  /* A corner and the word after it; the fourth lane is not looked at. */
+  using Row = float __attribute__((vector_size(16)));
+  const auto row = [](const SweepVec3 &corner) {
+    Row value;
+    std::memcpy(&value, &corner, sizeof value);
+    return value;
+  };
+  const Row a = row(triangle.a);
+  const Row b = row(triangle.b);
+  const Row c = row(triangle.c);
+  const Row low_ab = a < b ? a : b;
+  const Row high_ab = a > b ? a : b;
+  const Row low = low_ab < c ? low_ab : c;
+  const Row high = high_ab > c ? high_ab : c;
+  const auto outside = (high < row(state.box_min)) | (low > row(state.box_max));
+  if ((outside[0] | outside[1] | outside[2]) != 0) {
+    return true;
+  }
+  const float min[3] = {low[0], low[1], low[2]};
+  const float max[3] = {high[0], high[1], high[2]};
+  return sweep_misses_box(state, min, max);
 }
 
 float sweep_triangle_time(const SweepState &state, const SweepQuery &query,

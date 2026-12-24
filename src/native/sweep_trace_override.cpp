@@ -10,6 +10,10 @@
  * handler whether it counts, and shortens the sweep in the state both sides
  * share.
  *
+ * A triangle is held to its node's box test first (sweep_misses_triangle),
+ * which the guest does not do: in a recorded fight that settles nine of ten
+ * triangles before any is carried into the sphere's space.
+ *
  * THE CONTRACT is AL, ESP, the trace object, the sweep state and the handler
  * calls in the guest's order. The x87 condition codes, ECX, EDX and the rest
  * of EAX are scratch to every caller of a function that returns a bool.
@@ -217,8 +221,13 @@ private:
       if (!sweep_tests_surface(query_, triangle.surface)) {
         continue;
       }
+      const bool missed = sweep_misses_triangle(state_, triangle);
+      if (missed && !verifying()) {
+        continue;
+      }
       const SweepCorners corners = sweep_unit_corners(state_, triangle);
-      const float time = sweep_triangle_time(state_, query_, corners);
+      const float time =
+          missed ? 1.0f : sweep_triangle_time(state_, query_, corners);
       if (verifying()) {
         verify_.triangle(address, corners, time);
       }
