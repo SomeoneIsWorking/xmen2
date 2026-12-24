@@ -722,7 +722,7 @@ static void case_import_abi(void) {
     for (i = 0; i < 8; i++)
       gw32(dst + i * 4u, 0xBADF00Du);
     cpu_reset(&C);
-    d = call_import(imp_KERNEL32_MultiByteToWideChar, &C, args, 6);
+    call_import(imp_KERNEL32_MultiByteToWideChar, &C, args, 6);
     check("MB2WC convert -> count", C.reg[kX86pEax], 5u);
     check("  wide 'S'", *(volatile uint16_t *)guest_memory_pointer(dst),
           (uint16_t)'S');
@@ -894,13 +894,13 @@ static void case_setjmp_table(void) {
  * wholesale (issue #32): LoadLibraryA compared the caller's full path
  * "C:\...\dinput8.dll" against a bare module name and never matched, and even
  * a match would have found nothing, because GetProcAddress resolved only
- * symbols that appear in some mapped module's IMPORT table -- which a run-time
- * lookup never does.
- *
- * The negative is the point of the last check: a symbol this host does NOT
- * implement must still come back NULL, or "the module loaded" would mean
- * "every function in it exists".
+ * symbols in some mapped module's IMPORT table, never a run-time lookup's.
+ * A symbol this host does not implement must still come back NULL.
  */
+static void put_text(uint32_t guest, const char *text) {
+  memcpy(guest_memory_pointer(guest), text, strlen(text) + 1u);
+}
+
 static void guest_stdcall2_probe(CPU *C) {
   uint32_t a = RD32(C->reg[kX86pEsp] + 4u), b = RD32(C->reg[kX86pEsp] + 8u);
   C->reg[kX86pEax] = a ^ b;
@@ -912,7 +912,7 @@ static void case_runtime_module(void) {
   CPU C;
 
   x2_log_info("  run-time module lookup\n");
-  strcpy(guest_memory_as<char>(path), "C:\\Windows\\System32\\dinput8.dll");
+  put_text(path, "C:\\Windows\\System32\\dinput8.dll");
 
   cpu_reset(&C);
   C.reg[kX86pEsp] = SCRATCH + 0x200u;
@@ -922,7 +922,7 @@ static void case_runtime_module(void) {
   h = C.reg[kX86pEax];
   check("dinput8.dll loads by full path", h != 0u, 1u);
 
-  strcpy(guest_memory_as<char>(sym), "DirectInput8Create");
+  put_text(sym, "DirectInput8Create");
   cpu_reset(&C);
   C.reg[kX86pEsp] = SCRATCH + 0x200u;
   WR32(C.reg[kX86pEsp], 0);
@@ -934,7 +934,7 @@ static void case_runtime_module(void) {
   check("and to the address it was published at", p,
         x86_native_export_addr("DINPUT8.DLL", "DirectInput8Create"));
 
-  strcpy(guest_memory_as<char>(sym), "DirectInput8CreateNoSuchThing");
+  put_text(sym, "DirectInput8CreateNoSuchThing");
   cpu_reset(&C);
   C.reg[kX86pEsp] = SCRATCH + 0x200u;
   WR32(C.reg[kX86pEsp], 0);
@@ -946,7 +946,7 @@ static void case_runtime_module(void) {
   /* The title dynamically resolves TryEnterCriticalSection during startup.
    * It is implemented in kernel32.cpp but has no static import slot, so the
    * lookup must use the native runtime-export path used by DInput above. */
-  strcpy(guest_memory_as<char>(path), "KERNEL32.DLL");
+  put_text(path, "KERNEL32.DLL");
   cpu_reset(&C);
   C.reg[kX86pEsp] = SCRATCH + 0x200u;
   WR32(C.reg[kX86pEsp], 0);
@@ -955,7 +955,7 @@ static void case_runtime_module(void) {
   h = C.reg[kX86pEax];
   check("KERNEL32.DLL has a native system-module handle", h != 0u, 1u);
 
-  strcpy(guest_memory_as<char>(sym), "TryEnterCriticalSection");
+  put_text(sym, "TryEnterCriticalSection");
   cpu_reset(&C);
   C.reg[kX86pEsp] = SCRATCH + 0x200u;
   WR32(C.reg[kX86pEsp], 0);
@@ -1151,7 +1151,7 @@ static uint32_t rtti_typedesc(const char *name) {
   uint32_t t = guest_malloc(8u + (uint32_t)strlen(name) + 1u);
   WR32(t, 0);
   WR32(t + 4u, 0);
-  strcpy(guest_memory_as<char>(t + 8u), name);
+  put_text(t + 8u, name);
   return t;
 }
 
