@@ -6,11 +6,11 @@
 
 #include <stdint.h>
 
-/* The shadow tail of the fragment uniforms; layout matches d3d8_fixed.frag. */
+/* The fragment stage's second uniform block, the same for every receiver of a
+   frame; layout matches d3d8_fixed.frag's ShadowState. */
 typedef struct {
-  uint32_t enabled;
   float darkness;
-  uint32_t pad[2];
+  uint32_t pad[3];
   /* World position to camera view depth. */
   float depth_plane[4];
   /* xyz: the light's travel direction; w: one tile texel in tile UV. */
@@ -22,12 +22,12 @@ typedef struct {
   float view_projection[x2::gpu::GPU_SHADOW_CASCADES][16];
 } GpuShadowPixelBlock;
 
+/* What the frame's shadow receivers are drawn with. */
 typedef struct {
-  int enabled;
   /* Clip to world, for programmable receivers whose VS output is clip space. */
   float world_from_clip[16];
   GpuShadowPixelBlock pixel;
-} GpuShadowSample;
+} GpuShadowReceiver;
 
 struct SDL_GPUBuffer;
 struct SDL_GPUSampler;
@@ -40,10 +40,15 @@ void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
                        uint32_t first_index, struct SDL_GPUTexture *texture,
                        struct SDL_GPUSampler *sampler, uint32_t index_count);
 void gpu_shadow_frame_submit(void);
-int gpu_shadow_sample(const GpuDraw *draw, GpuShadowSample *sample);
+/* The frame's, or NULL when `draw` receives no shadow. */
+const GpuShadowReceiver *gpu_shadow_receiver(const GpuDraw *draw);
 #ifdef X2_WITH_SDL
 #include <SDL3/SDL.h>
 SDL_GPUTextureSamplerBinding gpu_shadow_binding(int enabled);
+/* Before each draw: the frame's command buffer holds `receiver`'s block, or
+   any block at all when it is NULL. */
+void gpu_shadow_push_receiver(SDL_GPUCommandBuffer *command,
+                              const GpuShadowReceiver *receiver);
 #endif
 void gpu_shadow_report(void);
 void gpu_shadow_shutdown(void);

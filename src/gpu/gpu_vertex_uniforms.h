@@ -17,10 +17,11 @@
 
 namespace x2::gpu {
 
-/* Fill the vertex uniforms from `d` and `shadow` and push them into slot 0,
-   and the program's blocks into slots 1 and 2 when `d` has one. */
+/* Fill the vertex uniforms from `d` and `shadow` (NULL: no receiver) and push
+   them into slot 0, and the program's blocks into slots 1 and 2 when `d` has
+   one. */
 void gpu_vertex_uniforms_push(SDL_GPUCommandBuffer *command, const GpuDraw *d,
-                              const GpuShadowSample *shadow);
+                              const GpuShadowReceiver *shadow);
 
 } // namespace x2::gpu
 #endif

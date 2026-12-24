@@ -6,7 +6,7 @@ symptom: On the HONOR phone the frame rate drops during fights; ordinary walking
 state_items: S010, S018
 tags: performance,android,combat
 created: 2026-12-22
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 0220 — Fights dip on the phone
@@ -144,3 +144,7 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   20.8-21.2 M instructions per idle frame before, 16.0 M after; 31.9-33.1 M per fight frame before
   this and the trails, 24.0 M after both. The graphics card's vertex work falls only by the tiles left
   out. Old and new passes over the same paused scenes differed in at most 25 pixels, by 2 of 255.
+- **The shadow constants** (`gpu_shadow.cpp`, `d3d8_fixed.frag`). Every shadow receiver's draw cleared a 452-byte
+  record, copied the frame's constants into it, copied 384 bytes of that into its own fragment block and pushed them,
+  though they are the same for the whole frame. They are a block of their own now, pushed once per frame: about 360
+  draws of a fight frame pushed 480 bytes of fragment constants each before and 112 after, and the two copies are gone.

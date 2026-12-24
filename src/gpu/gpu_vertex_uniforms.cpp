@@ -70,7 +70,7 @@ static VertexUniforms g_vu;
 namespace x2::gpu {
 
 void gpu_vertex_uniforms_push(SDL_GPUCommandBuffer *command, const GpuDraw *d,
-                              const GpuShadowSample *shadow) {
+                              const GpuShadowReceiver *shadow) {
   memcpy(g_vu.mvp, d->mvp, sizeof g_vu.mvp);
   g_vu.viewport[0] = 0.0f;
   g_vu.viewport[1] = 0.0f;
@@ -117,7 +117,7 @@ void gpu_vertex_uniforms_push(SDL_GPUCommandBuffer *command, const GpuDraw *d,
   } else {
     g_vu.nlights = 0;
   }
-  if (shadow->enabled) {
+  if (shadow) {
     memcpy(g_vu.shadow_unproject, shadow->world_from_clip,
            sizeof g_vu.shadow_unproject);
     g_vu.shadow_enabled = 1;

@@ -504,7 +504,8 @@ typedef struct {
   uint32_t stage1_color_arg1, stage1_color_arg2;
   uint32_t stage1_alpha_op, stage1_alpha_arg1, stage1_alpha_arg2;
   uint32_t stage1_pad;
-  GpuShadowPixelBlock shadow;
+  uint32_t shadow_enabled;
+  uint32_t shadow_pad[3];
 } PixelUniforms;
 
 /* GpuTexArg -> the shader's 0 diffuse / 1 texture / 2 factor, with
@@ -553,9 +554,8 @@ int gpu_draw(const GpuDraw *d) {
   x2::gpu::PipeKey key;
   SDL_GPUGraphicsPipeline *pipe;
   SDL_GPUBufferBinding vb, ib;
-  SDL_GPUTextureSamplerBinding tsb;
   PixelUniforms pu;
-  GpuShadowSample shadow;
+  const GpuShadowReceiver *shadow;
   Res *vres, *ires = NULL, *tres = NULL, *tres1 = NULL, *cres = NULL;
   SDL_GPUSampler *smp, *smp1;
   unsigned long long t0 = x2::gpu::gpu_host_timer_ns();
@@ -768,7 +768,7 @@ int gpu_draw(const GpuDraw *d) {
   if (!ires || (uint64_t)(d->first_index + n) * isz <= ires->bytes)
     gpu_shadow_record(d, vres->buf, vres->serial, ires ? ires->buf : NULL,
                       chunk_first_index, tres->tex, smp, n);
-  gpu_shadow_sample(d, &shadow);
+  shadow = gpu_shadow_receiver(d);
 
   gpu_pass_begin();
   if (!g_pass)
@@ -784,7 +784,7 @@ int gpu_draw(const GpuDraw *d) {
     SDL_BindGPUVertexBuffers(g_pass, 0, &vb, 1);
   }
 
-  x2::gpu::gpu_vertex_uniforms_push(g_cmd, d, &shadow);
+  x2::gpu::gpu_vertex_uniforms_push(g_cmd, d, shadow);
 
   memset(&pu, 0, sizeof pu);
   pu.texture_op = (uint32_t)d->texop;
@@ -811,9 +811,9 @@ int gpu_draw(const GpuDraw *d) {
       d->alpha_op1 ? (uint32_t)d->alpha_op1 : (uint32_t)d->texop1;
   pu.stage1_alpha_arg1 = arg_of(d->alpha_arg1_1, 1u);
   pu.stage1_alpha_arg2 = arg_of(d->alpha_arg2_1, 3u);
-  if (shadow.enabled)
-    pu.shadow = shadow.pixel;
+  pu.shadow_enabled = shadow != NULL;
   SDL_PushGPUFragmentUniformData(g_cmd, 0, &pu, sizeof pu);
+  gpu_shadow_push_receiver(g_cmd, shadow);
 
   /* The sampler is bound even when the draw is untextured: the fragment
      shader declares one, so an unbound sampler is a validation error and,
@@ -827,7 +827,7 @@ int gpu_draw(const GpuDraw *d) {
     tsb2[1].sampler = smp;
     tsb2[2].texture = tres1->tex;
     tsb2[2].sampler = smp1;
-    tsb2[3] = gpu_shadow_binding(shadow.enabled);
+    tsb2[3] = gpu_shadow_binding(shadow != NULL);
     const void *const pairs[2 * x2::gpu::kGpuPassFragmentSamplers] = {
         tsb2[0].texture, tsb2[0].sampler, tsb2[1].texture, tsb2[1].sampler,
         tsb2[2].texture, tsb2[2].sampler, tsb2[3].texture, tsb2[3].sampler};
@@ -837,7 +837,6 @@ int gpu_draw(const GpuDraw *d) {
       SDL_BindGPUFragmentSamplers(g_pass, 0, tsb2,
                                   x2::gpu::kGpuPassFragmentSamplers);
   }
-  (void)tsb;
 
   if (ires) {
     /*

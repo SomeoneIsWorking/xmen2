@@ -55,14 +55,18 @@ layout(set = 3, binding = 0) uniform PixelState {
     uint  stage1_alpha_op, stage1_alpha_arg1, stage1_alpha_arg2;
     uint  stage1_pad;
     uint  shadow_enabled;
+} fs;
+
+/* The same for every shadow receiver of a frame, so pushed once per frame. */
+layout(set = 3, binding = 1) uniform ShadowState {
     float shadow_darkness;
-    uint  shadow_pad0, shadow_pad1;
+    uint  shadow_pad0, shadow_pad1, shadow_pad2;
     vec4  shadow_depth_plane;   /* world position -> camera view depth */
     vec4  shadow_light;         /* xyz travel direction, w one tile texel in UV */
     vec4  shadow_step;          /* filter tap spacing per cascade, tile UV */
     vec4  shadow_cascade[4];    /* split far, blend start, depth bias, normal offset */
     mat4  shadow_vp[4];         /* world -> each cascade's light clip box */
-} fs;
+} sh;
 
 /* One cascade's filtered visibility: a 3x3 grid of hardware-compared bilinear
  * taps inside the cascade's tile of the atlas. 1 = lit, 0 = fully shadowed;
@@ -70,17 +74,17 @@ layout(set = 3, binding = 0) uniform PixelState {
 float cascade_visibility(int c, vec3 world, vec3 normal, float facing,
                          out float known)
 {
-    vec4 params = fs.shadow_cascade[c];
+    vec4 params = sh.shadow_cascade[c];
     vec3 offset_world = world + normal * (params.w * (1.0 - facing));
-    vec3 s = (fs.shadow_vp[c] * vec4(offset_world, 1.0)).xyz;
+    vec3 s = (sh.shadow_vp[c] * vec4(offset_world, 1.0)).xyz;
     vec2 uv = vec2(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5);
     known = 0.0;
     if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0
         || s.z <= 0.0 || s.z >= 1.0)
         return 1.0;
     known = 1.0;
-    float texel = fs.shadow_light.w;
-    float step_uv = fs.shadow_step[c];
+    float texel = sh.shadow_light.w;
+    float step_uv = sh.shadow_step[c];
     vec2 tile = vec2(float(c & 1), float(c >> 1));
     float lit = 0.0;
     for (int y = -1; y <= 1; y++)
@@ -99,20 +103,20 @@ float shadow_visibility()
 {
     if (fs.shadow_enabled == 0u || v_shadow.w <= 0.0) return 1.0;
     vec3 world = v_shadow.xyz;
-    float depth = dot(vec4(world, 1.0), fs.shadow_depth_plane);
+    float depth = dot(vec4(world, 1.0), sh.shadow_depth_plane);
     int c = 0;
-    while (c < 4 && depth >= fs.shadow_cascade[c].x) c++;
+    while (c < 4 && depth >= sh.shadow_cascade[c].x) c++;
     if (c == 4) return 1.0;
 
     float normal_length = length(v_shadow_normal);
     vec3 normal = normal_length > 1e-4 ? v_shadow_normal / normal_length
                                        : vec3(0.0);
-    float facing = clamp(dot(normal, -fs.shadow_light.xyz), 0.0, 1.0);
+    float facing = clamp(dot(normal, -sh.shadow_light.xyz), 0.0, 1.0);
 
     float known;
     float visibility = cascade_visibility(c, world, normal, facing, known);
-    float band = fs.shadow_cascade[c].x - fs.shadow_cascade[c].y;
-    float blend = clamp((depth - fs.shadow_cascade[c].y) / band, 0.0, 1.0);
+    float band = sh.shadow_cascade[c].x - sh.shadow_cascade[c].y;
+    float blend = clamp((depth - sh.shadow_cascade[c].y) / band, 0.0, 1.0);
     if (blend > 0.0) {
         /* The last cascade fades to unshadowed instead of cutting off. */
         float next_visibility = 1.0;
@@ -122,7 +126,7 @@ float shadow_visibility()
                                                  next_known);
         visibility = mix(visibility, next_visibility, blend * next_known);
     }
-    return 1.0 - fs.shadow_darkness * (1.0 - visibility);
+    return 1.0 - sh.shadow_darkness * (1.0 - visibility);
 }
 
 vec4 combiner_arg(uint which, vec4 diffuse, vec4 current, vec4 texel)

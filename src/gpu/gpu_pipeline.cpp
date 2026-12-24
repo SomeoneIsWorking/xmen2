@@ -84,7 +84,7 @@ int shaders_ready(void) {
                         shader that binds more than it declared is a
                         validation error that, without a layer loaded, is
                         simply undefined texels. */
-                     SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 1);
+                     SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 2);
   return g_vs && g_fs;
 }
 

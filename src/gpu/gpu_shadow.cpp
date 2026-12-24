@@ -31,10 +31,8 @@ void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
   (void)index_count;
 }
 void gpu_shadow_frame_submit(void) {}
-int gpu_shadow_sample(const GpuDraw *draw, GpuShadowSample *sample) {
-  (void)draw;
-  memset(sample, 0, sizeof *sample);
-  return 0;
+const GpuShadowReceiver *gpu_shadow_receiver(const GpuDraw *) {
+  return nullptr;
 }
 void gpu_shadow_report(void) {}
 void gpu_shadow_shutdown(void) {}
@@ -108,7 +106,11 @@ static ShadowPipe g_pipelines[48];
 static unsigned g_pipeline_count;
 static unsigned long g_frames, g_frames_with_light, g_frames_submitted;
 static x2::gpu::GpuShadowFramePolicy g_last_policy;
-static GpuShadowSample g_frame_sample;
+static GpuShadowReceiver g_frame_receiver;
+/* The frame command buffer (gpu_frame_epoch) that has a block pushed, and
+   whether it is g_frame_receiver's. */
+static uint64_t g_pushed_epoch;
+static bool g_pushed_receiver;
 static unsigned long g_casters, g_receivers, g_programmable_casters;
 static unsigned long g_programmable_receivers, g_resource_failures;
 static unsigned long g_tile_draws, g_tiles_missed;
@@ -354,8 +356,8 @@ static int begin_pass(void) {
 }
 
 /* The receiver-side constants of the frame, built once per frame policy. */
-static void build_frame_sample(void) {
-  GpuShadowSample *sample = &g_frame_sample;
+static void build_frame_receiver(void) {
+  GpuShadowReceiver *sample = &g_frame_receiver;
   GpuShadowPixelBlock *pixel = &sample->pixel;
   unsigned i;
   memset(sample, 0, sizeof *sample);
@@ -377,8 +379,6 @@ static void build_frame_sample(void) {
            sizeof pixel->view_projection[i]);
   }
   pixel->darkness = SHADOW_DARKNESS;
-  pixel->enabled = 1;
-  sample->enabled = 1;
 }
 
 void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
@@ -401,7 +401,7 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
     g_frame_policy_valid = 1;
     g_frames_with_light++;
     g_last_policy = g_frame_policy;
-    build_frame_sample();
+    build_frame_receiver();
   }
   if (!(roles & x2::gpu::GPU_SHADOW_CASTER) || !g_frame_policy_valid)
     return;
@@ -495,16 +495,28 @@ void gpu_shadow_frame_submit(void) {
   g_shadow_command = NULL;
 }
 
-int gpu_shadow_sample(const GpuDraw *draw, GpuShadowSample *sample) {
-  memset(sample, 0, sizeof *sample);
+const GpuShadowReceiver *gpu_shadow_receiver(const GpuDraw *draw) {
   if (!g_enabled || !g_frame_policy_valid || !g_shadow_pass ||
       !(x2::gpu::gpu_shadow_draw_roles(draw) & x2::gpu::GPU_SHADOW_RECEIVER))
-    return 0;
-  *sample = g_frame_sample;
+    return nullptr;
   g_receivers++;
   if (draw->programmable)
     g_programmable_receivers++;
-  return 1;
+  return &g_frame_receiver;
+}
+
+void gpu_shadow_push_receiver(SDL_GPUCommandBuffer *command,
+                              const GpuShadowReceiver *receiver) {
+  static const GpuShadowPixelBlock kNone{};
+  const bool fresh = g_pushed_epoch != gpu_frame_epoch();
+  if (!fresh && (receiver == nullptr || g_pushed_receiver)) {
+    return;
+  }
+  g_pushed_epoch = gpu_frame_epoch();
+  g_pushed_receiver = receiver != nullptr;
+  SDL_PushGPUFragmentUniformData(
+      command, 1, receiver != nullptr ? &receiver->pixel : &kNone,
+      sizeof kNone);
 }
 
 SDL_GPUTextureSamplerBinding gpu_shadow_binding(int enabled) {
