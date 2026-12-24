@@ -33,7 +33,7 @@ static void check_hud_configuration(const char *path) {
 
   /* Saving an invalid edit preserves the previous persistent selection. */
   settings = original;
-  settings.hud.layout = (X2HudLayout)-1;
+  memset(&settings.hud.layout, 0xFF, sizeof settings.hud.layout);
   CHECK(!settings_save(&settings, path, why, sizeof why));
   CHECK(settings_load(&loaded, path, why, sizeof why));
   CHECK(memcmp(&original, &loaded, sizeof original) == 0);
