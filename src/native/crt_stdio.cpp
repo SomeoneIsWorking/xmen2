@@ -129,7 +129,7 @@ void imp_MSVCR71_fclose(CPU *C) {
     ret_c(C, 0);
     return;
   }
-  int rc = fclose(f);
+  int rc = x2::native::host_fclose(f);
   g_files[h - 1] = NULL;
   ret_c(C, (uint32_t)rc);
 }

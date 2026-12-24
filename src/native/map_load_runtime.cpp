@@ -2,6 +2,7 @@
 #include "guest_body.h"
 #include "lan_session.h"
 #include "load_screen.h"
+#include "map_path.hpp"
 #include "save_trace_runtime.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -13,7 +14,7 @@ namespace {
 void map_load_override_00484ce0(CPU *C) {
   const uint32_t map = C->reg[kX86pEcx];
 
-  load_screen_level_begin();
+  load_screen_level_begin(map_path(map).c_str());
   x86_guest_body(C, "XMen2.exe", 0x00484ce0u);
   load_screen_level_end();
   const int succeeded = (C->reg[kX86pEax] & 0xffu) != 0u;

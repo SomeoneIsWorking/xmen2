@@ -245,6 +245,8 @@ add_library(x2_runtime_services STATIC
     src/diagnostics/run_log.cpp
     src/native/host_dir_cache.cpp
     src/native/host_files.cpp
+    src/native/package_files.cpp
+    src/native/read_ahead_tree.cpp
     src/native/x2_log.cpp)
 set_target_properties(x2_runtime_services PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(x2_runtime_services PUBLIC src/config src/diagnostics
@@ -1293,6 +1295,10 @@ add_test(NAME platform_mman COMMAND test_platform_mman)
 # The granule seam redirects the libc calls platform_mman.h makes inline on
 # POSIX; Windows makes them out of line in x2_platform (test_platform_mman).
 if(NOT WIN32)
+    add_executable(test_read_ahead_tree tests/test_read_ahead_tree.cpp)
+    target_include_directories(test_read_ahead_tree PRIVATE src/native)
+    target_link_libraries(test_read_ahead_tree PRIVATE x2_runtime_services)
+    add_test(NAME read_ahead_tree COMMAND test_read_ahead_tree)
     add_library(guest_memory_test_impl OBJECT src/native/guest_memory.cpp
                 src/native/guest_memory_arena.cpp)
     target_compile_definitions(guest_memory_test_impl PRIVATE

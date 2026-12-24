@@ -31,6 +31,24 @@ public:
  * and drops every cached directory listing. */
 void host_files_mount(const char *root, std::unique_ptr<HostFileTree> tree);
 
+/* A load of the game's by its name, for the tree to ask ahead for what the last
+   one of that name opened (read_ahead_tree.h). The records are kept in
+   `directory`, the host's own. Without a tree these do nothing. */
+void host_files_keep_records_in(const char *directory);
+void host_files_load_begin(const char *name);
+void host_files_load_end(void);
+
+/* What the mounted tree has cost its callers so far; all 0 without one. */
+struct HostTreeCost {
+  unsigned opens = 0;
+  double open_seconds = 0.0;
+  unsigned listings = 0;
+  size_t listed_names = 0;
+  double list_seconds = 0.0;
+  double stat_seconds = 0.0;
+};
+HostTreeCost host_files_tree_cost(void);
+
 int host_open(const char *path, int flags, int mode);
 int host_stat(const char *path, struct stat *out);
 #if !defined(_WIN32)
@@ -39,6 +57,9 @@ int host_stat(const char *path, struct stat *out);
 int host_lstat(const char *path, struct stat *out);
 #endif
 FILE *host_fopen(const char *path, const char *mode);
+/* Closes what host_fopen opened. A file of the tree closed so is quick to open
+   again during a load. */
+int host_fclose(FILE *file);
 int host_mkdir(const char *path, int mode);
 int host_unlink(const char *path);
 int host_rmdir(const char *path);

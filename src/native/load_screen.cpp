@@ -1,6 +1,7 @@
 #include "load_screen.h"
 
 #include "gpu_device.h"
+#include "host_files.h"
 #include "load_progress.h"
 #include "settings_store.h"
 #include "x2_log.h"
@@ -34,6 +35,12 @@ double now() {
 
 } // namespace
 
+void load_screen_start_begin(const char *config_directory) {
+  host_files_keep_records_in(
+      (std::string(config_directory) + "/loads").c_str());
+  host_files_load_begin("start");
+}
+
 void load_screen_frame_presented(void) {
   presented_at = now();
   if (presented_any)
@@ -44,16 +51,24 @@ void load_screen_frame_presented(void) {
     progress.begin(LoadProgress::Kind::Start, presented_at);
 }
 
-void load_screen_level_begin(void) {
+void load_screen_level_begin(const char *map) {
+  host_files_load_begin(map);
   progress.begin(LoadProgress::Kind::Level, now());
 }
 
 void load_screen_level_end(void) {
+  const HostTreeCost cost = host_files_tree_cost();
+  host_files_load_end();
   if (!progress.running())
     return;
   x2_log_info("loading: %u file(s) in %.1f s, %u picture(s) with the bar.\n",
               progress.files(), progress.seconds(now()), bars_presented);
   bars_presented = 0;
+  if (cost.opens)
+    x2_log_info("loading: the game folder so far: %u open(s) in %.1f s, %u "
+                "listing(s) of %zu name(s) in %.1f s, looking up in %.1f s.\n",
+                cost.opens, cost.open_seconds, cost.listings, cost.listed_names,
+                cost.list_seconds, cost.stat_seconds);
   progress.end();
 }
 

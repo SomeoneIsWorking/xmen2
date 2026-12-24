@@ -46,6 +46,7 @@
 #include "input_record.h"
 #include "install_setup.h"
 #include "live_session.h"
+#include "load_screen.h"
 #include "macos_bundle.h"
 #include "pe_map.h"
 #include "platform_mman.h"
@@ -1511,6 +1512,7 @@ int main(int argc, char **argv) {
   if (!x2::native::user_data_follow_launcher())
     return 2;
   x2::diagnostics::Startup::begin(x2::config::config_directory());
+  x2::native::load_screen_start_begin(x2::config::config_directory());
   if (!x2::native::sdl_host_setup(options.window))
     return 1;
   /* Runtime CVars (engine selection, JIT knobs): compiled default < the
@@ -1520,10 +1522,8 @@ int main(int argc, char **argv) {
   /* setjmp/longjmp crosses live guest-call frames. How many times
      it actually resumed is the difference between the mechanism working and
      the run merely getting further. */
-  {
-    extern void x86_setjmp_report(void);
-    atexit(x86_setjmp_report);
-  }
+  extern void x86_setjmp_report(void);
+  atexit(x86_setjmp_report);
   {
     int r = x2::native::install_setup_resolve_env(
         options.appimage && options.product, options.install_dir,

@@ -1,4 +1,5 @@
 #include "lan_coordinator.hpp"
+#include "map_path.hpp"
 
 #include "../config/settings_store.h"
 #include "../net/lan_access.hpp"
@@ -20,9 +21,6 @@ namespace {
 
 namespace presence = net::presence;
 
-/* The map path FUN_00484ce0 compares ("act2/savage/savage1"). */
-inline constexpr uint32_t kMapPath = 0x1e0u;
-inline constexpr size_t kMapPathLimit = 128u;
 /* The retail session seats four. */
 inline constexpr uint8_t kMaxPlayers = 4u;
 /* A request is a datagram; repeat it until the host's lobby is heard. */
@@ -70,7 +68,7 @@ Coordinator::Coordinator()
 
 void Coordinator::map_loaded(uint32_t map, bool succeeded) {
   if (succeeded && map) {
-    map_ = std::string(guest::guest_string(map + kMapPath, kMapPathLimit));
+    map_ = native::map_path(map);
     in_campaign_ = presence::is_campaign_map(map_);
     playing_ = !presence::is_front_end_map(map_);
   }

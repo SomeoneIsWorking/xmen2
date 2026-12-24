@@ -4,11 +4,14 @@
 
 #include "platform_dirent.h"
 #include "platform_posix.h"
+#include "read_ahead_tree.h"
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <fcntl.h>
+#include <mutex>
 #include <string_view>
 #include <utility>
 
@@ -30,13 +33,13 @@ public:
     while (root_.size() > 1 && root_.back() == '/') {
       root_.pop_back();
     }
-    tree_ = std::move(tree);
+    tree_ = tree ? std::make_unique<ReadAheadTree>(std::move(tree)) : nullptr;
   }
 
   /* The tree holding `path` and its normalized path relative to the root, or
    * nullptr. "." and ".." resolve as POSIX does; ".." at the root stays there.
    */
-  HostFileTree *find(const char *path, std::string &relative) const {
+  ReadAheadTree *find(const char *path, std::string &relative) const {
     if (!tree_ || !path) {
       return nullptr;
     }
@@ -69,12 +72,63 @@ public:
     return tree_.get();
   }
 
+  ReadAheadTree *mounted() const { return tree_.get(); }
+
 private:
   std::string root_;
-  std::unique_ptr<HostFileTree> tree_;
+  std::unique_ptr<ReadAheadTree> tree_;
 };
 
 Mounts g_mounts;
+
+/* The guest's loader and a movie's reader can both be in the tree. */
+std::mutex g_cost_lock;
+HostTreeCost g_cost;
+
+/* Adds the time until it goes out of scope to one of the cost's seconds. */
+class Timed {
+public:
+  explicit Timed(double HostTreeCost::*seconds) : seconds_(seconds) {}
+  ~Timed() {
+    const std::chrono::duration<double> spent =
+        std::chrono::steady_clock::now() - began_;
+    const std::lock_guard<std::mutex> hold(g_cost_lock);
+    g_cost.*seconds_ += spent.count();
+  }
+  Timed(const Timed &) = delete;
+  Timed &operator=(const Timed &) = delete;
+
+private:
+  double HostTreeCost::*seconds_;
+  std::chrono::steady_clock::time_point began_ =
+      std::chrono::steady_clock::now();
+};
+
+int tree_open(ReadAheadTree &tree, const std::string &relative, int flags,
+              bool keep) {
+  const Timed timed(&HostTreeCost::open_seconds);
+  const int result =
+      keep ? tree.open_kept(relative, flags) : tree.open(relative, flags);
+  const std::lock_guard<std::mutex> hold(g_cost_lock);
+  g_cost.opens++;
+  return result;
+}
+
+int tree_stat(HostFileTree &tree, const std::string &relative,
+              struct stat *out) {
+  const Timed timed(&HostTreeCost::stat_seconds);
+  return tree.stat(relative, out);
+}
+
+int tree_list(HostFileTree &tree, const std::string &relative,
+              std::vector<std::string> &names) {
+  const Timed timed(&HostTreeCost::list_seconds);
+  const int result = tree.list(relative, names);
+  const std::lock_guard<std::mutex> hold(g_cost_lock);
+  g_cost.listings++;
+  g_cost.listed_names += names.size();
+  return result;
+}
 
 int answer(int result) {
   if (result >= 0) {
@@ -124,21 +178,41 @@ void host_files_mount(const char *root, std::unique_ptr<HostFileTree> tree) {
   host_dir_clear();
 }
 
+HostTreeCost host_files_tree_cost(void) {
+  const std::lock_guard<std::mutex> hold(g_cost_lock);
+  return g_cost;
+}
+
+void host_files_keep_records_in(const char *directory) {
+  if (ReadAheadTree *tree = g_mounts.mounted())
+    tree->keep_records_in(directory);
+}
+
+void host_files_load_begin(const char *name) {
+  if (ReadAheadTree *tree = g_mounts.mounted())
+    tree->load_begin(name);
+}
+
+void host_files_load_end(void) {
+  if (ReadAheadTree *tree = g_mounts.mounted())
+    tree->load_end();
+}
+
 int host_open(const char *path, int flags, int mode) {
 #if defined(_WIN32)
   flags |= _O_BINARY;
 #endif
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
-    return answer(tree->open(relative, flags));
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
+    return answer(tree_open(*tree, relative, flags, false));
   }
   return open(path, flags, mode);
 }
 
 int host_stat(const char *path, struct stat *out) {
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
-    return answer(tree->stat(relative, out));
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
+    return answer(tree_stat(*tree, relative, out));
   }
   return stat(path, out);
 }
@@ -146,8 +220,8 @@ int host_stat(const char *path, struct stat *out) {
 #if !defined(_WIN32)
 int host_lstat(const char *path, struct stat *out) {
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
-    return answer(tree->stat(relative, out));
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
+    return answer(tree_stat(*tree, relative, out));
   }
   return lstat(path, out);
 }
@@ -155,7 +229,7 @@ int host_lstat(const char *path, struct stat *out) {
 
 FILE *host_fopen(const char *path, const char *mode) {
   std::string relative;
-  HostFileTree *tree = g_mounts.find(path, relative);
+  ReadAheadTree *tree = g_mounts.find(path, relative);
   if (!tree) {
     return fopen(path, mode);
   }
@@ -164,7 +238,7 @@ FILE *host_fopen(const char *path, const char *mode) {
     errno = EINVAL;
     return nullptr;
   }
-  const int descriptor = answer(tree->open(relative, flags));
+  const int descriptor = answer(tree_open(*tree, relative, flags, true));
   if (descriptor < 0) {
     return nullptr;
   }
@@ -177,9 +251,18 @@ FILE *host_fopen(const char *path, const char *mode) {
   return file;
 }
 
+int host_fclose(FILE *file) {
+  ReadAheadTree *tree = g_mounts.mounted();
+  const std::string kept = tree ? tree->closing(fileno(file)) : std::string();
+  const int result = fclose(file);
+  if (tree)
+    tree->closed(kept);
+  return result;
+}
+
 int host_mkdir(const char *path, int mode) {
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
     return answer(tree->make_directory(relative));
   }
   return mkdir(path, mode);
@@ -187,7 +270,7 @@ int host_mkdir(const char *path, int mode) {
 
 int host_unlink(const char *path) {
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
     return answer(tree->remove(relative, false));
   }
   return unlink(path);
@@ -195,7 +278,7 @@ int host_unlink(const char *path) {
 
 int host_rmdir(const char *path) {
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
     return answer(tree->remove(relative, true));
   }
   return rmdir(path);
@@ -204,8 +287,8 @@ int host_rmdir(const char *path) {
 int host_replace(const char *from, const char *to) {
   std::string relative_from;
   std::string relative_to;
-  HostFileTree *source = g_mounts.find(from, relative_from);
-  HostFileTree *target = g_mounts.find(to, relative_to);
+  ReadAheadTree *source = g_mounts.find(from, relative_from);
+  ReadAheadTree *target = g_mounts.find(to, relative_to);
   if (source != target) {
     errno = EXDEV;
     return -1;
@@ -239,8 +322,8 @@ int host_sync_directory(const char *path) {
 HostDirectory *host_opendir(const char *path) {
   auto directory = std::make_unique<HostDirectory>();
   std::string relative;
-  if (HostFileTree *tree = g_mounts.find(path, relative)) {
-    if (answer(tree->list(relative, directory->names)) < 0) {
+  if (ReadAheadTree *tree = g_mounts.find(path, relative)) {
+    if (answer(tree_list(*tree, relative, directory->names)) < 0) {
       return nullptr;
     }
   } else {
