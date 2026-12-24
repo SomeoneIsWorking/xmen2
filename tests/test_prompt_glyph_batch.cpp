@@ -1,5 +1,6 @@
 /* The shipping Alchemy draw override, with its collaborators observed and
    the real prompt-quad store underneath it. */
+#include "d3d8_before_draw.h"
 #include "prompt_glyph_batch.h"
 #include "prompt_glyph_quads.h"
 #include "ui_transform.h"
@@ -14,7 +15,7 @@ int native_stubs_registered(const char *module, uint32_t linked_ep);
 static int failures;
 static int transform_ok = 1;
 static int gpu_ok = 1;
-static int super_runs_finalizer = 1;
+static int super_draws = 1;
 static int primitives_readable = 1;
 static uint32_t draw_primitives;
 static unsigned transform_calls, gpu_calls, super_calls;
@@ -73,13 +74,11 @@ int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
 
 static void guest_body_100352d0(CPU *C) {
   super_calls++;
-  if (super_runs_finalizer)
-    x2::native::prompt_glyph_batch_update_context_state(C);
-  note('D'); /* The original body submits to D3D after its finalizer. */
-}
-
-static void guest_body_10034e60(CPU *C) {
-  note('U');
+  note('U'); /* The original body finalizes its state, then submits to D3D. */
+  if (super_draws) {
+    x2::d3d8::run_before_next_draw();
+    note('D');
+  }
   /* ECX is caller-saved. The wrapper must retain the visual-context key it
      received rather than asking the transformed CPU state after super. */
   C->reg[kX86pEcx] = 0xeeeeeeeeu;
@@ -129,7 +128,7 @@ static void reset_case(uint32_t primitives) {
   primitives_readable = 1;
   transform_ok = 1;
   gpu_ok = 1;
-  super_runs_finalizer = 1;
+  super_draws = 1;
   transform_calls = gpu_calls = super_calls = 0;
   gpu_count = 0;
   gpu_first_codepoint = 0;
@@ -146,8 +145,6 @@ int main(void) {
 
   check(native_stubs_registered("libIGGfx.dll", 0x100352d0u),
         "the override registers the RE'd Alchemy drawNonIndexed entry");
-  check(native_stubs_registered("libIGGfx.dll", 0x10034e60u),
-        "the override registers Alchemy's context-state finalizer");
 
   reset_case(0);
   draw(glyph(0), 3u, &cpu);
@@ -169,7 +166,7 @@ int main(void) {
   check(gpu_count == 4u && gpu_first_codepoint == 0x90u,
         "the draw takes exactly the quads in the vertex range it submits");
   check(transform_context == CONTEXT,
-        "the matrix lookup stays keyed to the finalizer's input context");
+        "the matrix lookup stays keyed to the batch's own context");
   check(pending() == 3u, "the other elements wait for their own draws");
 
   gpu_calls = 0;
@@ -249,18 +246,17 @@ int main(void) {
 
   reset_case(0);
   put(ARRAY_TEXT, glyph(0), 3u, 0x81u);
-  cpu.reg[kX86pEcx] = CONTEXT;
-  x2::native::prompt_glyph_batch_update_context_state(&cpu);
-  check(!strcmp(events, "U") && transform_calls == 0 && gpu_calls == 0 &&
-            pending() == 3u,
-        "the finalizer alone never mistakes an indexed draw for text");
+  x2::d3d8::run_before_next_draw();
+  check(!strcmp(events, "") && gpu_calls == 0 && pending() == 3u,
+        "a draw outside a text batch never takes a prompt");
 
   reset_case(0);
   put(ARRAY_TEXT, glyph(0), 3u, 0x81u);
-  super_runs_finalizer = 0;
+  super_draws = 0;
   draw(glyph(0), 9u, &cpu);
-  check(!strcmp(events, "D") && gpu_calls == 0,
-        "a draw that never finalized places nothing");
+  x2::d3d8::run_before_next_draw();
+  check(!strcmp(events, "U") && gpu_calls == 0 && pending() == 3u,
+        "a batch that submits nothing leaves nothing to the next draw");
 
   x2::native::prompt_quads_reset();
   check(pending() == 0u, "a new frame drops every undrawn quad");
@@ -300,10 +296,6 @@ int guest_memory_try_read(uint32_t address, void *destination, size_t size) {
 void x86_guest_body(CPU *C, const char *module, uint32_t linked_ep) {
   if (linked_ep == 0x100352d0u && !strcmp(module, "libIGGfx.dll")) {
     guest_body_100352d0(C);
-    return;
-  }
-  if (linked_ep == 0x10034e60u && !strcmp(module, "libIGGfx.dll")) {
-    guest_body_10034e60(C);
     return;
   }
   fprintf(stderr,

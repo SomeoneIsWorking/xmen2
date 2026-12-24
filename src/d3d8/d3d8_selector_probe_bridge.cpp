@@ -1,3 +1,4 @@
+#include "d3d8_before_draw.h"
 #include "d3d8_selector_probe.h"
 
 #include "gpu_device.h"
@@ -426,6 +427,7 @@ int d3d8_build_draw(const D3D8State *state, const D3D8DrawRequest *request,
   x2::d3d8::D3D8SelectorProbeTicket ticket;
   int accepted;
 
+  x2::d3d8::run_before_next_draw();
   x2::d3d8::d3d8_selector_probe_build_request(state, request,
                                               gpu_frames_presented(), &ticket);
   accepted = d3d8_build_draw_impl(state, request, draw);

@@ -193,3 +193,7 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   nested run and came back. For a world matrix that function only hands back the address it was given, so the port
   answers it where it is called, copy included: about 260,000 instructions per fight frame went on the round trips
   before, none now. Projection and view matrices, a few per frame, still run the game's function.
+- **Button pictures in text, on every draw** (`prompt_glyph_batch.cpp`, `d3d8_before_draw.h`). The port stepped into
+  the function that settles the drawing state before each draw, to put the pictures in at the right moment. It ran for
+  every draw, about 215,000 instructions per fight frame, though only some text draws carry a picture. Now a
+  text draw with pictures waiting asks for them to be drawn just before it reaches Direct3D, and no other draw is touched.

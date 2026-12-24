@@ -1227,7 +1227,7 @@ add_executable(test_prompt_glyph_batch tests/test_prompt_glyph_batch.cpp
                src/native/prompt_glyph_batch.cpp src/native/prompt_glyph_quads.cpp
                tests/native_stubs.cpp)
 target_include_directories(test_prompt_glyph_batch
-                           PRIVATE src/runtime/x86_abi src/native src/gpu)
+                           PRIVATE src/runtime/x86_abi src/native src/gpu src/d3d8)
 add_test(NAME prompt_glyph_batch COMMAND test_prompt_glyph_batch)
 
 add_executable(test_ui_transform tests/test_ui_transform.cpp
