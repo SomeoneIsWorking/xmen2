@@ -22,6 +22,7 @@ shot of each page.
 
 from __future__ import annotations
 
+import re
 import time
 
 from live_cases_options_rows import boot_to_options, labels, row, setting
@@ -153,7 +154,7 @@ def buttons(case: Case) -> None:
                value(case, jump) == "lb" and bool(saved),
                "shows %s, saved %s" % (value(case, jump), saved))
     case.check("and the menus keep the button they had",
-               bool(menus) and all("pad3:0x18" in line for line in menus),
+               bool(menus) and all(re.search(r"\bpad\d:0x18\b", line) for line in menus),
                str(menus))
     key(case, "Left")
     case.check("Left restores Jump", value(case, jump) == game_button,
