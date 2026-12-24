@@ -72,6 +72,7 @@ void Coordinator::map_loaded(uint32_t map, bool succeeded) {
   if (succeeded && map) {
     map_ = std::string(guest::guest_string(map + kMapPath, kMapPathLimit));
     in_campaign_ = presence::is_campaign_map(map_);
+    playing_ = !presence::is_front_end_map(map_);
   }
 }
 

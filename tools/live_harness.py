@@ -33,6 +33,8 @@ class RunOptions:
     pacing: str = "fast"
     extra_settings: list[str] = field(default_factory=list)
     boot_continue: bool = False
+    # What starts the binary, such as wine; the run's pid is then not the game's.
+    runner: tuple[str, ...] = ()
 
 
 class Case:
@@ -86,7 +88,7 @@ class Case:
         env["X2_SAVE_DIR"] = str(self.profile)
         env["X2_LOG_DIR"] = str(self.profile / "logs")
         env["SDL_AUDIODRIVER"] = "dummy"
-        cmd = [str(binary), "--d3d8", "--control=%d" % self.port, *args]
+        cmd = [*self.options.runner, str(binary), "--d3d8", "--control=%d" % self.port, *args]
         # --set is the binary's highest-precedence cvar source, above
         # x2native-runtime.conf and the X2_* environment. It is NOT the same
         # file as the profile's x2native.conf, which is the player settings
@@ -95,7 +97,7 @@ class Case:
             cmd.append("--set")
             cmd.append(setting)
         if not visible:
-            cmd.insert(1, "--no-window")
+            cmd.append("--no-window")
         if self.options.pacing in ("uncapped", "fast"):
             env["X2_UNPACED"] = "1"
         if self.options.pacing == "fast":

@@ -2,6 +2,7 @@
    offer once, and every page is a closed ring inside a menu the game can
    hold. */
 #include "binding_rows.h"
+#include "game_update.hpp"
 #include "options_menu.h"
 #include "options_menu_derived.hpp"
 #include "options_screen_art.hpp"
@@ -20,6 +21,8 @@ namespace x2::presentation {
 bool host_window_fills_display() { return g_host_is_display; }
 } // namespace x2::presentation
 namespace x2::native {
+static bool g_updates = true;
+bool game_update_offered() { return g_updates; }
 std::string port_option_command(int direction) {
   return direction < 0 ? "prev" : "next";
 }
@@ -120,6 +123,23 @@ static void window_mode_needs_a_window() {
   g_host_is_display = false;
 }
 
+/* Where a launcher brings new versions there is neither the page nor a way to
+   it. */
+static void updates_can_be_left_out() {
+  const auto topics = port_option_rows(PortPage::Hub).size();
+  CHECK(port_option_rows(PortPage::Updates).size() == 2u);
+  g_updates = false;
+  CHECK(port_option_rows(PortPage::Updates).empty());
+  CHECK(port_option_rows(PortPage::Hub).size() == topics - 1u);
+  std::string why;
+  const auto menu = derive_options_menu(retail_options(), &why);
+  CHECK(menu);
+  for (const xmlb::Node &child : menu->children) {
+    CHECK(child.get("name")->find("update") == std::string::npos);
+  }
+  g_updates = true;
+}
+
 static void every_page_is_a_ring() {
   std::string why;
   const auto menu = derive_options_menu(retail_options(), &why);
@@ -177,6 +197,7 @@ int main() {
   buttons_have_no_directions();
   window_mode_needs_a_window();
   every_page_is_a_ring();
+  updates_can_be_left_out();
   another_menu_is_refused();
   the_package_gains_the_art();
   std::puts("test_options_catalog: passed");

@@ -1,6 +1,7 @@
 #include "main_menu_row.hpp"
 
 #include "../input/touch_cards.hpp"
+#include "game_update.hpp"
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
@@ -39,6 +40,11 @@ constexpr float kTextDrop = 0.035F;
 constexpr float kCardDepth = 5.0F;
 /* The main menu's hinges sit level with their rows. */
 constexpr float kHingeDrop = 6.5F;
+/* The line about a new version: this many rows' pitches right of Options, this
+   long, and this much smaller than the rows' text. */
+constexpr float kNewsGap = 0.35F;
+constexpr float kNewsLength = 5.0F;
+constexpr float kNewsScale = 0.8F;
 
 float middle(const SceneBox &box) { return 0.5F * (box.bottom + box.top); }
 
@@ -73,14 +79,15 @@ public:
     if (!vectors) {
       return false;
     }
-    if (absent(row_)) {
-      art_.hide(call);
-      return false;
-    }
     const SceneBox fifth = item::box(fifth_);
     const SceneBox sixth = item::box(sixth_);
     const SceneBox frame = item::box(frame_);
     const float pitch = middle(fifth) - middle(sixth);
+    draw_news(call, vectors, fifth, frame.right + kNewsGap * pitch, pitch);
+    if (absent(row_)) {
+      art_.hide(call);
+      return false;
+    }
     const float centre = middle(sixth) - pitch;
     const float half = 0.5F * kCardHeight * pitch;
     const SceneBox card{frame.left, centre - half, frame.right, centre + half};
@@ -149,6 +156,20 @@ private:
     x2::native::menu_text::fitted_line(
         call, sixth_, area, guest_memory_as<const char>(text), 1.0F,
         x2::native::menu_text::kAlignMiddle, colour);
+  }
+
+  /* Beside Options (`row`), where the new version is. */
+  void draw_news(x2::guest::GuestCall &call, menu_scene::Vectors &vectors,
+                 const SceneBox &row, float left, float pitch) const {
+    const std::string news = x2::native::game_update_news();
+    if (news.empty()) {
+      return;
+    }
+    const std::uint32_t colour = menu_scene::style_color(
+        call, vectors, RD32(sixth_ + item::kStyle), 0.0F, true, sixth_);
+    x2::native::menu_text::fitted_line(
+        call, sixth_, {left, row.bottom, left + kNewsLength * pitch, row.top},
+        news, kNewsScale, x2::native::menu_text::kAlignMiddle, colour);
   }
 
   std::uint32_t menu_ = 0u;

@@ -23,6 +23,8 @@ namespace x2::net::presence {
    between them. The front end, the Danger Room, versus, and bonus maps are
    not campaigns. Case-insensitive, as the engine's own map compares are. */
 bool is_campaign_map(std::string_view map);
+/* The scene behind the main menu, where nobody is playing. */
+bool is_front_end_map(std::string_view map);
 
 struct LocalFacts {
   /* The path of the last map that loaded successfully. */

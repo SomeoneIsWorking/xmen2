@@ -39,7 +39,11 @@ int main() {
   check("case does not matter", presence::is_campaign_map("Act1/Hq/hq1"));
   check("a briefing is a campaign",
         presence::is_campaign_map("briefing/briefing3_10"));
-  check("the front end is not", !presence::is_campaign_map("menu/main_back"));
+  check("the front end is not",
+        !presence::is_campaign_map("menu/main_back") &&
+            presence::is_front_end_map("menu/main_back"));
+  check("the Danger Room is played in",
+        !presence::is_front_end_map("dangerroom/dr1"));
   check("the boot map is not", !presence::is_campaign_map("main"));
   check("the Danger Room is not", !presence::is_campaign_map("dr/dr1"));
   check("a bonus map is not", !presence::is_campaign_map("bonus/b1"));

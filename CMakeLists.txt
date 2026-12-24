@@ -2071,6 +2071,20 @@ endif()
 
 include(cmake/Shaders.cmake)
 
+set(X2_RELEASE_VERSION "" CACHE STRING
+    "The release this build is a package of, MAJOR.MINOR.PATCH; empty for any other build")
+# The working key and the spare one. A test signs with a key of its own.
+set(X2_UPDATE_KEYS
+    "RWS9IahuJdQqEJiAVfZfeBJ288p/2Kl+WLvYAkmyciH7UmO0+1jgGh+k"
+    "RWRUMmTkVqeU/RO1kexGEzp9Y6kOMaMnF3NPM4CuSrw4d+wXVCQYAXEk"
+    CACHE STRING "Public minisign keys whose signature a new version may carry")
+if(ANDROID OR EMSCRIPTEN)
+    set(X2_UPDATES OFF)
+    set(X2_UPDATE_SOURCES src/native/game_update_absent.cpp)
+else()
+    set(X2_UPDATES ON)
+    set(X2_UPDATE_SOURCES src/native/game_update.cpp src/native/game_update_words.cpp)
+endif()
 set(X2_NATIVE_SOURCES
     src/native/x2native.cpp
     src/native/fault_report.cpp
@@ -2461,6 +2475,7 @@ set(X2_NATIVE_SOURCES
     src/native/host_clipboard.cpp
     src/native/lobby_friend_cards.cpp
     src/native/main_menu_row.cpp
+    ${X2_UPDATE_SOURCES}
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
     src/native/port_option_catalog.cpp
@@ -2593,7 +2608,7 @@ else()
         enable_language(RC)
         FetchContent_Declare(target_platform
             GIT_REPOSITORY https://github.com/SomeoneIsWorking/target-platform.git
-            GIT_TAG dc0d24866b33ed2003ec95e282bdd2208747c9ea
+            GIT_TAG 1d77f23c11866e5f50351be7603f64577687a118
             GIT_SHALLOW FALSE
             SOURCE_SUBDIR cmake-only)
         FetchContent_MakeAvailable(target_platform)
@@ -2667,6 +2682,46 @@ if(NOT TARGET x86port_runtime)
         "x2native: shared/x86port does not provide the required "
         "product x86port_runtime target. The retired static product "
         "has been removed and is not a fallback; update shared/x86port.")
+endif()
+
+# The game's own updates (src/native/game_update.hpp). A package of a release
+# names its version and is the only build that replaces itself.
+if(X2_UPDATES)
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE} -c
+                "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
+                "${CMAKE_SOURCE_DIR}/tools" self-update include/self_update/self_update.h
+        OUTPUT_VARIABLE X2_SELF_UPDATE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_VARIABLE X2_SELF_UPDATE_WHY RESULT_VARIABLE X2_SELF_UPDATE_RC)
+    if(X2_SELF_UPDATE_RC)
+        message(FATAL_ERROR
+            "x2native: the shared self-update module could not be resolved.\n"
+            "${X2_SELF_UPDATE_WHY}"
+            "Run ./run.sh to provision it, or set SHARED_DIR to a checkout root.")
+    endif()
+    add_subdirectory("${X2_SELF_UPDATE_DIR}" "${CMAKE_BINARY_DIR}/self-update"
+                     EXCLUDE_FROM_ALL)
+    if(X2_RELEASE_VERSION)
+        set(X2_PRODUCT_VERSION "${X2_RELEASE_VERSION}")
+        set(X2_RELEASE_BUILD 1)
+    else()
+        set(X2_PRODUCT_VERSION "0.0.0")
+        set(X2_RELEASE_BUILD 0)
+    endif()
+    if(NOT X2_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+        message(FATAL_ERROR
+            "X2_RELEASE_VERSION must be MAJOR.MINOR.PATCH, got '${X2_RELEASE_VERSION}'")
+    endif()
+    list(JOIN X2_UPDATE_KEYS "\", \"" X2_UPDATE_KEY_LIST)
+    set_source_files_properties(src/native/game_update.cpp PROPERTIES COMPILE_DEFINITIONS
+        "X2_PRODUCT_VERSION=\"${X2_PRODUCT_VERSION}\";X2_RELEASE_BUILD=${X2_RELEASE_BUILD};X2_UPDATE_KEYS=\"${X2_UPDATE_KEY_LIST}\"")
+    target_link_libraries(x2native PRIVATE self_update::self_update)
+
+    add_executable(test_game_update_words tests/test_game_update_words.cpp
+        src/native/game_update_words.cpp)
+    target_include_directories(test_game_update_words PRIVATE
+        src/native "${X2_SELF_UPDATE_DIR}/include")
+    add_test(NAME game_update_words COMMAND test_game_update_words)
 endif()
 
 # Guest addresses come from the decomp's symbol map, generated into

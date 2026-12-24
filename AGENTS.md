@@ -119,6 +119,14 @@ presence makes the executable enter the same first-run picker as the AppImage
 (`src/native/windows_package.h`). The packager refuses any DLL import that is not
 a Windows system library; the build links everything else statically.
 
+**A release.** Create the draft with its notes under the user's account, push the tag, then run
+`uv run --frozen python tools/release_finish.py X.Y.Z`: it waits for the workflow, checks the
+packages, signs them for the updater on this computer, publishes, and has the version before update
+itself from the public page. A change to the updater or to a desktop package is tried first with
+`uv run --frozen python tools/update_check.py linux` and `windows` (under Wine). The version and
+the update keys are given on every configure (`tools/release_identity.py`), because a kept build
+folder keeps a test's.
+
 Build the ARM64 APK from a selected Android SDK/NDK with
 `uv run --frozen python tools/build_android.py`. The dependency step consumes
 the pinned `shared/android-port` prefix under `build/deps/android/`; Android

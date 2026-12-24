@@ -61,6 +61,7 @@ one repeatable fight. S003's undrawn drop ([issue
 | S025 | Touch menus drawn in the game's own art and style | verified | S004, S008 | G008 |
 | S026 | Friends added by code from the game's own online menu | verified | S023 | G002 |
 | S027 | In-game bug report: F8 holds the game and saves the player's words with the frame, run and save | partial | S004, S016 | G002, G006 |
+| S028 | The desktop packages find a new version and update themselves from Options | partial | S008, S017, S022 | G005 |
 
 ## State details and evidence
 
@@ -2379,3 +2380,10 @@ Gaps:
 - The form takes keyboard and mouse only: no gamepad, and touch and Android's
   soft keyboard are not tried.
 - A replay from a report's reproduction command has not been run.
+
+### S028 — the desktop packages update themselves: partial
+
+Plan [#246](plans/0246-the-port-updates-itself.md). Options' Updates page and the main menu's line read the shared
+`self-update` module; a new version is installed from the main menu only. Shown by `tools/live_case.py updates-page`
+and `tools/update_check.py linux|windows`. Gap: no public release has replaced an installed one yet, and the macOS
+package's update is not shown.

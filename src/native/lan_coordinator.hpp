@@ -53,6 +53,9 @@ public:
   /* Any thread: a campaign map is loaded, so there is a game to re-form as
      a lobby. */
   bool in_campaign() const;
+  /* Any thread: a map to play in is loaded, not the scene behind the main
+     menu. */
+  bool playing() const { return playing_; }
 
   /* The guest's thread: the player chose the Join row. */
   void join_chosen();
@@ -97,6 +100,7 @@ private:
   std::string map_;
   /* map_ is a campaign map; read by the control thread. */
   std::atomic<bool> in_campaign_{false};
+  std::atomic<bool> playing_{false};
   /* Which lobby menu this machine last passed through: only a host sees
      "host", only a joiner "join". Forgotten when the session empties. */
   enum class LobbyRole { None, Host, Client };

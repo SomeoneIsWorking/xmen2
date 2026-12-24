@@ -28,6 +28,10 @@ bool is_campaign_map(std::string_view map) {
                      });
 }
 
+bool is_front_end_map(std::string_view map) {
+  return starts_with_folded(map, "menu/");
+}
+
 std::optional<Announce> local_announce(const LocalFacts &facts,
                                        const std::string &name) {
   if (facts.hosting_lobby) {

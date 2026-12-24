@@ -15,9 +15,10 @@ from pathlib import Path
 import sys
 
 try:
-    from tools import ci_support
+    from tools import ci_support, release_identity
 except ImportError:
     import ci_support
+    import release_identity
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,7 +160,7 @@ def release_prefix(target: ci_support.TargetSupport, environment: dict[str, str]
     return (f"-DCMAKE_PREFIX_PATH={prefix};{libzt}", f"-DX2_GLSLC={prefix / 'bin' / 'glslc'}")
 
 
-def release_binary(target: ci_support.TargetSupport, build: Path) -> None:
+def release_binary(target: ci_support.TargetSupport, build: Path, identity: list[str]) -> None:
     """Build the shipping binary for a release package, without game assets.
 
     The workflow used to spell this configure out itself and pass whichever
@@ -193,6 +194,7 @@ def release_binary(target: ci_support.TargetSupport, build: Path) -> None:
             "-DCMAKE_BUILD_TYPE=Release",
             f"-DPython3_EXECUTABLE={sys.executable}",
             *prefix_options,
+            *identity,
         ),
         ROOT,
         environment,
@@ -288,6 +290,7 @@ def parse_args() -> argparse.Namespace:
         command.add_argument("--target", required=True, choices=tuple(ci_support.TARGETS))
         if name == "release-binary":
             command.add_argument("--build-dir", type=Path, default=ROOT / "build" / "native")
+            release_identity.add_arguments(command)
     commands.add_parser("selftest")
     return parser.parse_args()
 
@@ -302,7 +305,8 @@ def main() -> int:
         if args.command == "policy":
             policy(target)
         elif args.command == "release-binary":
-            release_binary(target, args.build_dir.resolve())
+            release_binary(target, args.build_dir.resolve(), release_identity.cmake_options(
+                args.release_version, args.test_update_key))
         elif args.command == "wasm-portability":
             wasm_portability(target)
         else:

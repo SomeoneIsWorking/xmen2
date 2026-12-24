@@ -1,5 +1,6 @@
 #include "control_status.h"
 
+#include "game_update.hpp"
 #include "gpu_device.h"
 #include "guest_clock.h"
 #include "input_record.h"
@@ -33,37 +34,38 @@ size_t control_status_format(char *body, size_t capacity,
                   &histogram);
   gpu_device_frame_percentiles(&p50, &p95, &p99, &samples);
   gpu_device_presentation_size(&presentation_width, &presentation_height);
-  size = snprintf(body, capacity,
-                  "{\n"
-                  "  \"frames_presented\": %lu,\n"
-                  "  \"guest_time_s\": %.3f,\n"
-                  "  \"unbounded\": %s,\n"
-                  "  \"renderer_ready\": %s,\n"
-                  "  \"renderer_backend\": %s,\n"
-                  "  \"presentation_width\": %u,\n"
-                  "  \"presentation_height\": %u,\n"
-                  "  \"frame_ms_avg\": %.3f,\n"
-                  "  \"frame_ms_min\": %.3f,\n"
-                  "  \"frame_ms_max\": %.3f,\n"
-                  "  \"frame_ms_p50\": %.3f,\n"
-                  "  \"frame_ms_p95\": %.3f,\n"
-                  "  \"frame_ms_p99\": %.3f,\n"
-                  "  \"frame_sample_count\": %lu,\n"
-                  "  \"frame_intervals\": %lu,\n"
-                  "  \"pid\": %ld,\n"
-                  "  \"input_recording\": { \"path\": %s, \"events\": %lu },\n"
-                  "  \"control\": { \"requests\": %lu, \"keys_pressed\": %lu,"
-                  " \"keys_refused\": %lu, \"screenshots\": %lu }\n"
-                  "}\n",
-                  gpu_frames_presented(), guest_clock_elapsed_s(),
-                  guest_clock_unbounded() ? "true" : "false",
-                  gpu_device_ready() ? "true" : "false", backend_json,
-                  presentation_width, presentation_height,
-                  intervals ? (double)frame_ns / intervals / 1e6 : 0.0,
-                  minimum / 1e6, maximum / 1e6, p50 / 1e6, p95 / 1e6, p99 / 1e6,
-                  samples, intervals, (long)getpid(), recording_json,
-                  x2::input::input_record_event_count(), requests, keys_pressed,
-                  keys_refused, screenshots);
+  size = snprintf(
+      body, capacity,
+      "{\n"
+      "  \"version\": \"%s\",\n"
+      "  \"frames_presented\": %lu,\n"
+      "  \"guest_time_s\": %.3f,\n"
+      "  \"unbounded\": %s,\n"
+      "  \"renderer_ready\": %s,\n"
+      "  \"renderer_backend\": %s,\n"
+      "  \"presentation_width\": %u,\n"
+      "  \"presentation_height\": %u,\n"
+      "  \"frame_ms_avg\": %.3f,\n"
+      "  \"frame_ms_min\": %.3f,\n"
+      "  \"frame_ms_max\": %.3f,\n"
+      "  \"frame_ms_p50\": %.3f,\n"
+      "  \"frame_ms_p95\": %.3f,\n"
+      "  \"frame_ms_p99\": %.3f,\n"
+      "  \"frame_sample_count\": %lu,\n"
+      "  \"frame_intervals\": %lu,\n"
+      "  \"pid\": %ld,\n"
+      "  \"input_recording\": { \"path\": %s, \"events\": %lu },\n"
+      "  \"control\": { \"requests\": %lu, \"keys_pressed\": %lu,"
+      " \"keys_refused\": %lu, \"screenshots\": %lu }\n"
+      "}\n",
+      game_update_own_version(), gpu_frames_presented(),
+      guest_clock_elapsed_s(), guest_clock_unbounded() ? "true" : "false",
+      gpu_device_ready() ? "true" : "false", backend_json, presentation_width,
+      presentation_height, intervals ? (double)frame_ns / intervals / 1e6 : 0.0,
+      minimum / 1e6, maximum / 1e6, p50 / 1e6, p95 / 1e6, p99 / 1e6, samples,
+      intervals, (long)getpid(), recording_json,
+      x2::input::input_record_event_count(), requests, keys_pressed,
+      keys_refused, screenshots);
   return size > 0 && (size_t)size < capacity ? (size_t)size : 0;
 }
 

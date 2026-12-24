@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import ci  # noqa: E402
+import release_identity  # noqa: E402
 import windows_deps  # noqa: E402
 
 DEFAULT_BUILD = ROOT / "build" / "windows-x86_64"
@@ -26,6 +27,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--target", action="append", dest="targets",
                         help="build only these targets (default: all)")
+    release_identity.add_arguments(parser)
     return parser.parse_args()
 
 
@@ -65,7 +67,8 @@ def main() -> int:
     deps = windows_deps.provision(args.deps_root, args.jobs)
     env = environment(deps, base)
     build = args.build_dir.resolve()
-    run(configure_command(build, args.build_type, deps), env)
+    identity = release_identity.cmake_options(args.release_version, args.test_update_key)
+    run([*configure_command(build, args.build_type, deps), *identity], env)
     command = ["cmake", "--build", str(build), "--parallel", str(args.jobs)]
     if args.targets:
         command += ["--target", *args.targets]

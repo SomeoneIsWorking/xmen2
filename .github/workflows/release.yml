@@ -46,7 +46,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Build and package the AppImage in the Ubuntu 22.04 container
-        run: uv run --frozen python tools/appimage_container.py --engine docker
+        run: uv run --frozen python tools/appimage_container.py --engine docker --release-version "${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: linux-appimage
@@ -78,7 +78,7 @@ jobs:
         run: sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
       - run: uv sync --frozen
       - name: Build the native release binary
-        run: CC=clang CXX=clang++ uv run --frozen python tools/ci.py release-binary --target macos-arm64
+        run: CC=clang CXX=clang++ uv run --frozen python tools/ci.py release-binary --target macos-arm64 --release-version "${GITHUB_REF_NAME#v}"
       - name: Package the self-contained .app
         run: uv run --frozen python tools/package_macos.py
       - name: Zip the bundle
@@ -125,7 +125,8 @@ jobs:
           "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: uv sync --frozen
       - name: Build the native release binary
-        run: uv run --frozen python tools/build_windows.py --build-dir build/windows-x86_64 --build-type Release --target x2native
+        shell: bash
+        run: uv run --frozen python tools/build_windows.py --build-dir build/windows-x86_64 --build-type Release --target x2native --release-version "${GITHUB_REF_NAME#v}"
       - name: Package the portable folder
         run: uv run --frozen python tools/package_windows.py --build-dir build/windows-x86_64 --output build/release/X-Men-Legends-II-windows-x86_64.zip
       - name: Run the unzipped package
@@ -217,6 +218,10 @@ jobs:
     needs: [build-appimage, build-macos, build-windows, build-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -236,6 +241,12 @@ jobs:
           cd release_assets
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      # The maintainer's computer signs a package for the updater only when GitHub
+      # says this workflow built it from the tag's commit.
+      - name: State where the packages were built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: release_assets/X-Men-*
       - name: Determine tag name
         id: tag
         run: |

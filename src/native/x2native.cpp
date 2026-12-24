@@ -31,6 +31,7 @@
 #include "dsound.h"
 #include "env_file.h"
 #include "fault_report.h"
+#include "game_update.hpp"
 #include "gpu_device.h"
 #include "gpu_selftests.h"
 #include "guest_body.h"
@@ -1482,11 +1483,11 @@ int main(int argc, char **argv) {
   x2::native::X2NativeOptions options;
   int packaged_bundle = 0;
   X86Module *m;
-  /* Room for every shipped libIG*.dll plus the exe: the game has 16 of them.
-     The bound is checked below and reported, so overflowing it stops
-     rather than corrupting -- but there is no reason to keep it tight. */
+  /* The game has 16 libIG*.dll and the exe; the bound is checked below. */
   static PeImage imgs[24];
 
+  if (const auto code = x2::native::game_update_startup(argc, argv))
+    return *code;
   /* Before anything that can refuse: Android discards a process's stdio, so
      until this runs every fatal message the port prints is invisible and a
      deliberate exit looks like an unexplained crash. */
@@ -1982,17 +1983,16 @@ int main(int argc, char **argv) {
         dinput_pad_virtual_from_env();
       }
       /* A name here means a native override answers for the entry
-         point; without one the engine runs the guest's own bytes, which
-         is the normal case and no longer a reason to refuse. */
+         point; without one the engine runs the guest's own bytes. */
       x2_log_info("\nrun: %s entry 0x%08x %s\n", x->name, entry,
                   nm ? nm : "(the guest's own code)");
       cpu_reset(&C);
       C.reg[kX86pEsp] = guest_stack_top - 4u;
       gw32(C.reg[kX86pEsp], 0xDEADBEEFu);
       /* The main thread is a guest thread too: it holds the global guest
-         lock for as long as it is executing guest code, and releases it
-         only where threads.cpp says. Taking it here rather than inside the
-         dispatcher keeps it to one acquire for the whole run. */
+         lock while it executes guest code, and releases it only where
+         threads.cpp says. */
+      x2::native::game_update_begin();
       /* Not a call that returns: the game leaves through exit(). */
       x2::native::engine_program_entry(entry);
       guest_lock();

@@ -17,6 +17,7 @@
 #include "../input/options_screen_layout.hpp"
 #include "../input/touch_runtime.h"
 #include "controller_picture.h"
+#include "game_update.hpp"
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
@@ -91,6 +92,8 @@ constexpr int kSaveDraws = 40;
    step not seen in this many draws is given up. */
 constexpr float kHalfStep = 0.05F;
 constexpr int kStepDraws = 30;
+/* The panel's text from its sides, in text heights. */
+constexpr float kTextPad = 0.7F;
 /* A row's button in text heights. */
 constexpr float kRowGlyph = 1.4F;
 /* On touch the text is this much larger than the game's: at the game's size a
@@ -317,10 +320,20 @@ private:
     int step_draws = 0;
   };
 
-  /* A line of the panel: a row, or the heading over the rows after it. */
+  /* A line of the panel: a row, the heading over the rows after it, or a
+     line of the page's own text. */
   struct Line {
     int row = -1;
     std::string_view heading;
+    std::string_view words;
+  };
+
+  /* A page's text in lines as wide as the panel's. */
+  struct PageText {
+    std::string text;
+    float width = 0.0F;
+    float scale = 0.0F;
+    std::vector<std::string> lines;
   };
 
   struct Screen {
@@ -331,6 +344,7 @@ private:
     int focus = 0;
     int topic = 0;
     std::vector<Line> lines;
+    PageText text_under;
     std::uint32_t title = 0u;
     std::uint32_t title_bar = 0u;
     std::uint32_t footer = 0u;
@@ -502,13 +516,16 @@ private:
     for (std::size_t i = 0; i < rows.size(); ++i) {
       const std::string_view heading = rows[i].option->group;
       if (heading != group && !heading.empty()) {
-        screen.lines.push_back({-1, heading});
+        screen.lines.push_back({-1, heading, {}});
       }
       group = heading;
       if (screen.page != PortPage::Hub && static_cast<int>(i) == screen.focus) {
         follow = static_cast<int>(screen.lines.size());
       }
-      screen.lines.push_back({static_cast<int>(i), {}});
+      screen.lines.push_back({static_cast<int>(i), {}, {}});
+    }
+    if (screen.shown() == PortPage::Updates) {
+      add_text(call, screen, x2::native::game_update_page_text());
     }
     /* The heading over a page's first row stays with it. */
     if (follow == 1) {
@@ -534,6 +551,42 @@ private:
     input.picture = screen.shown() == PortPage::Buttons;
     screen.layout = x2::input::layout_options_screen(input);
     screen.first = screen.layout.lines.first;
+  }
+
+  /* `text` under the page's rows, a paragraph a line of it. */
+  static void add_text(x2::guest::GuestCall &call, Screen &screen,
+                       std::string text) {
+    const SceneBox &panel = screen.layout.heading;
+    PageText &under = screen.text_under;
+    const float width = panel.width() - 2.0F * kTextPad * screen.text;
+    if (!(width > 0.0F)) {
+      return; /* The first draw lays the panel out. */
+    }
+    if (under.text != text || under.width != width ||
+        under.scale != text_scale()) {
+      under = {std::move(text), width, text_scale(), {}};
+      const x2::guest::GuestBlock out(menu_text::kLineBytes);
+      const std::uint32_t box = RD32(screen.title + item::kTextBox);
+      if (!out || box == 0u) {
+        return;
+      }
+      for (std::string_view rest = under.text; !rest.empty();) {
+        const std::size_t end = std::min(rest.find('\n'), rest.size());
+        menu_text::wrap(call, box, out.address(), rest.substr(0, end), width,
+                        under.scale);
+        rest.remove_prefix(std::min(end + 1u, rest.size()));
+        std::string_view broken =
+            x2::guest::guest_string(out.address(), menu_text::kLineBytes);
+        while (!broken.empty()) {
+          const std::size_t at = std::min(broken.find('\n'), broken.size());
+          under.lines.emplace_back(broken.substr(0, at));
+          broken.remove_prefix(std::min(at + 1u, broken.size()));
+        }
+      }
+    }
+    for (const std::string &line : under.lines) {
+      screen.lines.push_back({-1, {}, line});
+    }
   }
 
   /* Every item's hit box, which GET /menu and retail read too; a row not
@@ -632,7 +685,7 @@ private:
       return;
     }
     const auto inset = [&](SceneBox area) {
-      area.left += 0.7F * screen.text;
+      area.left += kTextPad * screen.text;
       return area;
     };
     const std::uint32_t gold = menu_scene::pack_color(
@@ -644,7 +697,11 @@ private:
     for (std::size_t i = 0; i < shown.cards.size(); ++i) {
       const Line &at = screen.lines[static_cast<std::size_t>(shown.first) + i];
       if (at.row < 0) {
-        line(inset(shown.cards[i]), std::string(at.heading), 0u, gold);
+        if (at.words.empty()) {
+          line(inset(shown.cards[i]), std::string(at.heading), 0u, gold);
+        } else {
+          line(inset(shown.cards[i]), std::string(at.words), 0u, plain);
+        }
         continue;
       }
       const Row &row = rows[static_cast<std::size_t>(at.row)];

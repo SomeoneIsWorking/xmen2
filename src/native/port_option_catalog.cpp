@@ -3,6 +3,7 @@
 #include "../input/binding_rows.h"
 #include "../input/pad_binding_rows.hpp"
 #include "display_geometry.h"
+#include "game_update.hpp"
 #include "settings.h"
 
 #include <algorithm>
@@ -95,6 +96,8 @@ private:
          "Players, keys, buttons and touch");
     link(on, "gameplay", "Gameplay", PortPage::Gameplay,
          "Revival, LAN games and how the game starts");
+    link(on, "updates", "Updates", PortPage::Updates,
+         "New versions of this port");
   }
 
   void settings() {
@@ -144,6 +147,12 @@ private:
     port(on, "lan_games", "LAN Games",
          "Anyone on this network can join your game. Off: friends only");
     port(on, "boot", "Start At", "Where the game goes when it is launched");
+
+    on = PortPage::Updates;
+    port(on, "update", "New Version",
+         "Your saves and settings stay as they are", PortRowKind::Action);
+    port(on, "update_check", "Look by Itself",
+         "Once a day, when the game starts");
   }
 
   void controls() {
@@ -232,7 +241,10 @@ std::vector<const PortOptionRow *> port_option_rows(PortPage page) {
   const bool host_is_display = x2::presentation::host_window_fills_display();
   std::vector<const PortOptionRow *> out;
   for (const PortOptionRow &row : rows()) {
-    if (row.page == page && !(row.desktop_only && host_is_display)) {
+    const bool updates =
+        row.page == PortPage::Updates || row.opens == PortPage::Updates;
+    if (row.page == page && !(row.desktop_only && host_is_display) &&
+        (!updates || game_update_offered())) {
       out.push_back(&row);
     }
   }

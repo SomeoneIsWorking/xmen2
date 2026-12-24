@@ -50,7 +50,7 @@ MAIN_MENU_LABELS = ["new game", "load game", "danger room", "review",
 
 # Options' topics, and its pages as a player reaches them.
 OPTIONS_MENU_LABELS = ["audio", "video", "camera", "hud", "controls",
-                       "gameplay"]
+                       "gameplay", "updates"]
 
 
 class MenuTimeline:

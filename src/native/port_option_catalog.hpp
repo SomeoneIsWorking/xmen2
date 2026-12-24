@@ -21,12 +21,14 @@ enum class PortPage {
   Hud,
   Controls,
   Gameplay,
+  /* New versions of the port (game_update.hpp). */
+  Updates,
   /* One player's devices, and that player's keys and buttons. */
   Seat,
   Keys,
   Buttons
 };
-inline constexpr std::size_t kPortPages = 10u;
+inline constexpr std::size_t kPortPages = 11u;
 
 enum class PortRowKind {
   /* Opens `opens`. */

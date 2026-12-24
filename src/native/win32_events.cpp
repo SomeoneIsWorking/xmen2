@@ -13,6 +13,7 @@
 #include "../input/touch_runtime.h"
 #include "d3d8_drawcall.h"
 #include "dsound_mixer.h"
+#include "game_update.hpp"
 #include "live_resolution.h"
 #include "port_option_rows.hpp"
 #include "touch_menu_source.hpp"
@@ -307,6 +308,7 @@ static void pump_sdl(void) {
   apply_cursor_policy();
   x2::presentation::live_resolution_follow_surface(g_window);
   x2::native::port_options_service(g_window);
+  x2::native::game_update_service();
   x2::native::dsound_mixer_reopen_after_return();
 }
 

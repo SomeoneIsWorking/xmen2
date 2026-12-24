@@ -40,7 +40,7 @@ ZIP_NAME = "X-Men-Legends-II-windows-x86_64.zip"
 SYSTEM_DLLS = frozenset(name.lower() for name in (
     "ADVAPI32.dll", "bcrypt.dll", "CRYPT32.dll", "GDI32.dll", "IMM32.dll", "IPHLPAPI.DLL",
     "KERNEL32.dll", "ole32.dll", "OLEAUT32.dll", "SETUPAPI.dll", "SHELL32.dll", "SHLWAPI.dll",
-    "USER32.dll", "VERSION.dll", "WINMM.dll", "WS2_32.dll",
+    "USER32.dll", "VERSION.dll", "WINHTTP.dll", "WINMM.dll", "WS2_32.dll",
 ))
 UNIVERSAL_CRT = re.compile(r"api-ms-win-crt-[a-z0-9-]+-l\d+-\d+-\d+\.dll", re.I)
 

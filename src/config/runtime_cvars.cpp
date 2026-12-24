@@ -238,6 +238,9 @@ lucent::cvar::Var<std::string> g_lan_zerotier_roots{"lan.zerotier_roots", ""};
 /* Where this run publishes live.json; empty keeps scratch/run (or a package's
    user-data run/). A test run publishes beside its own artifacts. */
 lucent::cvar::Var<std::string> g_live_directory{"live.directory", ""};
+/* Where releases are read from; empty is GitHub. A local release server in the
+   updater's own check (tools/update_check.py). */
+lucent::cvar::Var<std::string> g_update_api{"update.api", ""};
 lucent::cvar::Var<long> g_jit_peek{"jit.peek", 0};
 lucent::cvar::Var<long> g_jit_peek_words{"jit.peekn", 16};
 lucent::cvar::Var<bool> g_x87_census{"x87.census", false};
@@ -392,6 +395,7 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_lan_presence);
   lucent::cvar::register_var(g_lan_zerotier_roots);
   lucent::cvar::register_var(g_live_directory);
+  lucent::cvar::register_var(g_update_api);
   lucent::cvar::register_var(g_jit_peek);
   lucent::cvar::register_var(g_jit_peek_words);
   lucent::cvar::register_var(g_x87_census);

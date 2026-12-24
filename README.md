@@ -74,6 +74,8 @@ have the same one:
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
 - **Cutscenes can be skipped.**
+- **The game updates itself** on a computer: the main menu says when a new version is out, and
+  Options > Updates shows what is new and installs it. The automatic look can be turned off.
 - **Bug reports from inside the game**: press **F8**, write what went wrong, and a folder with the
   picture, the log and your save is made for you to send.
 

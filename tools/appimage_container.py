@@ -16,6 +16,7 @@ import sys
 import tarfile
 
 from dependency_archives import Archive, fetch, refuse, run
+import release_identity
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +87,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=("podman", "docker"), default="podman")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    release_identity.add_arguments(parser)
     return parser.parse_args()
 
 
@@ -105,7 +107,7 @@ def main() -> int:
     options = image.run_options(args.engine)
     in_container(args.engine, options, tag, [
         "uv", "run", "--frozen", "python", "tools/ci.py", "release-binary",
-        "--target", "linux-x86_64", "--build-dir", str(BUILD)])
+        "--target", "linux-x86_64", "--build-dir", str(BUILD), *release_identity.arguments(args)])
     in_container(args.engine, options, tag, [
         "uv", "run", "--frozen", "python", "tools/package_appimage.py",
         "--build-dir", str(BUILD), "--output", str(output),

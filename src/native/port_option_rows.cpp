@@ -6,6 +6,7 @@
 #include "../input/seat_devices.hpp"
 #include "binding_rows.h"
 #include "display_geometry.h"
+#include "game_update.hpp"
 #include "gpu_shadow.h"
 #include "live_resolution.h"
 #include "pad_glyphs.h"
@@ -179,6 +180,10 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
   if (key == "shadows" || key == "shadow_quality") {
     return shadows(settings, key == "shadow_quality", direction, why, whyn);
   }
+  if (key == "update") {
+    game_update_choose();
+    return true;
+  }
   std::string reason;
   const unsigned seat = g_seat;
   const auto told = [&](bool done) {
@@ -257,6 +262,8 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
               cycle(static_cast<unsigned>(s.extraction_revive), 3u, direction));
         } else if (key == "lan_games") {
           s.lan_games ^= 1u;
+        } else if (key == "update_check") {
+          s.update_check ^= 1u;
         } else if (key == "boot") {
           s.boot_mode = static_cast<x2::config::BootMode>(
               cycle(static_cast<unsigned>(s.boot_mode), 3u, direction));
@@ -326,6 +333,9 @@ std::string port_option_value(const PortOptionRow &row) {
   if (key == "keys") {
     return x2::input::seat_keyboard(s, seat) ? "" : "No keyboard";
   }
+  if (key == "update") {
+    return game_update_value();
+  }
   if (row.kind == PortRowKind::Link || row.kind == PortRowKind::Action ||
       row.retail()) {
     return {};
@@ -385,6 +395,9 @@ std::string port_option_value(const PortOptionRow &row) {
   }
   if (key == "lan_games") {
     return s.lan_games ? "On" : "Off";
+  }
+  if (key == "update_check") {
+    return s.update_check ? "On" : "Off";
   }
   if (key == "boot") {
     return x2::config::boot_mode_label(s.boot_mode);
