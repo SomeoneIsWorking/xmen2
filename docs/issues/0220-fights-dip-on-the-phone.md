@@ -157,3 +157,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   band's included, are prepared once per matrix now, and a box is its centre and half extents against them. The test
   itself took about 950,000 main-thread instructions per fight frame before and about 105,000 after, and half
   of the corner work around it is gone. `sg.box_cull_verify` matched 16,777,216 answers with the guest's.
+- **A camera matrix nobody read** (`d3d8_lighting.cpp`). Every lit draw multiplied its world and view matrices for the
+  light dump, a diagnostic that is off; the dump multiplies them itself now, for the draws it prints. The product the
+  draws and the shadow passes do need (`gpu_matrix.cpp`) works a row at a time instead of an element at a time.

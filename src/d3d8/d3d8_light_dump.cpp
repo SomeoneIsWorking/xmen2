@@ -11,6 +11,7 @@
  */
 #include "d3d8_light_dump.h"
 
+#include "d3d8_drawcall.h"
 #include "d3d8_lighting.h"
 #include "d3d8_render_states.h"
 #include "d3d8_state.h"
@@ -37,12 +38,6 @@ namespace x2::d3d8 {
  * It prints the case with NO lights too, loudly, because "lit with zero lights"
  * is the answer that looks most like no output at all.
  */
-/* Where the draw sits in CAMERA space, for the dump. D3D8 defines light
-   positions in WORLD space and this stage lights there, so a draw whose world
-   position is thousands of units from every light while its camera position is
-   a few hundred says the two are not in the same space -- which no colour in
-   the dump could ever say. */
-static float g_ld_viewpos[3];
 /* Which D3D light INDEX each packed light came from. The dump prints "light 0"
    meaning the first ENABLED one, which is not the index the engine set -- and
    without the index a black light cannot be traced back to the SetLight that
@@ -57,11 +52,6 @@ void d3d8_light_note_ambient(uint32_t raw) { g_last_ambient_raw = raw; }
 void d3d8_light_note_source(int slot, int d3d_index) {
   if (slot >= 0 && slot < 8)
     g_light_src[slot] = d3d_index;
-}
-void d3d8_light_note_viewpos(float x, float y, float z) {
-  g_ld_viewpos[0] = x;
-  g_ld_viewpos[1] = y;
-  g_ld_viewpos[2] = z;
 }
 
 int d3d8_light_source_index(int slot) {
@@ -87,7 +77,7 @@ static long dump_requested(void) {
   return g_ld_want;
 }
 
-void d3d8_light_dump(const GpuDraw *d) {
+void d3d8_light_dump(const D3D8State *s, const GpuDraw *d) {
   int i;
 
   if (dump_requested() <= 0)
@@ -177,6 +167,14 @@ void d3d8_light_dump(const GpuDraw *d) {
     }
   }
   g_ld_done++;
+  /* Where the draw sits in CAMERA space. D3D8 defines light positions in WORLD
+     space and this stage lights there, so a draw whose world position is
+     thousands of units from every light while its camera position is a few
+     hundred says the two are not in the same space -- which no colour in the
+     dump could ever say. */
+  float worldview[16];
+  d3d8_worldview_transform(s, worldview);
+  const float *const viewpos = &worldview[12];
   x2_log_error(
       "d3d8 light dump %ld/%ld at presented frame %lu: %d light(s) enabled, "
       "ambient %.3f %.3f %.3f "
@@ -194,8 +192,8 @@ void d3d8_light_dump(const GpuDraw *d) {
       "    the same origin in CAMERA space (world*view): %.1f %.1f %.1f\n"
       "    draw: %u primitive(s), stride %u, texture %u, %s\n",
       d->world[0], d->world[1], d->world[2], d->world[3], d->world[12],
-      d->world[13], d->world[14], g_ld_viewpos[0], g_ld_viewpos[1],
-      g_ld_viewpos[2], d->prim_count, d->vertex_stride, d->texture,
+      d->world[13], d->world[14], viewpos[0], viewpos[1], viewpos[2],
+      d->prim_count, d->vertex_stride, d->texture,
       d->programmable ? "VS" : "FVF");
   if (!d->nlights)
     x2_log_error(
@@ -228,9 +226,9 @@ void d3d8_light_dump(const GpuDraw *d) {
       dw[0] = L->position[0] - d->world[12];
       dw[1] = L->position[1] - d->world[13];
       dw[2] = L->position[2] - d->world[14];
-      dv[0] = L->position[0] - g_ld_viewpos[0];
-      dv[1] = L->position[1] - g_ld_viewpos[1];
-      dv[2] = L->position[2] - g_ld_viewpos[2];
+      dv[0] = L->position[0] - viewpos[0];
+      dv[1] = L->position[1] - viewpos[1];
+      dv[2] = L->position[2] - viewpos[2];
       distw = sqrtf(dw[0] * dw[0] + dw[1] * dw[1] + dw[2] * dw[2]);
       distv = sqrtf(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
       den = L->atten[0] + L->atten[1] * distw + L->atten[2] * distw * distw;

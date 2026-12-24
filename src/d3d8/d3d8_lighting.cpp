@@ -170,12 +170,7 @@ void d3d8_fill_lighting(const D3D8State *s, GpuDraw *out) {
                    "cone, so it is lit as a point light -- brighter "
                    "outside the cone than the engine asked for.\n");
   }
-  {
-    float wv[16];
-    d3d8_worldview_transform(s, wv);
-    x2::d3d8::d3d8_light_note_viewpos(wv[12], wv[13], wv[14]);
-  }
-  x2::d3d8::d3d8_light_dump(out);
+  x2::d3d8::d3d8_light_dump(s, out);
   x2::d3d8::d3d8_light_survey(out);
 }
 
