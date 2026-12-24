@@ -141,10 +141,12 @@ elseif(ANDROID)
     set(X2_SDL SDL3::SDL3-shared)
     set(X2_SDL_ANDROID_JAVA_DIR
         "${X2_ANDROID_PORT_PREFIX}/share/android-port/sdl3-java")
-    set(X2_ANDROID_FRAMEWORK_JAVA_DIR
-        "${X2_ANDROID_PORT_PREFIX}/share/android-port/framework-java")
+    # The pinned checkout's own sources; a prefix can be older than the pin.
     if(NOT IS_DIRECTORY "${X2_ANDROID_FRAMEWORK_JAVA_DIR}")
-        message(FATAL_ERROR "x2native: shared android-port prefix omitted Android framework Java sources")
+        message(FATAL_ERROR
+            "x2native: no Android framework Java sources at "
+            "X2_ANDROID_FRAMEWORK_JAVA_DIR=\"${X2_ANDROID_FRAMEWORK_JAVA_DIR}\". "
+            "tools/build_android.py passes the pinned android-port's.")
     endif()
     set(X2_ANDROID_CXX_LIBRARY
         "${X2_ANDROID_PORT_PREFIX}/share/android-port/cxx/${ANDROID_ABI}/libc++_shared.so")

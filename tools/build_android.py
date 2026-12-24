@@ -70,6 +70,11 @@ def run(command: list[str], *, cwd: Path) -> None:
     subprocess.run(command, cwd=cwd, check=True)
 
 
+def android_framework_java() -> Path:
+    """The Java sources of the pinned android-port checkout."""
+    return android_port_tool().parents[1] / "android_port" / "java"
+
+
 def android_port_tool() -> Path:
     root = Path(shared_dir("android-port", "tools/android_port.py"))
     # The Android build may be run without the launcher; still enforce its pin.
@@ -376,6 +381,7 @@ def main() -> int:
             # investigation into the packaged product tree.
             f"-DPython3_EXECUTABLE={sys.executable}",
             f"-DX2_ANDROID_PORT_PREFIX={prefix}",
+            f"-DX2_ANDROID_FRAMEWORK_JAVA_DIR={android_framework_java()}",
             f"-Dlibzt_DIR={libzt_prefix(ndk, args.api, args.abi) / 'lib/cmake/libzt'}",
         ],
         cwd=root,

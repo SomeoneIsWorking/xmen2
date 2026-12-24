@@ -22,3 +22,6 @@ and touch are back. Starting the game on the phone needs the user's word.
 Now pinned: android-port `dc9908f` (also folders listed side by side, [issue 229](../issues/0229-slow-first-start-and-level-loads-on-the-tablet.md)) and setup-ui `89ae27a`.
 On the BKY-W09, 2026-12-24: twice out of a running level to the launcher for 20 s and back, in the same process. The picture was
 there, the audio stream was playing again, and a finger on the stick walked the hero.
+
+The framework's Java comes from the pinned checkout (`X2_ANDROID_FRAMEWORK_JAVA_DIR`); android-port no longer copies it into the
+native prefix.

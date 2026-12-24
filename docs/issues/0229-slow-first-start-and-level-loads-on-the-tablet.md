@@ -44,5 +44,5 @@ A load without a record is served by the game's packages (`src/native/package_fi
 each level, hero and menu, and they name 258 of the 295 files the measured level opens. When the game opens a package, the threads
 ask for what it names.
 
-Continue start on the BKY-W09 (act1/insect/insect2), 2026-12-24, from the first picture to the level: 27.4 s before, 10.7 s and
-11.1 s without a record, 4.8 s and 5.7 s with one. The phone is not measured.
+Continue start on the BKY-W09 (act1/insect/insect2), 2026-12-24, from the first picture to the level: 27.4 s before, 9.9 s and
+9.5 s without a record, 3.1 s with one, twice. The phone is not measured.
