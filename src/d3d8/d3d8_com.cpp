@@ -1,6 +1,7 @@
 #include "../native/x2_log.h"
 /* See d3d8_com.h. */
 #include "d3d8_com.h"
+#include "d3d8_objects_by_guest.h"
 
 #include "../native/stdcall_import.h"
 #include "guest_heap.h"
@@ -105,17 +106,11 @@ static void check_order(void) {
 /* ---- objects ----------------------------------------------------------- */
 
 /*
- * What the guest sees. Twelve bytes, of which only the first word is defined
- * by anything outside this file: COM objects are opaque to their holders, and
- * the engine only ever dereferences [obj] to reach the vtable.
- *
- * The magic exists so that a pointer arriving as a this-pointer can be
- * REJECTED rather than misread. Before it, a guest pointer that was not ours
- * would have been treated as an object and the index word read from whatever
- * was there.
+ * What the guest sees: the vtable pointer and nothing else. COM objects are
+ * opaque to their holders, and the engine only ever dereferences [obj] to
+ * reach the vtable.
  */
-#define D3D8_OBJ_MAGIC 0x38443344u /* "D3D8" little-endian */
-#define D3D8_OBJ_SIZE 12u
+#define D3D8_OBJ_SIZE 4u
 
 struct D3D8Object {
   uint32_t guest;
@@ -129,6 +124,8 @@ struct D3D8Object {
 
 static D3D8Object **g_objs;
 static int g_nobjs, g_objcap;
+
+static x2::d3d8::ObjectsByGuest g_by_guest;
 
 D3D8Object *d3d8_object_new(D3D8IfaceId id, void *ctx) {
   Iface *f = iface_of(id);
@@ -155,9 +152,8 @@ D3D8Object *d3d8_object_new(D3D8IfaceId id, void *ctx) {
   o->refs = 1;
   o->live = 1;
   WR32(g + 0u, d3d8_iface_vtable(id));
-  WR32(g + 4u, D3D8_OBJ_MAGIC);
-  WR32(g + 8u, (uint32_t)g_nobjs);
   g_objs[g_nobjs++] = o;
+  g_by_guest.add(g, o);
   return o;
 }
 
@@ -208,7 +204,7 @@ long d3d8_object_release(D3D8Object *o) {
      * The object is RETIRED, not freed. Freeing it would return its guest
      * block to the arena, and a stale guest pointer would then land in
      * whatever was allocated next -- which reads as memory corruption
-     * rather than as a use-after-release. Keeping it costs twelve bytes
+     * rather than as a use-after-release. Keeping it costs a few bytes
      * and makes the mistake say its own name.
      */
     o->live = 0;
@@ -250,15 +246,7 @@ void d3d8_object_report(void) {
                   g_objs[i]->refs);
 }
 
-D3D8Object *d3d8_object_from_guest(uint32_t g) {
-  uint32_t idx;
-  if (!g || RD32(g + 4u) != D3D8_OBJ_MAGIC)
-    return NULL;
-  idx = RD32(g + 8u);
-  if (idx >= (uint32_t)g_nobjs)
-    return NULL;
-  return g_objs[idx]->guest == g ? g_objs[idx] : NULL;
-}
+D3D8Object *d3d8_object_from_guest(uint32_t g) { return g_by_guest.find(g); }
 
 /* ---- dispatch ---------------------------------------------------------- */
 

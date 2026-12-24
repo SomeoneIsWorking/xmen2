@@ -175,3 +175,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **256 light slots per lit draw** (`d3d8_state.h`, `d3d8_lighting.cpp`). Every lit draw looked at all 256 of
   Direct3D's light slots to find the few that are on. The lights that are on are a set of bits now and a draw goes
   through those: by samples about 270,000 main-thread instructions per fight frame before, 72,000 after.
+- **Finding a Direct3D object** (`d3d8_com.cpp`). Each buffer or texture the game binds was found by reading a mark
+  and a number out of the game's memory, then a list, then the object: three waits for memory. A table by address
+  finds it in one before the object itself: about 470,000 per fight frame before, 370,000 after.
