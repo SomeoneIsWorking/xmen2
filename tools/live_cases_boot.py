@@ -9,6 +9,7 @@ from pathlib import Path
 
 from binding_rows import load_env
 from live_harness import ROOT, Case, TUTORIAL_MAP
+from live_menu import keyboard_into_gameplay
 from live_game import (
     reach_authored_conversation,
     reach_camera_only_lock,
@@ -343,3 +344,45 @@ def case_foreign_libraries(case: Case) -> None:
                "Alchemy Report Handler" not in log)
     case.check("every other library of the install is the game's",
                log.count("is not part of the game") == len(FOREIGN_LIBRARIES))
+
+
+def case_loading_bar(case: Case) -> None:
+    """A Continue start and a level load, each file opened as slowly as a
+    phone's storage opens it: "Loading" and its bar stay on screen and move,
+    and go when the level is up."""
+    case.prepare_profile(["boot.mode=continue"])
+    case.runtime_settings.append("loading.slow_us=8000")
+    case.seed_save("autosave0.save")
+    case.launch({})
+    case.wait_control(60)
+
+    def loads() -> list[tuple[int, float, int]]:
+        found = re.findall(r"loading: (\d+) file\(s\) in ([\d.]+) s, (\d+) "
+                           r"picture", case.log_text())
+        return [(int(n), float(s), int(p)) for n, s, p in found]
+
+    def watch(what: str, before: int) -> None:
+        deadline = time.monotonic() + 90
+        shots = 0
+        while time.monotonic() < deadline and len(loads()) == before:
+            if shots < 6:
+                shots += 1
+                case.shot("%s-%d" % (what, shots))
+            time.sleep(2)
+        after = loads()[before:]
+        case.check("the %s is over and was counted" % what, bool(after),
+                   str(after))
+        if after:
+            files, seconds, pictures = after[0]
+            case.check("its bar was drawn at least three times a second",
+                       pictures >= 3 * (seconds - 1.5) > 0,
+                       "%d file(s), %.1f s, %d picture(s)"
+                       % (files, seconds, pictures))
+        time.sleep(2)
+        case.shot("%s-over" % what)
+
+    watch("start", 0)
+    keyboard_into_gameplay(case, 300)
+    before = len(loads())
+    case.http("/console?command=loadmap%20act1/sanctuary/sanctuary1")
+    watch("level", before)

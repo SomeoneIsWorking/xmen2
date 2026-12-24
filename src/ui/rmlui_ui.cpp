@@ -1,7 +1,7 @@
 /*
  * RmlUi/SDL_GPU lifetime for the port's overlays that are not settings:
- * touch controls, the skip button, the revive prompt and the autosave
- * notice. Each document owns its own content.
+ * touch controls, the skip button, the revive prompt, the autosave notice
+ * and the loading bar. Each document owns its own content.
  */
 #include "rmlui_ui.h"
 #include "../config/environment.h"
@@ -21,6 +21,7 @@
 #include "environment.h"
 #include "extraction_revive_document.hpp"
 #include "igb_textures.hpp"
+#include "loading_document.hpp"
 #include "skip_document.hpp"
 #include "touch_document.hpp"
 #include "touch_runtime.h"
@@ -38,6 +39,7 @@ Rml::Context *context;
 x2::ui::SkipDocument skip_document;
 x2::ui::ExtractionReviveDocument revive_document;
 x2::ui::AutosaveNoticeDocument autosave_document;
+x2::ui::LoadingDocument loading_document;
 bool initialized;
 /* The draft a report asked the form for, then the form built over it. */
 const lucent::bug_report::Draft *bug_report_draft;
@@ -71,6 +73,7 @@ void sync_surface_metrics(SDL_Window *window, unsigned width, unsigned height) {
 
 void discard_partial_initialization() {
   bug_report_form.reset();
+  loading_document.shutdown();
   autosave_document.shutdown();
   revive_document.shutdown();
   skip_document.shutdown();
@@ -140,6 +143,10 @@ bool initialize(SDL_GPUDevice *device, SDL_Window *window, unsigned width,
     discard_partial_initialization();
     return initialize_failed("loading the autosave notice document");
   }
+  if (!loading_document.load(context)) {
+    discard_partial_initialization();
+    return initialize_failed("loading the loading bar document");
+  }
   initialized = true;
   x2_log_info("RMLUI: overlays initialized.\n");
   return true;
@@ -156,9 +163,10 @@ void ui_render(SDL_GPUDevice *device, SDL_GPUCommandBuffer *command_buffer,
   /* The paid revive offer: gameplay only. */
   const bool revive_visible = x2::ui::ExtractionReviveDocument::wanted();
   const bool autosave_visible = x2::ui::AutosaveNoticeDocument::wanted();
+  const bool loading_visible = x2::ui::LoadingDocument::wanted();
   const bool bug_report_visible = bug_report_draft != nullptr;
   if ((!touch_visible && !skip_visible && !revive_visible &&
-       !autosave_visible && !bug_report_visible) ||
+       !autosave_visible && !loading_visible && !bug_report_visible) ||
       !device || !command_buffer || !swapchain || !window ||
       !initialize(device, window, width, height)) {
     x2::input::touch_runtime_note_drawn({});
@@ -187,6 +195,7 @@ void ui_render(SDL_GPUDevice *device, SDL_GPUCommandBuffer *command_buffer,
   skip_document.update();
   revive_document.update();
   autosave_document.update();
+  loading_document.update();
   context->Update();
   context->Render();
   render_interface->EndFrame();
@@ -198,6 +207,7 @@ void ui_gpu_shutdown(void) {
     return;
   bug_report_form.reset();
   bug_report_draft = nullptr;
+  loading_document.shutdown();
   autosave_document.shutdown();
   revive_document.shutdown();
   skip_document.shutdown();

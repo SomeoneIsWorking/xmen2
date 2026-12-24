@@ -62,6 +62,8 @@ States: `verified` means the stated outcome was observed with durable evidence;
 | S028 | The desktop packages find a new version and update themselves from Options | partial | S008, S017, S022 | G005 |
 | S029 | Anti-aliasing in Options > Video | verified | S003, S008 | G002 |
 | S030 | Brightness slider in Options > Video | verified | S003, S008 | G002 |
+| S031 | Skip for ordinary conversations, up to the player's next choice | verified | S002, S008 | G002 |
+| S032 | "Loading" and a bar while the game starts and loads a level | verified | S002, S003 | G002 |
 
 ## State details and evidence
 
@@ -2398,3 +2400,12 @@ Linux.
 
 Plan [#254](plans/0254-brightness.md). Options > Video > Brightness makes the picture darker or lighter; the middle is the
 game's own. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on Linux.
+
+### S031 — conversation skip: verified
+
+Plan [#255](plans/0255-skip-conversations.md). Shown by `tools/live_case.py conversation-skip` on Linux.
+
+### S032 — loading bar: verified
+
+Plan [#256](plans/0256-loading-bar.md). Shown by `tools/live_case.py loading-bar` on Linux with files opened as slowly as a
+phone's storage opens them.

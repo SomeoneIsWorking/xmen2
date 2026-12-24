@@ -62,6 +62,7 @@ from pathlib import Path
 from live_cases_boot import (
     case_boot_continue,
     case_foreign_libraries,
+    case_loading_bar,
     case_cutscene_skip,
     case_cutscene_skip_early,
     case_manual_continue,
@@ -124,6 +125,7 @@ from live_cases_extraction import (
     case_extraction_paid,
 )
 from live_cases_conversation import (BRIEFING_SHAPES, case_touch_briefing,
+                                     case_conversation_skip,
                                      case_touch_cinematic,
                                      case_touch_conversation)
 from live_cases_game_tip import case_touch_game_tip
@@ -139,6 +141,7 @@ from live_harness import BINARY, DEFAULT_PORT, Case, RunOptions, refuse
 
 CASES = {
     "cutscene-skip": case_cutscene_skip,
+    "loading-bar": case_loading_bar,
     "cutscene-skip-early": case_cutscene_skip_early,
     "boot-continue": case_boot_continue,
     "foreign-libraries": case_foreign_libraries,
@@ -158,6 +161,7 @@ CASES = {
     "touch-conversation-4x3": case_touch_conversation,
     "touch-conversation-16x9": case_touch_conversation,
     "touch-conversation-20x9": case_touch_conversation,
+    "conversation-skip": case_conversation_skip,
     "touch-cinematic": case_touch_cinematic,
     **{name: case_touch_briefing for name in BRIEFING_SHAPES},
     "menu-touch": case_menu_touch,

@@ -1,7 +1,6 @@
 """Live case for a conversation on touch (docs/touch-play.md).
 
-The run continues the tutorial autosave into its opening conversation, a
-line and one "continue..." response at a time, and taps that response's card
+The run loads the tutorial into its opening conversation, a line and one "continue..." response at a time, and taps that response's card
 until the conversation ends and gameplay's controls are back. It then loads
 the Sanctuary hub, starts Cyclops' conversation there (1_sanctuary1_0150) with
 startConversation, taps through to the player's question list, taps the
@@ -20,7 +19,7 @@ import urllib.parse
 
 from live_cases_use_prompt import press
 from live_game import live_controls, live_viewport
-from live_harness import Case
+from live_harness import TUTORIAL_MAP, Case
 from live_menu import finger_tall, keyboard_into_gameplay, read_menu
 
 # The window each variant runs in: a tablet (a 2800x1840 panel's
@@ -115,12 +114,11 @@ def gameplay_back(case: Case) -> bool:
 
 def case_touch_conversation(case: Case) -> None:
     width, height = SHAPES[case.name]
-    case.prepare_profile(["boot.mode=continue", "input.touch_controls=2",
+    case.prepare_profile(["boot.mode=normal", "input.touch_controls=2",
                           "video.width=%d" % width,
                           "video.height=%d" % height,
                           "video.mode=windowed"])
-    case.seed_save("autosave0.save")
-    case.launch({"X2_FILES": "1"})
+    case.launch({"X2_FILES": "1", "X2_BOOT_MAP": TUTORIAL_MAP})
     case.wait_control(60)
 
     shown = wait_line(case, 120)
@@ -213,16 +211,15 @@ def skip_drawn(case: Case) -> bool:
 
 
 def case_touch_cinematic(case: Case) -> None:
-    """The tutorial's opening cinematic on touch, from the autosave's Continue
-    to gameplay: the stretches with no conversation up and every line of the
+    """The tutorial's opening cinematic on touch, from the level's load to
+    gameplay: the stretches with no conversation up and every line of the
     conversations inside it, each line tapped on its card. Sampled four times
     a second, the cinematic offers its Skip, and gameplay's controls come
     back at its end."""
-    case.prepare_profile(["boot.mode=continue", "input.touch_controls=2",
+    case.prepare_profile(["boot.mode=normal", "input.touch_controls=2",
                           "video.width=1280", "video.height=720",
                           "video.mode=windowed"])
-    case.seed_save("autosave0.save")
-    case.launch({"X2_FILES": "1"})
+    case.launch({"X2_FILES": "1", "X2_BOOT_MAP": TUTORIAL_MAP})
     case.wait_control(60)
 
     samples = {"cinematic": 0, "conversation": 0}
@@ -301,6 +298,82 @@ def skip_rect(case: Case) -> tuple[float, ...] | None:
         if found:
             return tuple(float(v) for v in found.groups())
     return None
+
+
+def press_skip(case: Case, width: int, height: int) -> bool:
+    rect = skip_rect(case)
+    return rect is not None and press(case, (rect[0] + rect[2] * 0.5) / width,
+                                      (rect[1] + rect[3] * 0.5) / height)
+
+
+def case_conversation_skip(case: Case) -> None:
+    """Skipping a conversation no cutscene owns (Cyclops' in the Sanctuary):
+    the Skip button is clear of the panel and goes to the question list,
+    where it is withdrawn; a question's answer skips back to the list with
+    Escape, and the goodbye leaves the conversation."""
+    width, height = 1600, 720
+    case.prepare_profile(["boot.mode=continue", "input.touch_controls=2",
+                          "video.width=%d" % width,
+                          "video.height=%d" % height,
+                          "video.mode=windowed"])
+    case.seed_save("autosave0.save")
+    case.launch({"X2_FILES": "1"})
+    case.wait_control(60)
+    keyboard_into_gameplay(case, 300)
+    case.http("/console?command=loadmap%20" + urllib.parse.quote(HUB))
+    time.sleep(5)
+    keyboard_into_gameplay(case, 300)
+    case.http("/console?command=runscript%20" + urllib.parse.quote(
+        'startConversation("%s")' % CHOICES))
+    shown = wait_line(case, 20)
+    case.check("the conversation opens on a line with one response",
+               len(shown.get("responses", [])) == 1, json.dumps(shown)[:200])
+    if not shown:
+        return
+    rect = skip_rect(case)
+    case.shot("line")
+    case.check("the line offers the Skip button", rect is not None)
+    if not rect:
+        return
+    top = shown["panel_high"]["y"] * height
+    case.check("the button is clear of the panel", rect[1] + rect[3] <= top,
+               "button %s, panel from %.0f" % (rect, top))
+
+    def at_list() -> dict:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            now = conversation(case) or {}
+            if len(now.get("responses", [])) > 1 and now.get("accepts"):
+                return now
+            time.sleep(0.3)
+        return {}
+
+    case.check("a finger on Skip is delivered",
+               press_skip(case, width, height))
+    listed = at_list()
+    case.check("the skip stopped at the question list", bool(listed),
+               json.dumps(conversation(case))[:300])
+    case.shot("choices")
+    case.check("nothing is left to skip there", skip_rect(case) is None)
+    if not listed:
+        return
+
+    case.check("a question is asked", tap(case, listed["responses"][0]))
+    shown = wait_line(case, 8, listed.get("line_id"))
+    case.http("/key?name=Escape&hold=0.2")
+    again = at_list()
+    case.check("Escape skipped its answer, to a question list", bool(again),
+               "from line %s to %s" % (shown.get("line_id"),
+                                       again.get("line_id")))
+    if not again:
+        return
+    tap(case, again["responses"][-1])
+    if wait_line(case, 5, again.get("line_id")):
+        press_skip(case, width, height)
+    case.check("the goodbye ended the conversation", wait_gone(case, 20))
+    case.check("gameplay's controls are back", gameplay_back(case),
+               "drawn: %s" % sorted(live_controls(case)))
+    case.shot("after")
 
 
 def case_touch_briefing(case: Case) -> None:

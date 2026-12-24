@@ -24,5 +24,5 @@ screen that looked like a hang. 53 s in, the game's main thread had used only 9.
 What it waited for is not measured: file opens through the folder grant, or the graphics driver building the shaders anew
 after an update. A second start of the same version tells the two apart.
 
-A start with Continue presents black until the level is up (`src/presentation/boot_blackout.cpp`), with nothing on screen to
-say it is loading.
+A load says so now, with a bar ([plan 256](../plans/0256-loading-bar.md)), and leaves its files and seconds in the log. On the PC the
+files are opened evenly through a start: 1,390 of them in 2 s.

@@ -42,6 +42,7 @@
 #include "gpu_shadow.h"
 #include "gpu_upload_batch.h"
 #include "gpu_viewport.h"
+#include "load_screen.h"
 #include "rmlui_ui.h"
 #include "settings_store.h"
 #include <stdlib.h>
@@ -508,6 +509,13 @@ void gpu_frame_end(void) {
     g_output = NULL;
     return;
   }
+  /* Boot presentation policy: withhold the retail boot's branding (legal
+     loading backdrop, splash art) by presenting black until the
+     destination map is up, under the overlays (the loading bar); see
+     src/presentation/boot_blackout.cpp. */
+  if (x2::presentation::boot_blackout_active())
+    gpu_present_boot_blackout(
+        g_cmd, x2::gpu::gpu_headless_active() ? g_swap : final_output);
   /* A headless run draws the overlays into its own target, so its captures
      show what a windowed run presents. */
   if (!g_offscreen)
@@ -517,12 +525,6 @@ void gpu_frame_end(void) {
     x2::gpu::gpu_brightness_apply_in_place(g_cmd, g_swap, g_swap_w, g_swap_h);
     x2::ui::ui_render(g_gpu, g_cmd, g_swap, g_swap_w, g_swap_h, g_win);
   }
-  /* Boot presentation policy: withhold the retail boot's branding (legal
-     loading backdrop, splash art) by presenting black until the
-     destination map is up; see src/presentation/boot_blackout.cpp. */
-  if (x2::presentation::boot_blackout_active())
-    gpu_present_boot_blackout(
-        g_cmd, x2::gpu::gpu_headless_active() ? g_swap : final_output);
   x2::gpu::gpu_capture_submit_frame(
       g_gpu, g_cmd, x2::gpu::gpu_headless_active(),
       x2::gpu::gpu_headless_active() ? g_swap : final_output,
@@ -536,6 +538,7 @@ void gpu_frame_end(void) {
     g_output = NULL;
   }
   g_frames_presented++;
+  x2::native::load_screen_frame_presented();
   gpu_capture_frame(
       x2::gpu::gpu_headless_active(), x2::gpu::gpu_headless_frames(),
       x2::gpu::gpu_headless_width(), x2::gpu::gpu_headless_height());

@@ -19,6 +19,7 @@
 #include "guest_memory.h"
 #include "host_dir_cache.h"
 #include "host_files.h"
+#include "load_screen.h"
 #include "platform_posix.h"
 #include "win_path.h"
 
@@ -112,6 +113,7 @@ void imp_MSVCR71_fopen(CPU *C) {
     if (wr)
       host_dir_forget_for(host);
     k32_open_note(guest, g_files[i] != NULL, repl, host);
+    x2::native::load_screen_file_opened();
     ret_c(C, g_files[i] ? (uint32_t)(i + 1) : 0u);
     return;
   }

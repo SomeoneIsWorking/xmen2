@@ -308,6 +308,9 @@ lucent::cvar::Var<std::string> g_peek{"peek", ""};
    browser has no environment to put X2_FILES in, and the one place a stalled
    loader can be seen is what it asked the filesystem for. */
 lucent::cvar::Var<bool> g_files{"files", false};
+/* Microseconds added to every file a load opens, so a PC loads as slowly as a
+   phone's storage does and the loading bar can be watched. */
+lucent::cvar::Var<long> g_loading_slow_us{"loading.slow_us", 0};
 lucent::cvar::Var<bool> g_unpaced{"unpaced", false};
 lucent::cvar::Var<bool> g_unbounded{"unbounded", false};
 lucent::cvar::Var<long> g_quantum{"quantum", 20000};
@@ -446,6 +449,7 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_files);
   lucent::cvar::register_var(g_unpaced);
   lucent::cvar::register_var(g_unbounded);
+  lucent::cvar::register_var(g_loading_slow_us);
   lucent::cvar::register_var(g_quantum);
   lucent::cvar::register_var(g_physical_memory_mb);
   lucent::cvar::register_var(g_movie_spin);

@@ -17,6 +17,7 @@
 #include "../input/gameplay_control.h"
 #include "behaved_player.h"
 #include "conversation_player.h"
+#include "conversation_skip.h"
 #include "cutscene_control_clock.h"
 #include "cutscene_dialogue.h"
 #include "cutscene_event_player.h"
@@ -404,6 +405,7 @@ void x2_override_004d7c10(CPU *cpu) {
 void x2_override_004a00d0(CPU *cpu) {
   uint32_t mask = 0;
   int down = 0, locked, requested, briefing;
+  bool talking;
 
   x86_guest_body(cpu, "XMen2.exe", 0x004a00d0u);
   retire_released_sequence();
@@ -419,7 +421,10 @@ void x2_override_004a00d0(CPU *cpu) {
   const bool shared = x2::retail::NetSession(*cpu).player_count() > 1u;
   /* A briefing's cancel script is CHud's own action-20 skip. */
   briefing = x2::native::hud_cinematic_skippable();
-  x2_cutscene_skip_offer((locked && !shared) || briefing);
+  /* A conversation nothing locks has no cutscene to complete: its own lines
+     are answered up to the player's next choice. */
+  talking = !locked && x2::native::conversation_skippable(cpu);
+  x2_cutscene_skip_offer(((locked || talking) && !shared) || briefing);
   g_player.input_polls++;
   if (call_action_mask(cpu, &mask))
     down = !!(mask & (1u << CINEMATIC_SKIP_ACTION));
@@ -429,7 +434,10 @@ void x2_override_004a00d0(CPU *cpu) {
     x2::native::hud_cinematic_skip_press();
   if (!shared && ((down && !g_player.skip_down) || requested)) {
     g_player.input_edges++;
-    (void)finish(cpu);
+    if (talking)
+      (void)x2::native::conversation_skip(cpu);
+    else
+      (void)finish(cpu);
   }
   g_player.skip_down = (unsigned)down;
 }

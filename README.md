@@ -75,7 +75,8 @@ have the same one:
   gameplay. Keys and controller buttons can be changed for each player.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
-- **Cutscenes can be skipped.**
+- **Cutscenes and conversations can be skipped.** A conversation stops at your next choice.
+- **A loading bar** when the game starts and when a level loads.
 - **The game updates itself** on a computer: the main menu says when a new version is out, and
   Options > Updates shows what is new and installs it. The automatic look can be turned off.
 - **Bug reports from inside the game**: press **F8**, write what went wrong, and a folder with the

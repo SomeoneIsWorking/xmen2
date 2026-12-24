@@ -13,6 +13,7 @@
  */
 #include "crt_format.h"
 #include "guest_memory.h"
+#include "load_screen.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -47,6 +48,11 @@ void k32_open_note(const char *guest, int ok, int replaced, const char *host) {
   (void)replaced;
   (void)host;
   fprintf(stderr, "test_vformat: unexpected file-open note\n");
+  abort();
+}
+
+void x2::native::load_screen_file_opened(void) {
+  fprintf(stderr, "test_vformat: unexpected loading step\n");
   abort();
 }
 

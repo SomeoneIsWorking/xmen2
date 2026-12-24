@@ -1017,6 +1017,17 @@ target_compile_definitions(test_cutscene_dialogue PRIVATE X86_NATIVE)
 target_link_libraries(test_cutscene_dialogue PRIVATE pthread)
 add_test(NAME cutscene_dialogue COMMAND test_cutscene_dialogue)
 
+add_executable(test_conversation_skip
+               tests/test_conversation_skip.cpp
+               src/native/conversation_skip.cpp)
+target_include_directories(test_conversation_skip PRIVATE src/native)
+add_test(NAME conversation_skip COMMAND test_conversation_skip)
+
+add_executable(test_load_progress tests/test_load_progress.cpp
+               src/presentation/load_progress.cpp)
+target_include_directories(test_load_progress PRIVATE src/presentation)
+add_test(NAME load_progress COMMAND test_load_progress)
+
 add_executable(test_behaved_player_heap
                tests/test_behaved_player_heap.cpp
                src/native/behaved_player.cpp src/native/guest_memory.cpp src/native/guest_memory_arena.cpp)
@@ -2033,6 +2044,7 @@ add_library(x2_rmlui_ui STATIC
     src/ui/skip_document.cpp
     src/ui/extraction_revive_document.cpp
     src/ui/autosave_notice_document.cpp
+    src/ui/loading_document.cpp
     src/ui/window_icon.cpp
     src/ui/igb_textures.cpp)
 target_include_directories(x2_rmlui_ui PRIVATE src/native src/config
@@ -2188,6 +2200,7 @@ set(X2_NATIVE_SOURCES
     src/native/x86_dispatch_report.cpp
     src/presentation/aspect_fit.cpp
     src/presentation/boot_blackout.cpp
+    src/presentation/load_progress.cpp
     src/presentation/window_settings.cpp
     src/presentation/display_mode_seed.cpp
     src/presentation/live_resolution.cpp
@@ -2278,6 +2291,7 @@ set(X2_NATIVE_SOURCES
     src/native/audio_channel_poll_verify.cpp
     src/runtime/x86_abi/x87crt.cpp
     src/native/kernel32.cpp
+    src/native/load_screen.cpp
     src/native/kernel32_find.cpp
     src/native/kernel32_handle_table.cpp
     src/native/kernel32_wait.cpp
@@ -2322,6 +2336,7 @@ set(X2_NATIVE_SOURCES
     src/native/behaved_player.cpp
     src/native/cutscene_event_player.cpp
     src/native/conversation_player.cpp
+    src/native/conversation_skip.cpp
     src/native/cutscene_dialogue.cpp
     src/native/cutscene_script_audio.cpp
     src/native/cutscene_player_policy.cpp
