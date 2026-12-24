@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import re
+import shutil
 import time
+from pathlib import Path
 
-from live_harness import Case, TUTORIAL_MAP
+from binding_rows import load_env
+from live_harness import ROOT, Case, TUTORIAL_MAP
 from live_game import (
     reach_authored_conversation,
     reach_camera_only_lock,
@@ -300,3 +303,43 @@ def case_manual_continue(case: Case) -> None:
     resolved = sum("UNRESOLVED" not in line for line in handles)
     case.check("hero handles resolved after manual Continue",
                resolved >= 1, " | ".join(handles))
+
+
+def install_with_foreign_libraries(case: Case) -> Path:
+    """The player's install, linked file by file, with the libraries a graphics
+    wrapper for the original game leaves beside XMen2.exe."""
+    source, install = Path(load_env(ROOT)), case.dir / "install"
+    install.mkdir()
+    for entry in source.iterdir():
+        if entry.name.lower() == "xmen2.exe":
+            shutil.copy2(entry, install / entry.name)
+        else:
+            (install / entry.name).symlink_to(entry)
+    for name in FOREIGN_LIBRARIES:
+        (install / name).write_bytes(b"MZ not a library of the game\n")
+    return install
+
+
+FOREIGN_LIBRARIES = ("D3D8.dll", "ddraw.dll")
+
+
+def case_foreign_libraries(case: Case) -> None:
+    """A wrapper's DLLs in the install do not stop the game: its library sweep
+    is not shown them, so it raises no report box, and it reaches the menu."""
+    case.prepare_profile(["boot.mode=normal"])
+    install = install_with_foreign_libraries(case)
+    case.launch({"GAME_PC_DIR": str(install)}, args=(str(install),))
+    case.wait_control(60)
+    for name in FOREIGN_LIBRARIES:
+        case.check("the sweep met %s" % name,
+                   case.wait_log("install: %s is not part of the game" % name,
+                                 90))
+    first = case.status_frames()
+    time.sleep(5)
+    case.check("the game still draws after the sweep",
+               case.alive() and case.status_frames() > first)
+    log = case.log_text()
+    case.check("the engine raised no report box",
+               "Alchemy Report Handler" not in log)
+    case.check("every other library of the install is the game's",
+               log.count("is not part of the game") == len(FOREIGN_LIBRARIES))

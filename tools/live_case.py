@@ -61,6 +61,7 @@ from pathlib import Path
 
 from live_cases_boot import (
     case_boot_continue,
+    case_foreign_libraries,
     case_cutscene_skip,
     case_cutscene_skip_early,
     case_manual_continue,
@@ -140,6 +141,7 @@ CASES = {
     "cutscene-skip": case_cutscene_skip,
     "cutscene-skip-early": case_cutscene_skip_early,
     "boot-continue": case_boot_continue,
+    "foreign-libraries": case_foreign_libraries,
     "pad-late": case_pad_late,
     "touch-pad": case_touch_pad,
     "touch-use-prompt": case_touch_use_prompt,

@@ -334,7 +334,7 @@ Repository-level `tests/` owns focused verification.
 - **An Xbox-derived behavioral fact** → the relevant claim/RE authority. There
   is no Xbox static product owner.
 
-Win32 handle storage is `kernel32_handle_table.cpp` (the table, thread-handle aliasing and
+`kernel32_find.cpp` owns directory listings (FindFirstFileA and its pair) and which DLL files the game is shown. Win32 handle storage is `kernel32_handle_table.cpp` (the table, thread-handle aliasing and
 its selftest); `kernel32_handles.h` is its private shared representation. `kernel32_wait.cpp` owns consuming signaled objects,
 thread-completion waits, timer pumping and guest-clock deadlines. `kernel32_virtual.cpp` owns VirtualAlloc, VirtualFree, VirtualQuery and
 GlobalMemoryStatus with the reservation and decommit records they share;
