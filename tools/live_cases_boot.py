@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 import shutil
 import time
@@ -11,6 +12,7 @@ from binding_rows import load_env
 from live_harness import ROOT, Case, TUTORIAL_MAP
 from live_menu import keyboard_into_gameplay
 from live_game import (
+    png_mean_diff,
     reach_authored_conversation,
     reach_camera_only_lock,
     wait_controls_unlocked,
@@ -363,13 +365,24 @@ def case_loading_bar(case: Case) -> None:
 
     def watch(what: str, before: int) -> None:
         deadline = time.monotonic() + 90
-        shots = 0
+        shots: list[Path] = []
         while time.monotonic() < deadline and len(loads()) == before:
-            if shots < 6:
-                shots += 1
-                case.shot("%s-%d" % (what, shots))
-            time.sleep(2)
+            shot = case.shot("%s-%02d" % (what, len(shots) + 1))
+            if len(loads()) == before:
+                shots.append(shot)
+            time.sleep(0.4)
         after = loads()[before:]
+        # The start: the legal text, black, the level's own loading picture.
+        most = 2 if what == "start" else 1
+        jumps = sum(png_mean_diff(a, b) > 8
+                    for a, b in itertools.pairwise(shots))
+        case.check("the %s changed its picture %d time(s), %d at most"
+                   % (what, jumps, most), len(shots) > 3 and jumps <= most,
+                   "%d shot(s)" % len(shots))
+        if what == "start":
+            case.check("the level's own loading screen was opened",
+                       "the level's own loading screen opens"
+                       in case.log_text())
         case.check("the %s is over and was counted" % what, bool(after),
                    str(after))
         if after:

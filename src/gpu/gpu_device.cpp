@@ -29,6 +29,7 @@
 #include "gpu_depth_binding.h"
 #include "gpu_device.h"
 #include "gpu_draw.h"
+#include "gpu_frame_limit.h"
 #include "gpu_frame_timing.h"
 #include "gpu_frame_timing_report.h"
 #include "gpu_headless.h"
@@ -54,6 +55,8 @@ static SDL_Window *g_win; /* swapchain claimed on this */
 SDL_GPUCommandBuffer *g_cmd;
 SDL_GPUTexture *g_swap;
 SDL_GPURenderPass *g_pass;
+/* The open frame is the last one again: no scene pass, which would clear it. */
+static bool g_repeating;
 uint32_t g_swap_w, g_swap_h;
 static SDL_GPUTexture *g_output;
 static uint32_t g_output_w, g_output_h;
@@ -67,10 +70,6 @@ static SDL_Window *(*g_window_provider)(void);
 static x2::gpu::GpuPassClear g_clear;
 
 /* Counters. A black screen is ambiguous; these disambiguate it. */
-/* Set when X2_MAX_FRAMES is reached. READ by the host's heartbeat thread,
-   which is where the reports live -- this file does not know that thread
-   exists, and keeping it that way is the point of the file comment above. */
-static int g_frame_limit_hit;
 static unsigned long g_frames_presented, g_frames_no_swapchain,
     g_frames_no_window, g_late_clears;
 
@@ -315,7 +314,6 @@ void gpu_set_offscreen_target(SDL_GPUTexture *t, uint32_t w, uint32_t h) {
 }
 
 unsigned long gpu_frames_presented(void) { return g_frames_presented; }
-int gpu_frame_limit_reached(void) { return g_frame_limit_hit; }
 
 /*
  * The frame-phase profiler's device side, for the heartbeat.
@@ -487,7 +485,8 @@ void gpu_frame_end(void) {
    * clear would never be executed and the window would stay whatever the
    * compositor left in it.
    */
-  gpu_pass_begin();
+  if (!g_repeating)
+    gpu_pass_begin();
   if (g_pass) {
     SDL_EndGPURenderPass(g_pass);
     g_pass = NULL;
@@ -522,7 +521,9 @@ void gpu_frame_end(void) {
     x2::ui::ui_render(g_gpu, g_cmd, final_output, g_output_w, g_output_h,
                       g_win);
   else if (x2::gpu::gpu_headless_active()) {
-    x2::gpu::gpu_brightness_apply_in_place(g_cmd, g_swap, g_swap_w, g_swap_h);
+    /* This target keeps what was put over the scene, the brightness too. */
+    if (!g_repeating)
+      x2::gpu::gpu_brightness_apply_in_place(g_cmd, g_swap, g_swap_w, g_swap_h);
     x2::ui::ui_render(g_gpu, g_cmd, g_swap, g_swap_w, g_swap_h, g_win);
   }
   x2::gpu::gpu_capture_submit_frame(
@@ -542,27 +543,24 @@ void gpu_frame_end(void) {
   gpu_capture_frame(
       x2::gpu::gpu_headless_active(), x2::gpu::gpu_headless_frames(),
       x2::gpu::gpu_headless_width(), x2::gpu::gpu_headless_height());
-  /* X2_MAX_FRAMES: stop cleanly after this many presented frames, through
-     the path a SIGTERM takes (the heartbeat thread writes the reports). */
-  {
-    static long limit = -2;
-    if (limit == -2) {
-      const char *e =
-          config_override_get(x2::config::ConfigOverride::MaxFrames);
-      limit = (e && *e) ? strtol(e, NULL, 0) : -1;
-      if (limit > 0)
-        x2_log_error("gpu: X2_MAX_FRAMES=%ld -- the run will stop "
-                     "cleanly after that many presented frames.\n",
-                     limit);
-    }
-    /* Said once: the limit is a level, not an edge. */
-    if (limit > 0 && (long)g_frames_presented >= limit && !g_frame_limit_hit) {
-      x2_log_error("\ngpu: X2_MAX_FRAMES reached (%lu presented). "
-                   "Stopping; the reports follow.\n",
-                   g_frames_presented);
-      g_frame_limit_hit = 1;
-    }
-  }
+  x2::gpu::gpu_frame_limit_note(g_frames_presented);
+#endif
+}
+
+int gpu_frame_repeat(void) {
+#ifdef X2_WITH_SDL
+  /* Without the port's own scene the last picture is the swapchain's, which
+     is not kept. */
+  if (g_cmd ||
+      (!x2::gpu::gpu_headless_active() && !gpu_present_is_configured()) ||
+      !gpu_frame_begin())
+    return 0;
+  g_repeating = true;
+  gpu_frame_end();
+  g_repeating = false;
+  return 1;
+#else
+  return 0;
 #endif
 }
 

@@ -184,6 +184,12 @@ int gpu_frame_draw_selftest(void) {
     fails++;
   }
   gpu_frame_end();
+  /* The same frame shown again keeps its picture. */
+  if (!gpu_frame_repeat()) {
+    x2_log_info("gpu frame-draw selftest: FAILED -- the frame could not be "
+                "presented again.\n");
+    fails++;
+  }
 
   /* The scene: what the draw wrote, before anything composited it. */
   scene = gpu_present_scene(g_gpu, &scene_w, &scene_h);

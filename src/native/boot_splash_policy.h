@@ -10,16 +10,19 @@ namespace x2::native {
  *   - an env-gated trace of the boot's console commands, so a boot question
  *     ("who loads the legal map?") is answered from a run instead of guessed;
  *
- *   - the refusal of the boot's own "openmenu loading" after a boot-mode
- *     dispatch, so the splash spinner never opens, bounded so a later
- *     gameplay load keeps its screen: consumed by the first match, or the
- *     window expires after 16 further commands (the boot issues five), the
- *     expiry reported rather than silent. */
+ *   - the refusal of the boot's own "openmenu loading" after a dispatch to
+ *     the main menu (a Continue's opens the level's own loading picture), so
+ * the splash spinner never opens, bounded so a later gameplay load keeps its
+ * screen: consumed by the first match, or the window expires after 16 further
+ * commands (the boot issues five), the expiry reported rather than silent. */
 
 /* Trace one console command (no-ops unless X2_BOOT_CMD_TRACE=1). */
 void boot_splash_trace(std::uint32_t command);
 
-/* Arm the refusal window; call right after a boot-mode dispatch took over. */
+/* Does this command open the game's loading screen? */
+int boot_splash_opens_loading(std::uint32_t command);
+
+/* Arm the refusal window; call right after a dispatch to the main menu. */
 void boot_splash_arm();
 
 /* 1 when this command is the refused boot loading menu -- the caller then

@@ -118,6 +118,10 @@ void gpu_device_set_window_provider(struct SDL_Window *(*fn)(void));
  */
 int gpu_frame_begin(void);
 void gpu_frame_end(void);
+/* Present the last frame's scene again, with the overlays as they are now.
+   Nothing is drawn, and a frame that draws nothing would be black. 0 when it
+   could not: a frame is open, or gpu_frame_begin has nothing to draw into. */
+int gpu_frame_repeat(void);
 int gpu_frame_in_progress(void);
 
 /*
@@ -165,18 +169,6 @@ void gpu_device_frame_percentiles(unsigned long long *p50_ns,
 /* True when the frame currently ending received at least one programmable
    draw, even if X2_DRAW_RANGE skipped it. Used by content-selected captures. */
 int gpu_frame_had_programmable(void);
-
-/*
- * 1 once X2_MAX_FRAMES frames have been presented.
- *
- * This game never stops on its own, so every measured run has been ended by a
- * timeout: each costs its whole timeout even when the thing being measured
- * finished a minute earlier, and the reports come out of a signal handler.
- * This is a clean stop on the game's OWN counter. It is a FLAG rather than an
- * exit because stopping is not this file's business -- whoever runs the
- * reports polls it.
- */
-int gpu_frame_limit_reached(void);
 
 /*
  * Which render destination the engine has bound.

@@ -342,8 +342,7 @@ void BugReportSession::hold(SDL_Window *window, Draft &draft) {
       break;
     }
     /* The last scene again, with the form over it. */
-    if (!gpu_frame_in_progress() && gpu_frame_begin())
-      gpu_frame_end();
+    (void)gpu_frame_repeat();
     SDL_Delay(16);
   }
   x2::ui::ui_bug_report_close();

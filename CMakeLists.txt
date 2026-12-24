@@ -2584,6 +2584,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_pipeline_warmup.cpp
     src/gpu/gpu_texture_format.cpp
     src/gpu/gpu_draw_trace.cpp
+    src/gpu/gpu_frame_limit.cpp
     src/gpu/gpu_frame_timing.cpp
     src/gpu/gpu_frame_timing_report.cpp
     src/gpu/gpu_host_timer.cpp

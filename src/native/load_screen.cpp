@@ -73,10 +73,8 @@ void load_screen_file_opened(void) {
   /* Also when no picture could be had: a hidden window is not asked again for
      every file. */
   presented_at = at;
-  if (gpu_frame_begin()) {
-    gpu_frame_end();
+  if (gpu_frame_repeat())
     bars_presented++;
-  }
 #endif
 }
 

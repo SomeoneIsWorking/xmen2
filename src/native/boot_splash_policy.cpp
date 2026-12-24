@@ -39,11 +39,15 @@ void boot_splash_arm() {
   g_splash.window = SPLASH_REFUSAL_WINDOW;
 }
 
+int boot_splash_opens_loading(std::uint32_t command) {
+  return command &&
+         !strcmp(guest_memory_as<const char>(command), "openmenu loading");
+}
+
 int boot_splash_refuse(std::uint32_t command) {
   if (!g_splash.pending)
     return 0;
-  if (command &&
-      !strcmp(guest_memory_as<const char>(command), "openmenu loading")) {
+  if (boot_splash_opens_loading(command)) {
     g_splash.pending = 0;
     x2_log_error("BOOT SPLASH: refused \"openmenu loading\" after "
                  "the boot-mode dispatch, so the boot splash never "

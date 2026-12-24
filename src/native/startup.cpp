@@ -155,7 +155,9 @@ static void boot_console_line(const CPU *source, uint32_t exe_base,
   x86_guest_call_args(&K, exe_base + BOOT_CONSOLE_RVA, 4u);
 }
 
-static int boot_to_host_mode(CPU *C, uint32_t command, uint32_t exe_base) {
+/* `continuing`: the save's own level loads next, with no menu between. */
+static int boot_to_host_mode(CPU *C, uint32_t command, uint32_t exe_base,
+                             bool *continuing) {
   const x2::native::BootModeDecision *decision;
   x2::config::BootMode requested;
   if (!command || !x2::native::boot_mode_is_intro_command(
@@ -193,6 +195,7 @@ static int boot_to_host_mode(CPU *C, uint32_t command, uint32_t exe_base) {
                  "%s directly.\n",
                  x2::native::boot_mode_runtime_continue_leaf());
     if (x2::native::continue_boot_dispatch(C)) {
+      *continuing = true;
       C->reg[kX86pEax] = 1u;
       C->reg[kX86pEsp] += 8u;
       return 1;
@@ -220,6 +223,7 @@ void x2_override_0055beb0(CPU *C) {
   static uint32_t cmd;      /* guest pointer to "loadmap <map> 0 0" */
   static uint32_t exe_base;
   static enum BootMapPhase phase = BOOT_MAP_WAITING_FOR_INTRO;
+  static bool continuing;
   uint32_t s = RD32(C->reg[kX86pEsp] + 4u); /* param_2: the command string */
 
   x2::native::boot_splash_trace(s);
@@ -266,12 +270,18 @@ void x2_override_0055beb0(CPU *C) {
   if (!map_requested && phase == BOOT_MAP_WAITING_FOR_INTRO) {
     if (!exe_base)
       exe_base = x2::native::guest_exe_base();
-    if (boot_to_host_mode(C, s, exe_base)) {
-      x2::native::boot_splash_arm();
+    if (boot_to_host_mode(C, s, exe_base, &continuing)) {
+      if (!continuing)
+        x2::native::boot_splash_arm();
       x2::presentation::boot_blackout_arm(
           x2::config::boot_mode_name(x2::config::settings_store()->boot_mode));
       return;
     }
+  }
+  if (continuing && x2::native::boot_splash_opens_loading(s)) {
+    continuing = false;
+    x2::presentation::boot_blackout_disarm(
+        "the level's own loading screen opens");
   }
   if (x2::native::boot_splash_refuse(s)) {
     C->reg[kX86pEax] = 1u;  /* "a command ran" */

@@ -13,6 +13,7 @@
 #include "d3d8_device.h"
 #include "gpu_device.h"
 #include "gpu_draw.h"
+#include "gpu_frame_limit.h"
 #include "gpu_frame_timing_report.h"
 #include "x86_engine_report.h"
 #include "x86_hotep.h"
@@ -84,7 +85,8 @@ static void *heartbeat_thread(void *arg) {
     /* Slept in slices, not in one go: an interrupt has to be noticed in
        a quarter of a second, not at the end of a five-second period. */
     double slept = 0.0;
-    while (slept < g_period && !report_now && !gpu_frame_limit_reached()) {
+    while (slept < g_period && !report_now &&
+           !x2::gpu::gpu_frame_limit_reached()) {
       req.tv_sec = 0;
       req.tv_nsec = 250000000L;
       while (nanosleep(&req, &req) != 0 && errno == EINTR)
@@ -93,7 +95,7 @@ static void *heartbeat_thread(void *arg) {
     }
     /* 2 = a clean stop on the frame counter, 1 = a signal. Both take this
        path; only the second wants the ring. */
-    if (!report_now && gpu_frame_limit_reached())
+    if (!report_now && x2::gpu::gpu_frame_limit_reached())
       report_now = 2;
     if (report_now) {
       int killed = (report_now == 1);
