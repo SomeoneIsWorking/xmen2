@@ -112,10 +112,15 @@ void sprite_window_centre(const float *position, const float *matrix,
 
 void sprite_corners(const float (&centre)[3], const SpriteShape &shape,
                     float (&corners)[6][3]) {
-  const bool turned = shape.radian != 0.0f;
-  const x87_real cosine =
-      turned ? std::cos((x87_real)shape.radian) : (x87_real)1.0f;
-  const float sine = turned ? (float)std::sin((x87_real)shape.radian) : 0.0f;
+  /* In double on every host: the x87's 80-bit pair costs three times as much
+     and rounds to the same corners. */
+  double cosine = 1.0;
+  float sine = 0.0f;
+  if (shape.radian != 0.0f) {
+    const double angle = shape.radian;
+    cosine = std::cos(angle);
+    sine = (float)std::sin(angle);
+  }
   const float x = centre[0];
   const float y = centre[1];
   const float xc = (float)(shape.half[0] * cosine);

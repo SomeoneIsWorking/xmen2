@@ -204,3 +204,7 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   together and z on its own, and each bone's matrix row was loaded in parts. A row is one load and one multiply now,
   inside the mesh's own loop: about 800,000 main-thread instructions per fight frame before, 460,000 after.
   `math.skin_verify` matched 65,536 meshes with the game's own code, bit for bit.
+- **The turn of a spark or glow sprite** (`point_sprites.cpp`). The sine and cosine of each were worked out in the x87's
+  80-bit arithmetic on x64: about 290,000 main-thread instructions per fight frame before and 33,000 after, in double.
+  `gfx.particles_verify` matched 65,536 answers with the game's own code. ARM64 already used double, so this does not
+  reach the phone.
