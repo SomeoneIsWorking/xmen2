@@ -22,6 +22,7 @@
  * smearing between frames and be attributed to anything but this.
  */
 #include "boot_blackout.h"
+#include "gpu_brightness.h"
 #include "gpu_capture.h"
 #include "gpu_capture_internal.h"
 #include "gpu_depth.h"
@@ -98,6 +99,7 @@ int gpu_device_create(void) {
   x2::gpu::gpu_frame_timing_report_install();
   gpu_shadow_configure(settings->dynamic_shadows, settings->shadow_resolution);
   x2::gpu::gpu_multisample_configure(settings->anti_aliasing);
+  x2::gpu::gpu_brightness_configure(settings->brightness);
   if (g_gpu)
     return 1;
   if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_Init(SDL_INIT_VIDEO))
@@ -154,6 +156,7 @@ void gpu_device_destroy(void) {
   gpu_capture_shutdown();
   gpu_present_shutdown(g_gpu);
   x2::gpu::gpu_multisample_shutdown();
+  x2::gpu::gpu_brightness_shutdown();
   x2::gpu::gpu_depth_binding_destroy(g_gpu);
 #endif
 #ifdef X2_WITH_SDL
@@ -495,7 +498,10 @@ void gpu_frame_end(void) {
   else if (!g_offscreen && g_output && g_swap != g_output)
     final_output = g_swap;
   if (!g_offscreen && g_output && gpu_present_is_configured() &&
-      !gpu_present_composite(g_cmd, final_output, g_output_w, g_output_h)) {
+      !gpu_present_composite(
+          g_cmd,
+          x2::gpu::gpu_brightness_apply(g_cmd, g_swap, g_swap_w, g_swap_h),
+          final_output, g_output_w, g_output_h)) {
     SDL_CancelGPUCommandBuffer(g_cmd);
     g_cmd = NULL;
     g_swap = NULL;
@@ -507,8 +513,10 @@ void gpu_frame_end(void) {
   if (!g_offscreen)
     x2::ui::ui_render(g_gpu, g_cmd, final_output, g_output_w, g_output_h,
                       g_win);
-  else if (x2::gpu::gpu_headless_active())
+  else if (x2::gpu::gpu_headless_active()) {
+    x2::gpu::gpu_brightness_apply_in_place(g_cmd, g_swap, g_swap_w, g_swap_h);
     x2::ui::ui_render(g_gpu, g_cmd, g_swap, g_swap_w, g_swap_h, g_win);
+  }
   /* Boot presentation policy: withhold the retail boot's branding (legal
      loading backdrop, splash art) by presenting black until the
      destination map is up; see src/presentation/boot_blackout.cpp. */

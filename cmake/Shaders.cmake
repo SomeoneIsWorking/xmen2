@@ -16,7 +16,7 @@ set(X2_SHADER_HEADERS "")
 # Every entry point, and the files they include: an edit to an include must
 # rebuild each entry that pulls it in.
 set(X2_SHADER_ENTRIES d3d8_fixed.vert d3d8_fixed.frag d3d8_vs11.vert
-    shadow_depth.vert shadow_depth.frag shadow_vs11.vert)
+    shadow_depth.vert shadow_depth.frag shadow_vs11.vert brightness.vert brightness.frag)
 set(X2_SHADER_INCLUDES
     ${CMAKE_SOURCE_DIR}/src/gpu/shaders/d3d8_vertex_stage.glsl
     ${CMAKE_SOURCE_DIR}/src/gpu/shaders/shadow_tiles.glsl

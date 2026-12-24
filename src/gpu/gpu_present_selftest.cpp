@@ -161,7 +161,7 @@ static int composite_case(uint32_t scene_width, uint32_t scene_height,
   command_buffer = SDL_AcquireGPUCommandBuffer(g_gpu);
   if (!command_buffer)
     goto done;
-  if (!gpu_present_composite(command_buffer, target, OUTPUT_SIZE,
+  if (!gpu_present_composite(command_buffer, scene, target, OUTPUT_SIZE,
                              OUTPUT_SIZE)) {
     SDL_CancelGPUCommandBuffer(command_buffer);
     goto done;

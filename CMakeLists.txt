@@ -2593,6 +2593,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_pass_binds.cpp
     src/gpu/gpu_pass_attachments.cpp
     src/gpu/gpu_multisample.cpp
+    src/gpu/gpu_brightness.cpp
     src/gpu/gpu_upload_selftest.cpp
     src/gpu/gpu_headless.cpp
     src/gpu/gpu_device_selftest.cpp
@@ -2600,6 +2601,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_lit_mvp_selftest.cpp
     src/gpu/gpu_near_clip_selftest.cpp
     src/gpu/gpu_multisample_selftest.cpp
+    src/gpu/gpu_brightness_selftest.cpp
     src/gpu/gpu_frame_draw_selftest.cpp
     src/gpu/gpu_texture_selftest.cpp
     src/vulkan/igvk_slots_lifecycle.cpp

@@ -148,12 +148,12 @@ SDL_GPUTexture *gpu_present_depth_target(SDL_GPUDevice *device, uint32_t width,
 }
 
 int gpu_present_composite(SDL_GPUCommandBuffer *command_buffer,
-                          SDL_GPUTexture *output, uint32_t output_width,
-                          uint32_t output_height) {
+                          SDL_GPUTexture *picture, SDL_GPUTexture *output,
+                          uint32_t output_width, uint32_t output_height) {
   SDL_GPUBlitInfo info;
   x2::presentation::AspectRect destination;
 
-  if (!command_buffer || !output || !g_scene ||
+  if (!command_buffer || !output || !picture || !g_scene ||
       !x2::presentation::aspect_fit(output_width, output_height, g_scene_width,
                                     g_scene_height, &destination)) {
     x2_log_error("gpu present: refusing to composite logical %ux%u "
@@ -164,7 +164,7 @@ int gpu_present_composite(SDL_GPUCommandBuffer *command_buffer,
   }
 
   memset(&info, 0, sizeof info);
-  info.source.texture = g_scene;
+  info.source.texture = picture;
   info.source.w = g_scene_width;
   info.source.h = g_scene_height;
   info.destination.texture = output;

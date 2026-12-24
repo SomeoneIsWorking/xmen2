@@ -19,6 +19,8 @@ unsigned port_option_seat();
 /* A port row's value in words; a game setting's is read off its own item
    (options_screen.hpp). */
 std::string port_option_value(const PortOptionRow &row);
+/* How full a slider is, from 0 to 1. */
+float port_option_level(const PortOptionRow &row);
 /* The same for the game's font, a key on its cap. */
 std::string port_option_drawn_value(const PortOptionRow &row);
 /* The font's glyph of the button `row` shows; 0 for its value in words. */

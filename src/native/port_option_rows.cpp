@@ -7,6 +7,7 @@
 #include "binding_rows.h"
 #include "display_geometry.h"
 #include "game_update.hpp"
+#include "gpu_brightness.h"
 #include "gpu_multisample.h"
 #include "gpu_shadow.h"
 #include "live_resolution.h"
@@ -185,6 +186,22 @@ bool anti_aliasing(Settings *settings, int direction, char *why, int whyn) {
   return saved;
 }
 
+bool brightness(Settings *settings, int direction, char *why, int whyn) {
+  using namespace x2::config;
+  const bool saved = stored(
+      settings,
+      [direction](Settings &s) {
+        const int next =
+            s.brightness + direction * static_cast<int>(kBrightnessStep);
+        s.brightness = static_cast<std::uint8_t>(
+            std::clamp(next, static_cast<int>(kBrightnessMin),
+                       static_cast<int>(kBrightnessMax)));
+      },
+      why, whyn);
+  x2::gpu::gpu_brightness_configure(settings->brightness);
+  return saved;
+}
+
 bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
            char *why, int whyn) {
   Settings *settings = x2::config::settings_store();
@@ -200,6 +217,9 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     }
     return x2::presentation::live_resolution_apply(window, settings, &before,
                                                    why, whyn) != 0;
+  }
+  if (key == "brightness") {
+    return brightness(settings, direction, why, whyn);
   }
   if (key == "anti_aliasing") {
     return anti_aliasing(settings, direction, why, whyn);
@@ -393,6 +413,9 @@ std::string port_option_value(const PortOptionRow &row) {
   if (key == "window_mode") {
     return x2::config::window_mode_label(s.window_mode);
   }
+  if (key == "brightness") {
+    return percent(s.brightness);
+  }
   if (key == "anti_aliasing") {
     const unsigned samples =
         x2::gpu::gpu_multisample_supported(s.anti_aliasing);
@@ -435,6 +458,15 @@ std::string port_option_value(const PortOptionRow &row) {
     return x2::config::boot_mode_label(s.boot_mode);
   }
   return {};
+}
+
+float port_option_level(const PortOptionRow &row) {
+  using namespace x2::config;
+  return row.kind == PortRowKind::Slider
+             ? static_cast<float>(settings_store()->brightness -
+                                  kBrightnessMin) /
+                   static_cast<float>(kBrightnessMax - kBrightnessMin)
+             : 0.0F;
 }
 
 void port_option_choose(const CPU &cpu, const PortOptionRow &row,

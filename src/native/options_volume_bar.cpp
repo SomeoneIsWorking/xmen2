@@ -58,8 +58,10 @@ std::uint16_t word(float value) {
 }
 
 /* The bar's whole length in a grey of its own colour's brightness, the
-   same quad of its sheet, under the fill retail draws next. */
-void queue_track(const CPU &cpu, std::uint32_t self, const SceneBox &bar) {
+   same quad of its sheet, under the fill retail draws next, or under a fill to
+   `level` of a setting retail does not know. */
+void queue_track(const CPU &cpu, std::uint32_t self, const SceneBox &bar,
+                 std::optional<float> level) {
   x2::guest::GuestCall call(cpu);
   menu_scene::Vectors vectors;
   if (!vectors) {
@@ -84,13 +86,18 @@ void queue_track(const CPU &cpu, std::uint32_t self, const SceneBox &bar) {
         static_cast<float>(s16(self + item::kDepth)) + 2.0F * kTrackDepth,
         ring_rgba, RD8(self + kBarSheet));
   }
-  for (int i = 0; i < 3; ++i) {
-    rgba[i] = grey;
-  }
+  const float track_rgba[4] = {grey, grey, grey, rgba[3]};
   menu_scene::queue_sprite(call, vectors, bar,
                            static_cast<float>(s16(self + item::kDepth)) +
                                kTrackDepth,
-                           rgba, RD8(self + kBarSheet));
+                           track_rgba, RD8(self + kBarSheet));
+  if (level) {
+    menu_scene::queue_sprite(
+        call, vectors,
+        {bar.left, bar.bottom, bar.left + *level * bar.width(), bar.top},
+        static_cast<float>(s16(self + item::kDepth)), rgba,
+        RD8(self + kBarSheet));
+  }
 }
 
 /* A bar's draw: in its row on Options, retail's elsewhere. */
@@ -114,8 +121,12 @@ void draw_bar(CPU *cpu, std::uint32_t self) {
     kept[i] = RD16(self + fields[i]);
     WR16(self + fields[i], word(moved[i]));
   }
-  queue_track(*cpu, self, item::box(self));
-  x86_guest_body(cpu, "XMen2.exe", kBarDraw);
+  queue_track(*cpu, self, item::box(self), place->level);
+  if (place->level) {
+    cpu->reg[kX86pEsp] += 4u;
+  } else {
+    x86_guest_body(cpu, "XMen2.exe", kBarDraw);
+  }
   for (std::size_t i = 0; i < fields.size(); ++i) {
     WR16(self + fields[i], kept[i]);
   }

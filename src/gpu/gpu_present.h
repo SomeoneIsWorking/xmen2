@@ -26,9 +26,10 @@ struct SDL_GPUTexture *gpu_present_depth_target(struct SDL_GPUDevice *device,
                                                 uint32_t width, uint32_t height,
                                                 uint32_t depth_format);
 
-/* Clear the output to black and scale the complete logical scene into its
-   centred aspect-fit rectangle. */
+/* Clear the output to black and scale `picture`, the logical scene or another
+   texture of its size, into its centred aspect-fit rectangle. */
 int gpu_present_composite(struct SDL_GPUCommandBuffer *command_buffer,
+                          struct SDL_GPUTexture *picture,
                           struct SDL_GPUTexture *output, uint32_t output_width,
                           uint32_t output_height);
 

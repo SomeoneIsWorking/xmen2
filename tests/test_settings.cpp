@@ -210,6 +210,7 @@ int main(int argc, char **argv) {
   CHECK(saved.window_mode == x2::config::WindowMode::Windowed);
   CHECK(saved.dynamic_shadows == 1 && saved.shadow_resolution == 2048);
   CHECK(saved.anti_aliasing == 0);
+  CHECK(saved.brightness == x2::config::kBrightnessDefault);
   CHECK(saved.touch_controls == x2::config::kTouchControlsAuto);
   CHECK(strcmp(x2::config::touch_controls_label(saved.touch_controls),
                "Automatic") == 0);
@@ -237,6 +238,7 @@ int main(int argc, char **argv) {
   saved.dynamic_shadows = 0;
   saved.shadow_resolution = 4096;
   saved.anti_aliasing = 8;
+  saved.brightness = 130;
   saved.touch_controls = x2::config::kTouchControlsAlways;
   saved.boot_mode = x2::config::BootMode::Continue;
   CHECK(settings_assign_keyboard(&saved, 2, 0));

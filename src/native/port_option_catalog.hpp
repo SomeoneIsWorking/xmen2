@@ -35,6 +35,8 @@ enum class PortRowKind {
   Link,
   /* A choice stepped either way. */
   Choice,
+  /* A level from least to most, its value a bar. */
+  Slider,
   /* An action with no value. */
   Action,
   /* Waits for the key, the button or the controller to take; back gives the
@@ -64,6 +66,9 @@ struct PortOptionRow {
   /* Only where the host's window is not the display (desktop). */
   bool desktop_only = false;
 
+  bool bar() const {
+    return kind == PortRowKind::Slider || kind == PortRowKind::RetailVolume;
+  }
   bool retail() const {
     return kind == PortRowKind::RetailChoice ||
            kind == PortRowKind::RetailVolume;

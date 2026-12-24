@@ -117,6 +117,8 @@ private:
     port(on, "window_mode", "Window Mode",
          "A window, a borderless window or the whole display",
          PortRowKind::Choice, true);
+    port(on, "brightness", "Brightness", "The middle is the game's own picture",
+         PortRowKind::Slider);
     port(on, "anti_aliasing", "Anti-aliasing",
          "Smooths the jagged edges of characters and scenery");
     port(on, "shadows", "Dynamic Shadows",

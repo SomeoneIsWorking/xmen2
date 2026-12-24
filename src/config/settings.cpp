@@ -123,6 +123,7 @@ void settings_defaults(Settings *settings) {
   settings->dynamic_shadows = 1;
   settings->shadow_resolution = 2048;
   settings->anti_aliasing = 0;
+  settings->brightness = kBrightnessDefault;
   settings->text_scale = 0.0f; /* auto */
   settings->boot_mode = BootMode::Normal;
   settings->touch_controls = kTouchControlsAuto;
@@ -284,6 +285,13 @@ int parse_line(ParseState *state, char *line) {
     settings->anti_aliasing = (uint8_t)samples;
     return 1;
   }
+  if (strcmp(key, "video.brightness") == 0) {
+    unsigned percent;
+    if (!number(value, kBrightnessMin, kBrightnessMax, &percent))
+      return 0;
+    settings->brightness = (uint8_t)percent;
+    return 1;
+  }
   if (strcmp(key, "ui.text_scale") == 0) {
     /* 0 is AUTO and the only value below 0.5; above 4 the text stops
        fitting any panel the game has. Both ends REFUSE rather than
@@ -389,6 +397,9 @@ int settings_valid(const Settings *settings) {
                                         settings->shadow_resolution != 4096))
     return 0;
   if (!anti_aliasing_valid(settings->anti_aliasing))
+    return 0;
+  if (settings->brightness < kBrightnessMin ||
+      settings->brightness > kBrightnessMax)
     return 0;
   for (i = 0; i < kSettingsKeyboardProfiles; i++) {
     int owner = settings->keyboard_player[i];
@@ -552,7 +563,8 @@ int settings_save(const Settings *settings, const char *path, char *why,
     fprintf(file, "video.resolution=%u\n", settings->render_lines);
   fprintf(file, "video.dynamic_shadows=%u\nvideo.shadow_resolution=%u\n",
           settings->dynamic_shadows, settings->shadow_resolution);
-  fprintf(file, "video.anti_aliasing=%u\n", settings->anti_aliasing);
+  fprintf(file, "video.anti_aliasing=%u\nvideo.brightness=%u\n",
+          settings->anti_aliasing, settings->brightness);
   fprintf(file, "ui.text_scale=%g\n", (double)settings->text_scale);
   if (!x2_hud_settings_write(&settings->hud, file)) {
     reason(why, whyn, "cannot write HUD settings");

@@ -58,6 +58,13 @@ struct PadProfile {
   uint8_t set[kSettingsRows];
 };
 
+/* video.brightness in percent, a slider's ends and its tenths. */
+inline constexpr unsigned kBrightnessMin = 50u;
+inline constexpr unsigned kBrightnessMax = 150u;
+inline constexpr unsigned kBrightnessStep = 10u;
+/* The game's own picture. */
+inline constexpr unsigned kBrightnessDefault = 100u;
+
 struct Settings {
   /* The game's render size, resolved from render_lines at boot and on every
      live change; in a windowed native run it is also the window's size. */
@@ -70,6 +77,7 @@ struct Settings {
   /* video.anti_aliasing: samples a pixel of the scene has (0, 2, 4 or 8), 0
      off. More than the device has means the most it has. */
   uint8_t anti_aliasing;
+  uint8_t brightness;
   /* Multiplier on every glyph the engine loads. 0 means AUTO: hold the
      share of the screen the text has at 800x600. See ui_text_scale.cpp. */
   float text_scale;

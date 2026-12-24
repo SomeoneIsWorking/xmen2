@@ -62,6 +62,8 @@ one repeatable fight. S003's undrawn drop ([issue
 | S026 | Friends added by code from the game's own online menu | verified | S023 | G002 |
 | S027 | In-game bug report: F8 holds the game and saves the player's words with the frame, run and save | partial | S004, S016 | G002, G006 |
 | S028 | The desktop packages find a new version and update themselves from Options | partial | S008, S017, S022 | G005 |
+| S029 | Anti-aliasing in Options > Video | verified | S003, S008 | G002 |
+| S030 | Brightness slider in Options > Video | verified | S003, S008 | G002 |
 
 ## State details and evidence
 
@@ -2393,3 +2395,8 @@ under Wine, on Windows. Gap: the macOS package's update is not shown.
 Plan [#253](plans/0253-anti-aliasing.md). Options > Video offers what the graphics card has of 2x, 4x and 8x, off by
 default; the retail FSAA choice is not offered. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on
 Linux.
+
+### S030 — brightness: verified
+
+Plan [#254](plans/0254-brightness.md). Options > Video > Brightness makes the picture darker or lighter; the middle is the
+game's own. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on Linux.

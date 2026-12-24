@@ -14,6 +14,8 @@ namespace x2::native {
 /* A bar of a menu Options draws: its box, or none to leave it out. */
 struct VolumeBarPlace {
   std::optional<input::SceneBox> box;
+  /* The level of a setting of the port's own, which borrows the bar. */
+  std::optional<float> level;
 };
 /* Where Options' screen puts the bar `self`; nothing for another menu's. */
 std::optional<VolumeBarPlace> options_screen_bar(std::uint32_t self);

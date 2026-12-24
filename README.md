@@ -69,6 +69,7 @@ have the same one:
 - **Controllers that just work**: plug one in at any time, up to four players on one screen. Triggers
   act as two separate buttons, and Xbox controllers get their own button pictures.
 - **Shadows** cast by the characters and the level.
+- **A brightness slider** in Options > Video.
 - **Anti-aliasing**, 2x to 8x, for models and for leaves and fences. Off until chosen in Options > Video.
 - **New Options pages** in the game's own art, for sound, video, camera, HUD, controls and
   gameplay. Keys and controller buttons can be changed for each player.

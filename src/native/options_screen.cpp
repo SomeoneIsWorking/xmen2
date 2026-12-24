@@ -88,7 +88,7 @@ constexpr int kOpenDraws = 9;
 /* Draws a changed game setting waits before it is saved, so a held volume
    is written once. */
 constexpr int kSaveDraws = 40;
-/* Retail steps a bar a tenth; it is at the pointer within half a step. A
+/* A step of a bar is a tenth; it is at the pointer within half a step. A
    step not seen in this many draws is given up. */
 constexpr float kHalfStep = 0.05F;
 constexpr int kStepDraws = 30;
@@ -279,10 +279,17 @@ public:
     if (found == screens_.end()) {
       return std::nullopt;
     }
-    for (const Row &row : found->second.shown_rows()) {
-      if (row.value == self) {
-        return x2::native::VolumeBarPlace{
-            found->second.opened == kOpenDraws ? row.bar : std::nullopt};
+    const Screen &screen = found->second;
+    for (const Row &row : screen.shown_rows()) {
+      const bool borrows = row.option->kind == PortRowKind::Slider &&
+                           self == borrowed_bar(screen);
+      if (row.value == self || borrows) {
+        const auto box = screen.opened == kOpenDraws ? row.bar : std::nullopt;
+        return borrows
+                   ? x2::native::VolumeBarPlace{box,
+                                                x2::native::port_option_level(
+                                                    *row.option)}
+                   : x2::native::VolumeBarPlace{box, std::nullopt};
       }
     }
     return x2::native::VolumeBarPlace{};
@@ -462,6 +469,22 @@ private:
                        });
   }
 
+  /* The game's own bar a slider of the port is drawn with: a volume's, which
+     is on another page. */
+  static std::uint32_t borrowed_bar(const Screen &screen) {
+    const std::vector<Row> &rows = screen.rows(PortPage::Audio);
+    const auto at = std::ranges::find_if(rows, [](const Row &row) {
+      return row.option->kind == PortRowKind::RetailVolume;
+    });
+    return at == rows.end() ? 0u : at->value;
+  }
+
+  static float bar_level(x2::guest::GuestCall &call, const Row &row) {
+    return row.option->kind == PortRowKind::Slider
+               ? x2::native::port_option_level(*row.option)
+               : x2::native::volume_bar_level(call, row.value);
+  }
+
   static void track_focus(Screen &screen, std::uint32_t focused) {
     for (std::size_t page = 0; page < screen.pages.size(); ++page) {
       const std::vector<Row> &rows = screen.pages[page];
@@ -613,7 +636,7 @@ private:
       }
       Row &row = screen.shown_rows()[static_cast<std::size_t>(line.row)];
       row.box = shown.cards[i];
-      if (row.option->kind == PortRowKind::RetailVolume) {
+      if (row.option->bar()) {
         row.bar = x2::input::options_row_bar(
             x2::input::options_row_parts(row.box, screen.text));
       }
@@ -885,14 +908,14 @@ private:
     choose(cpu, menu, *row.option, steps_back ? -1 : 1);
   }
 
-  /* One retail step toward the level the pointer asks for, once the last
+  /* One step toward the level the pointer asks for, once the last
      one has moved it. */
   void step_toward_pointer(const CPU &cpu, Row &row) const {
-    if (!row.target || row.value == 0u) {
+    if (!row.target) {
       return;
     }
     x2::guest::GuestCall call(cpu);
-    const float level = x2::native::volume_bar_level(call, row.value);
+    const float level = bar_level(call, row);
     const bool held = press_.menu != 0u && press_.gesture == Gesture::Slide;
     if (std::fabs(*row.target - level) <= kHalfStep) {
       if (!held) {

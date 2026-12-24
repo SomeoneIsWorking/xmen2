@@ -25,7 +25,8 @@ from live_menu import (OPTIONS_MENU_LABELS, focused_label, key_to, open_options,
                        wait_menu)
 
 PORT_ROWS = {
-    "video": ["resolution", "window mode", "anti-aliasing", "dynamic shadows", "shadow quality"],
+    "video": ["resolution", "window mode", "brightness", "anti-aliasing", "dynamic shadows",
+              "shadow quality"],
     "hud": ["hud layout", "health size", "potion size", "portrait size",
             "edge spacing"],
     "controls": ["touch controls"],
@@ -128,6 +129,15 @@ def desktop(case: Case) -> None:
     case.check("desktop: Left steps back to 720p",
                change(case, "/key?name=Left&hold=0.15", to_720, "video.resolution", "720"),
                setting(case, "video.resolution"))
+    case.check("desktop: the keyboard walks to Brightness",
+               key_to(case, "brightness"), focused_label(read_menu(case)))
+    for key, percent in (("Right", "110"), ("Left", "100"), ("Left", "90")):
+        case.check("desktop: %s on Brightness makes it %s%% and saves it" % (key, percent),
+                   change(case, "/key?name=%s&hold=0.15" % key,
+                          "PORT OPTIONS: Brightness is now %s%%" % percent,
+                          "video.brightness", percent),
+                   setting(case, "video.brightness"))
+    shot_size(case, "desktop-brightness")
     case.check("desktop: the keyboard walks to Anti-aliasing",
                key_to(case, "anti-aliasing"), focused_label(read_menu(case)))
     case.check("desktop: Right on Anti-aliasing draws with more samples and saves it",
@@ -173,6 +183,14 @@ def phone(case: Case) -> None:
                            "(1554x720)", "video.resolution", "720")
                and shot_size(case, "phone-720") == (1554, 720),
                setting(case, "video.resolution"))
+    bar = setting_cards(read_menu_items(case)).get("brightness", {}).get("bar_high")
+    case.check("phone: Brightness has its bar on screen", bool(bar))
+    if bar:
+        case.check("phone: a tap near the end of the bar takes Brightness there",
+                   change(case, "/touch?x=%g&y=%g" % (bar["x"], bar["y"]),
+                          "PORT OPTIONS: Brightness is now 140%", "video.brightness", "140"),
+                   setting(case, "video.brightness"))
+        shot_size(case, "phone-brightness")
     case.check("phone: the window was left alone",
                "setting the windowed resolution failed" not in case.log_text()
                and "rollback failed" not in case.log_text())

@@ -40,6 +40,7 @@ static const GpuSelftestEntry kBattery[] = {
     {"texture factor", gpu_tfactor_selftest},
     {"BC1 texture", gpu_bc1_texture_selftest},
     {"multistage", gpu_multistage_selftest},
+    {"brightness", gpu_brightness_selftest},
     {"shadow", gpu_shadow_selftest},
     {"prompt glyphs", x2::gpu::gpu_prompt_glyphs_selftest},
     /* Presenting a frame and drawing into one are different claims. */
