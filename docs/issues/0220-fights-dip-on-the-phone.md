@@ -148,3 +148,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   record, copied the frame's constants into it, copied 384 bytes of that into its own fragment block and pushed them,
   though they are the same for the whole frame. They are a block of their own now, pushed once per frame: about 360
   draws of a fight frame pushed 480 bytes of fragment constants each before and 112 after, and the two copies are gone.
+- **Room for eight lights** (`gpu_vertex_uniforms.cpp`, `d3d8_vertex_stage.glsl`). Every draw pushed the vertex
+  block whole, 1,216 bytes, 640 of them the light array, lit or not. The lights end the block now and only those a draw
+  uses are pushed: 576 bytes for an unlit draw, 80 more for each light.

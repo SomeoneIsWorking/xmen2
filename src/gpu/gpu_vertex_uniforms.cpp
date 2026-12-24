@@ -4,6 +4,7 @@
 #ifdef X2_WITH_SDL
 #include "gpu_internal.h"
 
+#include <stddef.h>
 #include <string.h>
 
 /*
@@ -51,12 +52,12 @@ typedef struct {
   uint32_t texture_transform1;
   uint32_t stage1_pad[2];
   float texture_matrix1[16];
-  /* Five vec4s per light: diffuse, ambient, (position, range),
-     (direction, type), (attenuation, unused). */
-  float light[GPU_MAX_LIGHTS * 5][4];
   float shadow_unproject[16];
   uint32_t shadow_enabled;
   uint32_t shadow_pad[3];
+  /* Five vec4s per light: diffuse, ambient, (position, range),
+     (direction, type), (attenuation, unused). */
+  float light[GPU_MAX_LIGHTS * 5][4];
 } VertexUniforms;
 
 /* The block each draw pushes, kept between draws rather than cleared for
@@ -124,7 +125,11 @@ void gpu_vertex_uniforms_push(SDL_GPUCommandBuffer *command, const GpuDraw *d,
   } else {
     g_vu.shadow_enabled = 0;
   }
-  SDL_PushGPUVertexUniformData(command, 0, &g_vu, sizeof g_vu);
+  /* The block ends with the lights, and the shader reads `nlights` of them. */
+  SDL_PushGPUVertexUniformData(
+      command, 0, &g_vu,
+      (uint32_t)(offsetof(VertexUniforms, light) +
+                 g_vu.nlights * 5u * sizeof g_vu.light[0]));
   if (d->vs_program)
     gpu_vs_program_push(command, d->vs_program, d->vs_constants);
 

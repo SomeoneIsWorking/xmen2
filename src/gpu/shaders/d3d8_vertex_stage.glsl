@@ -57,12 +57,13 @@ layout(set = 1, binding = 0) uniform VertexState {
     uint  texture_transform1;
     uvec2 stage1_pad;
     mat4  texture_matrix1;
-    /* Each light is five vec4s: diffuse, ambient, (position, range),
-       (direction, type), (attenuation, unused). Packed by hand because a
-       std140 array of structs would pad every member to 16 bytes anyway. */
-    vec4  light[8 * 5];
     mat4  shadow_unproject; /* clip to world, programmable draws */
     uint  shadow_enabled;
+    /* Last, and only `nlights` of them are pushed. Each light is five vec4s:
+       diffuse, ambient, (position, range), (direction, type), (attenuation,
+       unused). Packed by hand because a std140 array of structs would pad
+       every member to 16 bytes anyway. */
+    vec4  light[8 * 5];
 } vs;
 
 /*
