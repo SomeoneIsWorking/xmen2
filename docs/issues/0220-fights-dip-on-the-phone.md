@@ -178,3 +178,5 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **Finding a Direct3D object** (`d3d8_com.cpp`). Each buffer or texture the game binds was found by reading a mark
   and a number out of the game's memory, then a list, then the object: three waits for memory. A table by address
   finds it in one before the object itself: about 470,000 per fight frame before, 370,000 after.
+- **The stamp on every host call** (`guest_clock.cpp`) divided to turn nanoseconds into seconds; it multiplies:
+  116,000 per fight frame before, 56,000 after.

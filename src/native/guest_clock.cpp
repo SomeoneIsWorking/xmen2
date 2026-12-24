@@ -103,7 +103,9 @@ int guest_clock_reached(double deadline_s) {
 double guest_clock_coarse_now_s(void) {
   if (g_frozen_at != 0.0)
     return g_frozen_at;
-  return (double)real_coarse_ns() / 1e9 + g_skew;
+  /* Every host call is stamped with this, so it multiplies: a division costs
+     more than the rest of the stamp. */
+  return (double)real_coarse_ns() * 1e-9 + g_skew;
 }
 
 /*
