@@ -785,7 +785,7 @@ at the guest's control word with room on the x87 stack. `x87_real` is `long
 double` on an x87 host, where the answer is the guest's bits, and `double` on
 the browser, ARM64 and Apple Silicon, where `test_x87_real_double` holds it
 within one float ulp of those bits with identical cull verdicts over 50,000
-random boxes (and within four ulps for invert); classify's guard-band case (13.6% of calls) runs the guest body.
+random boxes (and within four ulps for invert); classify's guard-band case is native too.
 `sg.box_cull_verify` re-ran the guest body behind 16.8M native answers on
 Dead Zone with no difference, and aborted on a build whose spill map rounded
 one value too early. Same binary, `sg.box_cull` on against off: unpaced

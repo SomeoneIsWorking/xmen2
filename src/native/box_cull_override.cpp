@@ -75,6 +75,8 @@ static uint32_t s_libigsg_base;
    calls the guard band sent to the guest body. */
 static uint64_t s_verified[3];
 static uint64_t s_undecided;
+/* The frustum the driver last tested a box against, prepared. */
+static x2::native::BoxCullFrustum s_frustum;
 
 static int enabled(void) {
   if (__builtin_expect(s_enabled < 0, 0)) {
@@ -159,13 +161,17 @@ static void verify_or_abort(const CPU *C, uint32_t ep, uint32_t native_eax,
   }
 }
 
-/* The matrix an attribute stack's top names, found as the driver finds it:
-   the stack's index is read through the import slot `slot_linked`. */
-static uint32_t attribute_matrix(uint32_t attributes, uint32_t slot_linked) {
-  const uint32_t index = RD32(RD32(RD32(libigsg_mapped(slot_linked))) + 8u);
-  const uint32_t which = RD32(RD32(attributes + 0x44u) + index * 4u);
-  const uint32_t stack =
-      RD32(RD32(RD32(attributes + 0x10u) + 0x10u) + which * 4u);
+/* The matrices the tops of two attribute stacks name, the view's and the
+   projection's, found as the driver finds them: each stack's index is read
+   through its import slot. */
+struct AttributeMatrices {
+  uint32_t view, projection;
+};
+
+static inline uint32_t stack_top_matrix(uint32_t which_of, uint32_t stacks,
+                                        uint32_t slot) {
+  const uint32_t index = RD32(RD32(RD32(slot)) + 8u);
+  const uint32_t stack = RD32(stacks + RD32(which_of + index * 4u) * 4u);
   const uint32_t top = RD32(stack + 0x18u);
   uint32_t entry;
   if ((int32_t)top >= 0) {
@@ -178,12 +184,27 @@ static uint32_t attribute_matrix(uint32_t attributes, uint32_t slot_linked) {
   return entry + 0xcu;
 }
 
+static AttributeMatrices attribute_matrices(uint32_t attributes) {
+  const uint32_t which_of = RD32(attributes + 0x44u);
+  const uint32_t stacks = RD32(RD32(attributes + 0x10u) + 0x10u);
+  return {
+      stack_top_matrix(which_of, stacks,
+                       libigsg_mapped(igsg::imp_ViewMatrixAttrIndex)),
+      stack_top_matrix(which_of, stacks,
+                       libigsg_mapped(igsg::imp_ProjectionMatrixAttrIndex))};
+}
+
 /* Each function's native answer: 1 when it answered the call, 0 when the
    guest body has to. Verify mode checks every answer against the guest body,
    so a leaf, which may not run guest code, declines while it is on. */
 static int verifying(void) {
   (void)enabled();
   return s_verify;
+}
+
+static x2::native::BoxCullGuardBand guard_band(void) {
+  return {x86_loadf32(libigsg_mapped(igsg::g_GuardBandScale)),
+          x86_loadf32(libigsg_mapped(igsg::c_FloatOne))};
 }
 
 /* classify's whole answer over `corners`, guard band included;
@@ -196,9 +217,7 @@ static x2::native::BoxCullVerdict classify_corners(const float *corners,
   if (verdict != x2::native::kBoxCullUndecided) {
     return verdict;
   }
-  const x2::native::BoxCullGuardBand guard = {
-      x86_loadf32(libigsg_mapped(igsg::g_GuardBandScale)),
-      x86_loadf32(libigsg_mapped(igsg::c_FloatOne))};
+  const x2::native::BoxCullGuardBand guard = guard_band();
   const x2::native::BoxCullVerdict banded =
       x2::native::box_cull_guard_band(corners, guard);
   if (banded != x2::native::kBoxCullUndecided) {
@@ -215,32 +234,35 @@ static int driver_native(CPU *C) {
   const uint32_t traversal = RD32(esp + 4u);
   const uint32_t box = RD32(esp + 8u);
   const uint32_t attributes = RD32(traversal + TRAVERSAL_ATTRIBUTES);
-  if (RD32(traversal + TRAVERSAL_COMPOSED_VIEW) !=
-          attribute_matrix(attributes, igsg::imp_ViewMatrixAttrIndex) ||
-      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) !=
-          attribute_matrix(attributes, igsg::imp_ProjectionMatrixAttrIndex)) {
+  const AttributeMatrices current = attribute_matrices(attributes);
+  if (RD32(traversal + TRAVERSAL_COMPOSED_VIEW) != current.view ||
+      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) != current.projection) {
     s_undecided += (uint64_t)s_verify;
     return 0;
   }
   float bounds[6];
-  float extent[3];
   float matrix[16];
-  float corners[x2::native::BOX_CULL_CORNER_FLOATS];
   read_floats(box + BOX_BOUNDS, bounds, 6u);
   read_floats(traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
-  x2::native::box_cull_extent(extent, bounds);
+  const x2::native::BoxCullGuardBand guard = guard_band();
   const float zero = x86_loadf32(libigsg_mapped(igsg::c_FloatZero));
+  if (!x2::native::box_cull_prepared_for(&s_frustum, matrix, guard, zero)) {
+    x2::native::box_cull_prepare(&s_frustum, matrix, guard, zero);
+  }
   /* The driver keeps its corners to itself, so only the verdict must be the
-     guest's: the bounded one where it is certain, the exact one otherwise. A
-     box the bound finds crossing still needs its exact corners for the
-     guard band. */
-  x2::native::BoxCullVerdict verdict;
+     guest's: the bounded one where it is certain, the exact one otherwise. */
   uint16_t status = C->x87.status;
-  if (!x2::native::box_cull_bounded_verdict(bounds, extent, matrix, zero,
-                                            &verdict) ||
-      verdict == x2::native::kBoxCullUndecided) {
+  x2::native::BoxCullVerdict verdict =
+      x2::native::box_cull_bounded_verdict(&s_frustum, bounds);
+  if (verdict == x2::native::kBoxCullUndecided) {
+    float extent[3];
+    float corners[x2::native::BOX_CULL_CORNER_FLOATS];
+    x2::native::box_cull_extent(extent, bounds);
     x2::native::box_cull_corners(corners, bounds, extent, matrix, zero);
     verdict = classify_corners(corners, &status);
+  } else if (verdict == x2::native::kBoxCullCrossesGuardBand ||
+             verdict == x2::native::kBoxCullInsideGuardBand) {
+    status = x2::native::box_cull_guard_band_status(status, guard);
   }
   if (verdict == x2::native::kBoxCullUndecided) {
     s_undecided += (uint64_t)s_verify;

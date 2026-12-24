@@ -107,18 +107,46 @@ BoxCullVerdict box_cull_guard_band(const float corners[BOX_CULL_CORNER_FLOATS],
 inline constexpr int kBoxCullGuardBandCodeMask = 0x4700;
 uint16_t box_cull_guard_band_status(uint16_t status, BoxCullGuardBand guard);
 
+/* Four floats worked on together: the x, y and z planes' values and, last, w
+   alone. */
+typedef float BoxCullLanes __attribute__((vector_size(16)));
+
+/* The coefficients of w + v and w - v in the corner's x, y and z and, in the
+   last row, their constant; their magnitudes; and the bound each row adds. */
+struct BoxCullPlanes {
+  struct Row {
+    BoxCullLanes plus, minus, plus_size, minus_size, magnitude;
+  };
+  Row rows[4];
+};
+
+/* What box_cull_bounded_verdict needs of a matrix and the guest's constants,
+   and the values it was made from. */
+struct BoxCullFrustum {
+  BoxCullPlanes planes, band;
+  float matrix[16];
+  BoxCullGuardBand guard;
+  float zero;
+  bool answers;
+};
+
+/* Prepares `frustum`, and whether it was prepared from these very bits. */
+void box_cull_prepare(BoxCullFrustum *frustum, const float matrix[16],
+                      BoxCullGuardBand guard, float zero);
+int box_cull_prepared_for(const BoxCullFrustum *frustum, const float matrix[16],
+                          BoxCullGuardBand guard, float zero);
+
 /*
- * The driver's verdict -- classify over corners -- from double arithmetic
- * with a bound on how far each double corner can lie from the guest's float
- * one: 1 with `*out` set when every sign the verdict depends on clears that
- * bound, 0 when some corner is too close to a plane (or to w = 0), when
- * `zero` is not zero, or when a value is too large for the bound to hold.
- * The caller then takes box_cull_corners and box_cull_classify. The corners
- * themselves are not produced, so this serves only a caller that keeps them
- * from the guest.
+ * The driver's verdict -- classify over corners, guard band included -- for
+ * the box whose min and max are `bounds`, from the least and greatest each
+ * plane takes over the box and a bound on how far they can lie from the
+ * guest's: kBoxCullUndecided where a sign the verdict depends on does not
+ * clear that bound, where the guest's `zero` is not zero, or where a value is
+ * too large for the bound to hold. The caller then takes box_cull_corners,
+ * box_cull_classify and box_cull_guard_band. The corners are not produced, so
+ * this serves only a caller that keeps them from the guest.
  */
-int box_cull_bounded_verdict(const float min[3], const float extent[3],
-                             const float matrix[16], float zero,
-                             BoxCullVerdict *out);
+BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
+                                        const float bounds[6]);
 
 } // namespace x2::native

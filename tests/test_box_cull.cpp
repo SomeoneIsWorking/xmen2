@@ -279,29 +279,35 @@ static float uniform(float lo, float hi) {
   return lo + (hi - lo) * (float)(rng() >> 8) * 0x1p-24f;
 }
 
-/* The bounded verdict against classify over the exact corners, on ordinary
-   boxes and on boxes whose translation puts one corner within a few ulps of
-   a plane -- where only a sound bound keeps the double sign honest. */
+/* The bounded verdict against classify and the guard band over the exact
+   corners, on ordinary boxes and on boxes whose translation puts one corner
+   within a few ulps of a plane, the frustum's or the guard band's -- where
+   only a sound bound keeps the sign honest. */
 static void test_bounded_verdict_matches_exact(void) {
-  enum { BOXES = 400000 };
-  unsigned decided = 0, ordinary = 0, ordinary_decided = 0;
+  enum { BOXES = 1000000 };
+  static const float kScales[4] = {0.75f, 0.1f, 1.0f, 1.5f};
+  unsigned ordinary = 0, ordinary_decided = 0;
   unsigned near_plane = 0, near_decided = 0;
-  unsigned seen[3] = {0, 0, 0};
+  unsigned seen[6] = {0};
   for (unsigned n = 0; n < BOXES; n++) {
-    float min[3], extent[3], matrix[16];
+    float bounds[6], extent[3], matrix[16];
+    const float *const min = bounds;
     for (unsigned i = 0; i < 3u; i++) {
-      min[i] = uniform(-4.0f, 4.0f);
-      extent[i] = uniform(0.0f, 4.0f);
+      bounds[i] = uniform(-4.0f, 4.0f);
+      bounds[3u + i] = bounds[i] + uniform(0.0f, 4.0f);
     }
+    x2::native::box_cull_extent(extent, bounds);
     for (unsigned i = 0; i < 16u; i++)
       matrix[i] = uniform(-2.0f, 2.0f);
     matrix[15] = uniform(2.0f, 12.0f);
+    const x2::native::BoxCullGuardBand guard = {kScales[rng() % 4u], 1.0f};
     const int crafted = (rng() & 1u) != 0u;
     if (crafted) {
       /* Move axis `a`'s translation so corner `c` sits on the plane v = s*w,
          then nudge it a few ulps. */
       const unsigned c = rng() % 8u, a = rng() % 3u;
-      const double s = (rng() & 1u) ? 1.0 : -1.0;
+      const double band = (rng() & 1u) ? 1.0 : 1.0 / guard.scale;
+      const double s = (rng() & 1u) ? band : -band;
       double v = 0.0, w = matrix[15];
       for (unsigned k = 0; k < 3u; k++) {
         const double at = min[k] + (((c >> (2u - k)) & 1u) ? extent[k] : 0.0f);
@@ -313,21 +319,23 @@ static void test_bounded_verdict_matches_exact(void) {
         t = nextafterf(t, (rng() & 1u) ? INFINITY : -INFINITY);
       matrix[12u + a] = t;
     }
-    float corners[x2::native::BOX_CULL_CORNER_FLOATS];
-    x2::native::box_cull_corners(corners, min, extent, matrix, 0.0f);
-    const x2::native::BoxCullVerdict exact =
-        x2::native::box_cull_classify(corners);
-    x2::native::BoxCullVerdict bounded;
-    const int certain = x2::native::box_cull_bounded_verdict(
-        min, extent, matrix, 0.0f, &bounded);
+    x2::native::BoxCullFrustum frustum;
+    x2::native::box_cull_prepare(&frustum, matrix, guard, 0.0f);
+    const x2::native::BoxCullVerdict bounded =
+        x2::native::box_cull_bounded_verdict(&frustum, bounds);
+    const int certain = bounded != x2::native::kBoxCullUndecided;
     ordinary += !crafted;
     ordinary_decided += !crafted && certain;
     near_plane += (unsigned)crafted;
     near_decided += crafted && certain;
+    seen[bounded]++;
     if (!certain)
       continue;
-    decided++;
-    seen[bounded]++;
+    float corners[x2::native::BOX_CULL_CORNER_FLOATS];
+    x2::native::box_cull_corners(corners, min, extent, matrix, 0.0f);
+    x2::native::BoxCullVerdict exact = x2::native::box_cull_classify(corners);
+    if (exact == x2::native::kBoxCullUndecided)
+      exact = x2::native::box_cull_guard_band(corners, guard);
     if (bounded != exact) {
       fprintf(stderr,
               "FAIL bounded verdict: box %u is %d, the exact corners give "
@@ -337,27 +345,56 @@ static void test_bounded_verdict_matches_exact(void) {
       return;
     }
   }
-  x2::native::BoxCullVerdict unused;
-  const float min[3] = {0}, extent[3] = {1, 1, 1};
-  float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  if (x2::native::box_cull_bounded_verdict(min, extent, identity, 0.5f,
-                                           &unused)) {
-    fprintf(stderr, "FAIL bounded verdict: answered with a nonzero `zero`\n");
-    failures++;
-  }
   if (ordinary_decided < ordinary - ordinary / 100u ||
-      near_decided == near_plane || !seen[0] || !seen[1] || !seen[2]) {
+      near_decided == near_plane || !seen[1] || !seen[2] || !seen[3] ||
+      !seen[5]) {
     fprintf(stderr,
             "FAIL bounded verdict: %u of %u ordinary and %u of %u "
-            "near-plane boxes decided; verdicts %u undecided, %u inside, "
-            "%u outside\n",
-            ordinary_decided, ordinary, near_decided, near_plane, seen[0],
-            seen[1], seen[2]);
+            "near-plane boxes decided; %u inside, %u outside, %u crossing the "
+            "band, %u inside it\n",
+            ordinary_decided, ordinary, near_decided, near_plane, seen[1],
+            seen[2], seen[3], seen[5]);
     failures++;
   }
   printf("box_cull bounded: %u of %u ordinary and %u of %u near-plane boxes "
-         "decided (%u in all)\n",
-         ordinary_decided, ordinary, near_decided, near_plane, decided);
+         "decided\n",
+         ordinary_decided, ordinary, near_decided, near_plane);
+}
+
+/* What the bounded verdict must leave to the exact path, and what a prepared
+   frustum answers for. */
+static void test_bounded_verdict_declines(void) {
+  const float unit[6] = {-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f};
+  const float huge[6] = {-0x1p110f, 0, 0, 0x1p110f, 1, 1};
+  const float nan_box[6] = {NAN, 0, 0, 1, 1, 1};
+  const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  const x2::native::BoxCullGuardBand guard = {0.5f, 1.0f};
+  x2::native::BoxCullFrustum frustum;
+  x2::native::box_cull_prepare(&frustum, identity, guard, 0.0f);
+  expect_verdict("bounded, a box inside",
+                 x2::native::box_cull_bounded_verdict(&frustum, unit),
+                 x2::native::kBoxCullInside);
+  expect_verdict("bounded, a box too large for the bound",
+                 x2::native::box_cull_bounded_verdict(&frustum, huge),
+                 x2::native::kBoxCullUndecided);
+  expect_verdict("bounded, a NaN box",
+                 x2::native::box_cull_bounded_verdict(&frustum, nan_box),
+                 x2::native::kBoxCullUndecided);
+  float moved[16];
+  memcpy(moved, identity, sizeof moved);
+  moved[12] = 0x1p-20f;
+  const x2::native::BoxCullGuardBand other = {0.75f, 1.0f};
+  if (!x2::native::box_cull_prepared_for(&frustum, identity, guard, 0.0f) ||
+      x2::native::box_cull_prepared_for(&frustum, moved, guard, 0.0f) ||
+      x2::native::box_cull_prepared_for(&frustum, identity, other, 0.0f) ||
+      x2::native::box_cull_prepared_for(&frustum, identity, guard, 0.5f)) {
+    fprintf(stderr, "FAIL a prepared frustum answers for the wrong values\n");
+    failures++;
+  }
+  x2::native::box_cull_prepare(&frustum, identity, guard, 0.5f);
+  expect_verdict("bounded, a guest zero that is not zero",
+                 x2::native::box_cull_bounded_verdict(&frustum, unit),
+                 x2::native::kBoxCullUndecided);
 }
 
 /* The guard-band test in the guest's own steps: scaled x and y kept in
@@ -535,6 +572,7 @@ int main(void) {
   test_guard_band();
   test_guard_band_matches_guest();
   test_bounded_verdict_matches_exact();
+  test_bounded_verdict_declines();
 #else
   /* No x87 here: the overrides must decline, and that is the whole test. */
   if (x87_exact_host()) {

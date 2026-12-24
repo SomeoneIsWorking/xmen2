@@ -288,114 +288,156 @@ BoxCullVerdict box_cull_guard_band(const float corners[BOX_CULL_CORNER_FLOATS],
 }
 
 /*
- * The bound. A guest corner is its axis's base plus up to three extent
- * terms, every product of two floats exact in either format. Its error
- * against the real sum is at most 2^-24 of each spilled value (the base and
- * three terms) and of the final float, plus the extended adds' 2^-64 steps --
- * under 5 * 2^-24 of S, the sum of the magnitudes of every product and the
- * translation. The double sum is within 10 * 2^-53 of S of the real one. So
- * the two lie within 2^-21 S of each other; 2^-20 S is used, plus 2^-140 for
- * a spill that lands among the subnormals. Beyond 2^100 a float could
- * overflow, and the bound is not claimed.
+ * The bounded verdict. Every quantity classify and the guard band take a sign
+ * of -- w, w + v, w - v, and the same with v scaled -- is linear in the
+ * corner, so over a box's eight corners it spans its value at the centre plus
+ * and minus the sum of its coefficients' magnitudes times the half extents.
+ * The coefficients and their magnitudes come from the matrix alone and are
+ * prepared once for it.
+ *
+ * THE BOUND, with u = 2^-24 and S the sum of the magnitudes of every product
+ * (|min| + |extent| per axis) and of the translation. A guest corner is its
+ * axis's base plus up to three extent terms, every product of two floats
+ * exact in either format; its error against the real sum is under 5u S for
+ * the spills and the final float, the extended adds' 2^-64 steps, and u S
+ * more where the band spills a scaled z: under 8u S. Here the centre, the half
+ * extents, the coefficients, the products and the adds are floats, under 15u
+ * S together. The two lie within 23u S of each other; 32u S = 2^-19 S is
+ * used, plus 2^-120 for whatever lands among the subnormals. Beyond 2^100 a
+ * float could overflow, and the bound is not claimed.
  */
-#define BOX_CULL_BOUND_SCALE 0x1p-20
-#define BOX_CULL_BOUND_FLOOR 0x1p-140
-#define BOX_CULL_BOUND_LIMIT 0x1p100
+#define BOX_CULL_BOUND_SCALE 0x1p-19f
+#define BOX_CULL_BOUND_FLOOR 0x1p-120f
+#define BOX_CULL_BOUND_LIMIT (0x1p100f * BOX_CULL_BOUND_SCALE)
 
-/* Four lanes, one per matrix column: x, y, z and w of clip space. */
-typedef struct BoundedLanes {
-  double lane[4];
-} BoundedLanes;
+namespace {
 
-int box_cull_bounded_verdict(const float min[3], const float extent[3],
-                             const float matrix[16], float zero,
-                             BoxCullVerdict *out) {
-  if (zero != 0.0f) {
-    return 0;
-  }
-  /* Per column: the base (min through the matrix, translated), the three
-     extent terms, and the bound on the corners' distance from the guest's. */
-  BoundedLanes base, term[3], bound;
-  double magnitude_max = 0.0;
-  for (unsigned a = 0; a < 4u; a++) {
-    const double p0 = (double)min[0] * matrix[a];
-    const double p1 = (double)min[1] * matrix[4u + a];
-    const double p2 = (double)min[2] * matrix[8u + a];
-    const double translation = matrix[12u + a];
-    double magnitude = fabs(p0) + fabs(p1) + fabs(p2) + fabs(translation);
-    for (unsigned i = 0; i < 3u; i++) {
-      term[i].lane[a] = (double)extent[i] * matrix[4u * i + a];
-      magnitude += fabs(term[i].lane[a]);
+using Lanes = BoxCullLanes;
+using LaneMask = decltype(Lanes{} < Lanes{});
+
+BOX_CULL_INLINE bool all_lanes(LaneMask mask) {
+  return (mask[0] & mask[1] & mask[2] & mask[3]) != 0;
+}
+
+BOX_CULL_INLINE bool any_lane(LaneMask mask) {
+  return (mask[0] | mask[1] | mask[2] | mask[3]) != 0;
+}
+
+/* The planes of `matrix` with x, y and z scaled by `scale`. */
+void prepare_planes(BoxCullPlanes *planes, const float matrix[16],
+                    double scale) {
+  for (unsigned row = 0; row < 4u; row++) {
+    BoxCullPlanes::Row *r = &planes->rows[row];
+    const double w = matrix[row * 4u + 3u];
+    for (unsigned lane = 0; lane < 4u; lane++) {
+      const double v = lane == 3u ? 0.0 : scale * matrix[row * 4u + lane];
+      r->plus[lane] = (float)(w + v);
+      r->minus[lane] = (float)(w - v);
+      r->plus_size[lane] = (float)fabs(w + v);
+      r->minus_size[lane] = (float)fabs(w - v);
+      r->magnitude[lane] = (float)(fabs(w) + fabs(v)) * BOX_CULL_BOUND_SCALE;
     }
-    base.lane[a] = ((p0 + p2) + p1) + translation;
-    bound.lane[a] = magnitude * BOX_CULL_BOUND_SCALE + BOX_CULL_BOUND_FLOOR;
-    magnitude_max = magnitude > magnitude_max ? magnitude : magnitude_max;
   }
-  if (!(magnitude_max <= BOX_CULL_BOUND_LIMIT)) {
-    return 0;
+}
+
+/* Over the corners, per lane, the lesser of the two planes' least values and
+   the lesser of their greatest, and the bound on either's distance from the
+   guest's. */
+struct Span {
+  Lanes low, high, bound;
+};
+
+struct Box {
+  float centre[3], half[3], magnitude[3];
+};
+
+BOX_CULL_INLINE Span span_of(const BoxCullPlanes &planes, const Box &box) {
+  const BoxCullPlanes::Row *row = planes.rows;
+  Lanes plus = row[3].plus, minus = row[3].minus;
+  Lanes bound = row[3].magnitude + BOX_CULL_BOUND_FLOOR;
+  Lanes plus_size = {}, minus_size = {};
+  for (unsigned axis = 0; axis < 3u; axis++) {
+    plus += row[axis].plus * box.centre[axis];
+    minus += row[axis].minus * box.centre[axis];
+    plus_size += row[axis].plus_size * box.half[axis];
+    minus_size += row[axis].minus_size * box.half[axis];
+    bound += row[axis].magnitude * box.magnitude[axis];
   }
-  /* Over the eight corners, the least and greatest of w + v and w - v for
-     each axis's v, and of w itself (lane 3 of `plus`, from w's own terms): a
-     quantity linear in the corner is least with each negative term and
-     greatest with each positive one. */
-  double plus_low[4], plus_high[4], minus_low[4], minus_high[4], both[4];
-  for (unsigned a = 0; a < 4u; a++) {
-    const double v_scale = a == 3u ? 0.0 : 1.0;
-    double pl = base.lane[3] + v_scale * base.lane[a];
-    double ml = base.lane[3] - v_scale * base.lane[a];
-    double ph = pl, mh = ml;
-    for (unsigned i = 0; i < 3u; i++) {
-      const double sp = term[i].lane[3] + v_scale * term[i].lane[a];
-      const double sm = term[i].lane[3] - v_scale * term[i].lane[a];
-      pl += sp < 0.0 ? sp : 0.0;
-      ph += sp > 0.0 ? sp : 0.0;
-      ml += sm < 0.0 ? sm : 0.0;
-      mh += sm > 0.0 ? sm : 0.0;
-    }
-    plus_low[a] = pl;
-    plus_high[a] = ph;
-    minus_low[a] = ml;
-    minus_high[a] = mh;
-    both[a] = v_scale * bound.lane[a] + bound.lane[3];
+  const Lanes plus_low = plus - plus_size, minus_low = minus - minus_size;
+  const Lanes plus_high = plus + plus_size, minus_high = minus + minus_size;
+  return {plus_low < minus_low ? plus_low : minus_low,
+          plus_high < minus_high ? plus_high : minus_high, bound};
+}
+
+} // namespace
+
+void box_cull_prepare(BoxCullFrustum *frustum, const float matrix[16],
+                      BoxCullGuardBand guard, float zero) {
+  memcpy(frustum->matrix, matrix, sizeof frustum->matrix);
+  frustum->guard = guard;
+  frustum->zero = zero;
+  frustum->answers = zero == 0.0f;
+  prepare_planes(&frustum->planes, matrix, 1.0);
+  prepare_planes(&frustum->band, matrix, guard.scale);
+}
+
+int box_cull_prepared_for(const BoxCullFrustum *frustum, const float matrix[16],
+                          BoxCullGuardBand guard, float zero) {
+  /* The matrix's words in place: this runs for every box, and a call to
+     memcmp costs as much as the verdict. */
+  uint32_t of_frustum[16], asked[16], differ = 0u;
+  memcpy(of_frustum, frustum->matrix, sizeof of_frustum);
+  memcpy(asked, matrix, sizeof asked);
+  for (unsigned i = 0; i < 16u; i++) {
+    differ |= of_frustum[i] ^ asked[i];
   }
-  /* classify's first test: every w's sign bit set -- certain when even the
-     greatest w is below the bound, certainly not when it is above it. */
-  if (plus_high[3] < -both[3]) {
-    *out = kBoxCullOutside;
-    return 1;
+  return differ == 0u && memcmp(&frustum->guard, &guard, sizeof guard) == 0 &&
+         memcmp(&frustum->zero, &zero, sizeof zero) == 0;
+}
+
+BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
+                                        const float bounds[6]) {
+  if (!frustum->answers) {
+    return kBoxCullUndecided;
   }
-  const int behind_unknown = !(plus_high[3] > both[3]);
-  /* Per plane bit, over the corners: set in some for certain, set in every
-     one for certain, clear in some for certain, set in none for certain.
-     Bit 2a is -w < v, that is w + v > 0; bit 2a+1 is w - v > 0. */
-  unsigned any_set = 0u, all_set = 0u, some_clear = 0u, none_set = 0u;
-  for (unsigned a = 0; a < 3u; a++) {
-    const unsigned lo = 1u << (2u * a), hi = lo << 1;
-    any_set |= (plus_high[a] > both[a] ? lo : 0u) |
-               (minus_high[a] > both[a] ? hi : 0u);
-    all_set |=
-        (plus_low[a] > both[a] ? lo : 0u) | (minus_low[a] > both[a] ? hi : 0u);
-    some_clear |= (plus_low[a] < -both[a] ? lo : 0u) |
-                  (minus_low[a] < -both[a] ? hi : 0u);
-    none_set |= (plus_high[a] < -both[a] ? lo : 0u) |
-                (minus_high[a] < -both[a] ? hi : 0u);
+  Box box;
+  for (unsigned axis = 0; axis < 3u; axis++) {
+    const float low = bounds[axis], extent = bounds[3u + axis] - low;
+    box.centre[axis] = (low + bounds[3u + axis]) * 0.5f;
+    box.half[axis] = fabsf(extent) * 0.5f;
+    box.magnitude[axis] = fabsf(low) + fabsf(extent);
   }
-  if (none_set) {
-    *out = kBoxCullOutside;
-    return 1;
+  const Span span = span_of(frustum->planes, box);
+  if (!all_lanes(span.bound <= BOX_CULL_BOUND_LIMIT)) {
+    return kBoxCullUndecided;
   }
-  if (behind_unknown || any_set != 0x3fu) {
-    return 0;
+  /* Outside when some plane has every corner beyond it, or every w (lane 3)
+     is negative; neither, when all of these are above their bound. */
+  if (any_lane(span.high < -span.bound)) {
+    return kBoxCullOutside;
   }
-  if (all_set == 0x3fu) {
-    *out = kBoxCullInside;
-    return 1;
+  if (!all_lanes(span.high > span.bound)) {
+    return kBoxCullUndecided;
   }
-  if (some_clear) {
-    *out = kBoxCullUndecided;
-    return 1;
+  /* Lane 3 changes neither answer below: w is the mean of w + v and w - v, so
+     it is positive where both are, and one of them is negative where it is. */
+  if (all_lanes(span.low > span.bound)) {
+    return kBoxCullInside;
   }
-  return 0;
+  if (!any_lane(span.low < -span.bound)) {
+    return kBoxCullUndecided;
+  }
+  /* The box crosses the frustum: the guard band. */
+  const Span band = span_of(frustum->band, box);
+  if (!all_lanes(band.bound <= BOX_CULL_BOUND_LIMIT)) {
+    return kBoxCullUndecided;
+  }
+  if (frustum->guard.scale == frustum->guard.one ||
+      any_lane(band.low < -band.bound)) {
+    return kBoxCullCrossesGuardBand;
+  }
+  return all_lanes(band.low > band.bound) ? kBoxCullInsideGuardBand
+                                          : kBoxCullUndecided;
 }
 
 uint16_t box_cull_guard_band_status(uint16_t status, BoxCullGuardBand guard) {

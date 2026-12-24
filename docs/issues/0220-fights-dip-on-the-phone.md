@@ -151,3 +151,9 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **Room for eight lights** (`gpu_vertex_uniforms.cpp`, `d3d8_vertex_stage.glsl`). Every draw pushed the vertex
   block whole, 1,216 bytes, 640 of them the light array, lit or not. The lights end the block now and only those a draw
   uses are pushed: 576 bytes for an unlit draw, 80 more for each light.
+- **The box visibility test** (`box_cull.cpp`). The scene walk asks about 3,000 boxes a frame whether they are
+  in view. Each answer worked out seven sums and their bounds again from the matrix, and every box that crossed the
+  edge of the view, plus the rest the bound left open, had all eight corners computed as well. The planes, the guard
+  band's included, are prepared once per matrix now, and a box is its centre and half extents against them. The test
+  itself took about 950,000 main-thread instructions per fight frame before and about 105,000 after, and half
+  of the corner work around it is gone. `sg.box_cull_verify` matched 16,777,216 answers with the guest's.
