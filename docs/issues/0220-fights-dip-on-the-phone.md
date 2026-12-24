@@ -183,11 +183,11 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **Looking for the pipeline of a draw** (`gpu_pipeline.cpp`, `gpu_shadow.cpp`) compared a draw's state with every
   known one from the first on. The last answer is tried first, since draws come in runs of one state: comparisons
   took about 210,000 per fight frame before, 150,000 after.
-- **Calling a Direct3D method** (`d3d8_com.cpp`, `x86_thunk_probe.cpp`, `x86_hotep.h`). Each of the roughly 4,500 calls
+- **Calling a Direct3D method** (`d3d8_com.cpp`, `x86_thunk_probe.cpp`, `x86_hotep.h`). Each of the more than 3,000 calls
   in a fight frame looked up its method in two tables, looked up its object again even when it was the device itself, and
   wrote the bookkeeping of a timing diagnostic that is off. The method's record holds all it needs now, the
   device is remembered, and the diagnostic is one test. By samples the way to a method cost about 560,000
-  main-thread instructions per fight frame before and 350,000 after.
+  main-thread instructions per fight frame before and 350,000 after, part of it the next two entries' doing.
 - **Every world matrix the game sets** (`ui_transform.cpp`). The port keeps a copy of the engine's matrices for the button
   pictures in text, so each of about 360 matrices per frame left the translated code, ran the game's function in a
   nested run and came back. For a world matrix that function only hands back the address it was given, so the port
@@ -197,3 +197,6 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
   the function that settles the drawing state before each draw, to put the pictures in at the right moment. It ran for
   every draw, about 215,000 instructions per fight frame, though only some text draws carry a picture. Now a
   text draw with pictures waiting asks for them to be drawn just before it reaches Direct3D, and no other draw is touched.
+- **The ARM64 translator** (x86port `893a5d8`), the one the phone uses. On an Apple M-series Mac, two runs of each
+  version: 35.8-35.9 M main-thread instructions per idle frame before, 30.1 M after, and 46.4-47.6 M per fight frame before,
+  39.9-40.1 M after.

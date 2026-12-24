@@ -45,7 +45,7 @@ SHARED_REPOS = (
                "44dc636a7858e5791f93bd4c839c95971746987f",
                "include/bug_report/form.h"),
     SharedRepo("self-update", "https://github.com/SomeoneIsWorking/self-update.git",
-               "612d268de9c24d004e188f5aeb824b388e913aaf",
+               "9bb7015586389d22e22152b0457f4e9090bc0af2",
                "include/self_update/self_update.h"),
     SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
                "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
@@ -65,7 +65,7 @@ SHARED_REPOS = (
                "256d35ec4d60e7d90a92cb207b6ebf0ba8bd157b",
                "src/jitcommon/block_cache.h"),
     SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
-               "b997beb53da77182cade1a1c3d84e43f6c1db66e",
+               "893a5d806106c41f8ba4bb6fa8fe9e019aed0bc8",
                "src/x86port/jit_engine.h"),
 )
 
