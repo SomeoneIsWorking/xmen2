@@ -160,3 +160,8 @@ registers. x86port `7163582` keeps them in host registers on ARM64 too (below).
 - **A camera matrix nobody read** (`d3d8_lighting.cpp`). Every lit draw multiplied its world and view matrices for the
   light dump, a diagnostic that is off; the dump multiplies them itself now, for the draws it prints. The product the
   draws and the shadow passes do need (`gpu_matrix.cpp`) works a row at a time instead of an element at a time.
+- **A view or projection that changed between two boxes** (`box_cull_override.cpp`). The scene walk's box test ran the
+  game's own body whenever the matrix pair was not the one its last answer used: matrix product, eight corners, classify
+  and the calls between them. That was about 390 of 2,840 boxes per fight frame, and is none now: the test multiplies the
+  pair itself and leaves the product where the game keeps it. `sg.box_cull_verify` matched 16,777,216 answers, the
+  product included, with the guest's, and none was left to the guest.

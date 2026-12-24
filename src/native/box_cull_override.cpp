@@ -5,10 +5,9 @@
  *
  * THE DRIVER, `int box_test(traversal, box)`, cdecl, finds the current view
  * and projection matrices through two attribute stacks, has the traversal
- * recompute its composite matrix only when either changed, and then runs the
- * two leaves on the box. Natively it is one crossing where the guest body was
- * three. A changed matrix pair, and classify's guard-band case, run the guest
- * body: neither writes anything the body would not write again.
+ * recompute its composite matrix (0x10047440: view times projection, and the
+ * two matrices it came from) only when either changed, and then runs the two
+ * leaves on the box. Natively all of it is one crossing.
  *
  * Each override answers natively where the guest body could not have taken a
  * stack fault and runs at the game's own control word X86P_X87_CW_INIT
@@ -31,9 +30,11 @@
  * verifying, decline and take the ordinary path.
  */
 #include "box_cull.h"
+#include "ig_matrix.h"
 #include "x87_exact.h"
 
 #include "guest_body.h"
+#include "guest_memory.h"
 #include "libigsg_symbols.hpp"
 #include "override_leaf.h"
 #include "x2_log.h"
@@ -153,7 +154,7 @@ static void verify_or_abort(const CPU *C, uint32_t ep, uint32_t native_eax,
   if ((total & (total - 1u)) == 0u && (total & 0x5555555555555555ull)) {
     x2_log_info("sg.box_cull_verify: %llu native answers match the guest "
                 "body (corners %llu, classify %llu, driver %llu; %llu calls "
-                "undecided or recomposing, run as guest body)\n",
+                "undecided, run as guest body)\n",
                 (unsigned long long)total, (unsigned long long)s_verified[0],
                 (unsigned long long)s_verified[1],
                 (unsigned long long)s_verified[2],
@@ -235,18 +236,23 @@ static int driver_native(CPU *C) {
   const uint32_t box = RD32(esp + 8u);
   const uint32_t attributes = RD32(traversal + TRAVERSAL_ATTRIBUTES);
   const AttributeMatrices current = attribute_matrices(attributes);
-  if (RD32(traversal + TRAVERSAL_COMPOSED_VIEW) != current.view ||
-      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) != current.projection) {
-    s_undecided += (uint64_t)s_verify;
-    return 0;
-  }
+  const bool recompose =
+      RD32(traversal + TRAVERSAL_COMPOSED_VIEW) != current.view ||
+      RD32(traversal + TRAVERSAL_COMPOSED_PROJECTION) != current.projection;
   float bounds[6];
   float matrix[16];
   read_floats(box + BOX_BOUNDS, bounds, 6u);
-  read_floats(traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
+  if (recompose) {
+    float view[16], projection[16];
+    read_floats(current.view, view, 16u);
+    read_floats(current.projection, projection, 16u);
+    x2::native::ig_matrix44_multiply(matrix, view, projection);
+  } else {
+    read_floats(traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
+  }
   const x2::native::BoxCullGuardBand guard = guard_band();
   const float zero = x86_loadf32(libigsg_mapped(igsg::c_FloatZero));
-  if (!x2::native::box_cull_prepared_for(&s_frustum, matrix, guard, zero)) {
+  if (!x2::native::box_cull_prepared_for(s_frustum, matrix, guard, zero)) {
     x2::native::box_cull_prepare(&s_frustum, matrix, guard, zero);
   }
   /* The driver keeps its corners to itself, so only the verdict must be the
@@ -269,8 +275,13 @@ static int driver_native(CPU *C) {
     return 0;
   }
   if (s_verify) {
-    verify_or_abort(C, igsg::FrustCull_TestBox, (uint32_t)verdict, status, 0u,
-                    NULL, 0u);
+    verify_or_abort(C, igsg::FrustCull_TestBox, (uint32_t)verdict, status,
+                    traversal + TRAVERSAL_COMPOSITE, matrix, 16u);
+  }
+  if (recompose) {
+    guest_memory_write(traversal + TRAVERSAL_COMPOSITE, matrix, sizeof matrix);
+    WR32(traversal + TRAVERSAL_COMPOSED_VIEW, current.view);
+    WR32(traversal + TRAVERSAL_COMPOSED_PROJECTION, current.projection);
   }
   C->x87.status = status;
   C->reg[kX86pEax] = (uint32_t)verdict;

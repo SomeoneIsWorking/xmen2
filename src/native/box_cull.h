@@ -31,6 +31,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 
 namespace x2::native {
 
@@ -130,11 +131,25 @@ struct BoxCullFrustum {
   bool answers;
 };
 
-/* Prepares `frustum`, and whether it was prepared from these very bits. */
 void box_cull_prepare(BoxCullFrustum *frustum, const float matrix[16],
                       BoxCullGuardBand guard, float zero);
-int box_cull_prepared_for(const BoxCullFrustum *frustum, const float matrix[16],
-                          BoxCullGuardBand guard, float zero);
+
+/* Whether `frustum` was prepared from these very bits. In place, and without
+   memcmp: it is asked for every box, and a call costs as much as the
+   verdict. */
+inline bool box_cull_prepared_for(const BoxCullFrustum &frustum,
+                                  const float matrix[16],
+                                  const BoxCullGuardBand &guard, float zero) {
+  std::uint32_t from[16], asked[16], differ = 0u;
+  std::memcpy(from, frustum.matrix, sizeof from);
+  std::memcpy(asked, matrix, sizeof asked);
+  for (unsigned i = 0; i < 16u; i++) {
+    differ |= from[i] ^ asked[i];
+  }
+  return differ == 0u &&
+         std::memcmp(&frustum.guard, &guard, sizeof guard) == 0 &&
+         std::memcmp(&frustum.zero, &zero, sizeof zero) == 0;
+}
 
 /*
  * The driver's verdict -- classify over corners, guard band included -- for

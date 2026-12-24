@@ -384,10 +384,10 @@ static void test_bounded_verdict_declines(void) {
   memcpy(moved, identity, sizeof moved);
   moved[12] = 0x1p-20f;
   const x2::native::BoxCullGuardBand other = {0.75f, 1.0f};
-  if (!x2::native::box_cull_prepared_for(&frustum, identity, guard, 0.0f) ||
-      x2::native::box_cull_prepared_for(&frustum, moved, guard, 0.0f) ||
-      x2::native::box_cull_prepared_for(&frustum, identity, other, 0.0f) ||
-      x2::native::box_cull_prepared_for(&frustum, identity, guard, 0.5f)) {
+  if (!x2::native::box_cull_prepared_for(frustum, identity, guard, 0.0f) ||
+      x2::native::box_cull_prepared_for(frustum, moved, guard, 0.0f) ||
+      x2::native::box_cull_prepared_for(frustum, identity, other, 0.0f) ||
+      x2::native::box_cull_prepared_for(frustum, identity, guard, 0.5f)) {
     fprintf(stderr, "FAIL a prepared frustum answers for the wrong values\n");
     failures++;
   }

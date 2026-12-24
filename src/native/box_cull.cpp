@@ -301,8 +301,8 @@ BoxCullVerdict box_cull_guard_band(const float corners[BOX_CULL_CORNER_FLOATS],
  * exact in either format; its error against the real sum is under 5u S for
  * the spills and the final float, the extended adds' 2^-64 steps, and u S
  * more where the band spills a scaled z: under 8u S. Here the centre, the half
- * extents, the coefficients, the products and the adds are floats, under 15u
- * S together. The two lie within 23u S of each other; 32u S = 2^-19 S is
+ * extents, the coefficients, the products and the adds are floats, under 17u
+ * S together. The two lie within 25u S of each other; 32u S = 2^-19 S is
  * used, plus 2^-120 for whatever lands among the subnormals. Beyond 2^100 a
  * float could overflow, and the bound is not claimed.
  */
@@ -323,20 +323,25 @@ BOX_CULL_INLINE bool any_lane(LaneMask mask) {
   return (mask[0] | mask[1] | mask[2] | mask[3]) != 0;
 }
 
+BOX_CULL_INLINE Lanes sizes(Lanes value) {
+  return (Lanes)((LaneMask)value & 0x7fffffff);
+}
+
 /* The planes of `matrix` with x, y and z scaled by `scale`. */
-void prepare_planes(BoxCullPlanes *planes, const float matrix[16],
-                    double scale) {
+BOX_CULL_INLINE void prepare_planes(BoxCullPlanes *planes,
+                                    const float matrix[16], float scale) {
   for (unsigned row = 0; row < 4u; row++) {
     BoxCullPlanes::Row *r = &planes->rows[row];
-    const double w = matrix[row * 4u + 3u];
-    for (unsigned lane = 0; lane < 4u; lane++) {
-      const double v = lane == 3u ? 0.0 : scale * matrix[row * 4u + lane];
-      r->plus[lane] = (float)(w + v);
-      r->minus[lane] = (float)(w - v);
-      r->plus_size[lane] = (float)fabs(w + v);
-      r->minus_size[lane] = (float)fabs(w - v);
-      r->magnitude[lane] = (float)(fabs(w) + fabs(v)) * BOX_CULL_BOUND_SCALE;
-    }
+    Lanes v;
+    memcpy(&v, &matrix[row * 4u], sizeof v);
+    const Lanes w = {v[3], v[3], v[3], v[3]};
+    v[3] = 0.0f;
+    v *= scale;
+    r->plus = w + v;
+    r->minus = w - v;
+    r->plus_size = sizes(r->plus);
+    r->minus_size = sizes(r->minus);
+    r->magnitude = (sizes(w) + sizes(v)) * BOX_CULL_BOUND_SCALE;
   }
 }
 
@@ -377,22 +382,8 @@ void box_cull_prepare(BoxCullFrustum *frustum, const float matrix[16],
   frustum->guard = guard;
   frustum->zero = zero;
   frustum->answers = zero == 0.0f;
-  prepare_planes(&frustum->planes, matrix, 1.0);
+  prepare_planes(&frustum->planes, matrix, 1.0f);
   prepare_planes(&frustum->band, matrix, guard.scale);
-}
-
-int box_cull_prepared_for(const BoxCullFrustum *frustum, const float matrix[16],
-                          BoxCullGuardBand guard, float zero) {
-  /* The matrix's words in place: this runs for every box, and a call to
-     memcmp costs as much as the verdict. */
-  uint32_t of_frustum[16], asked[16], differ = 0u;
-  memcpy(of_frustum, frustum->matrix, sizeof of_frustum);
-  memcpy(asked, matrix, sizeof asked);
-  for (unsigned i = 0; i < 16u; i++) {
-    differ |= of_frustum[i] ^ asked[i];
-  }
-  return differ == 0u && memcmp(&frustum->guard, &guard, sizeof guard) == 0 &&
-         memcmp(&frustum->zero, &zero, sizeof zero) == 0;
 }
 
 BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
