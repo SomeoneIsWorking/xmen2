@@ -13,6 +13,10 @@ The app states macOS 15 (issue 0238) because the Homebrew libraries packed with 
 system of the machine that packages it. The shared target-platform repository builds Mac libraries
 that run from 13.3, and more are being added there for another port.
 
+It also keeps the package off the user's own Mac, whose Homebrew libraries need macOS 26: tried there with v0.5.14 on
+2026-12-24, the program built and `tools/package_macos.py` refused SDL3. Until this plan is done the Mac package comes from
+GitHub's macOS 15 machine.
+
 ## Order
 
 1. When those have landed, check that they cover what the app carries: SDL3, SDL3_image, FFmpeg,
