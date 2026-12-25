@@ -329,6 +329,22 @@ target_include_directories(test_install_picker PRIVATE src/native src/config
 target_link_libraries(test_install_picker PRIVATE lucent::lucent lucent::zip)
 add_test(NAME install_picker COMMAND test_install_picker)
 
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c
+            "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
+            "${CMAKE_SOURCE_DIR}/tools" android-port
+            android_port/native/android_port/handed_files.h
+    OUTPUT_VARIABLE X2_ANDROID_PORT_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY)
+add_executable(test_handed_game tests/test_handed_game.cpp
+               src/native/handed_game.cpp src/native/install_validation.cpp
+               src/native/pe_header.cpp src/native/game_build.cpp
+               tests/install_fixture_pages.cpp)
+target_include_directories(test_handed_game PRIVATE src/native
+                           ${CMAKE_BINARY_DIR}
+                           "${X2_ANDROID_PORT_DIR}/android_port/native")
+add_test(NAME handed_game COMMAND test_handed_game)
+
 add_executable(test_install_archive tests/test_install_archive.cpp
                src/native/install_archive.cpp src/native/install_validation.cpp
                src/native/pe_header.cpp src/native/game_build.cpp
@@ -2894,6 +2910,9 @@ if(EMSCRIPTEN)
 endif()
 if(ANDROID)
     set_target_properties(x2native PROPERTIES OUTPUT_NAME main)
+    target_sources(x2native PRIVATE src/native/handed_game.cpp)
+    target_include_directories(x2native PRIVATE
+        "${X2_ANDROID_PORT_DIR}/android_port/native")
     target_link_options(x2native PRIVATE "-Wl,-Bsymbolic-functions")
     get_filename_component(_x2_android_ndk_version "${CMAKE_ANDROID_NDK}" NAME)
     if(NOT _x2_android_ndk_version)

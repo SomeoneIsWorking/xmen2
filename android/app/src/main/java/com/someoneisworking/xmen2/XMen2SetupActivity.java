@@ -60,9 +60,13 @@ public final class XMen2SetupActivity extends Activity {
     private static native String nativeValidateInstall(String installSource,
                                                        String archiveDestination,
                                                        String[] refusal);
+    /** The game a computer left in the app's own folder: directory (empty for none), saves, refusal. */
+    private static native String[] nativeHandedGame(String externalFiles);
     private static native String nativeMountInstallFolder(AndroidDocumentTree folder);
 
     private final String[] refusal = { "" };
+    private String handedRefusal = "";
+    private boolean askedForNotifications;
     private TextView status;
     private ProgressBar progressBar;
     private LinearLayout choices;
@@ -117,13 +121,6 @@ public final class XMen2SetupActivity extends Activity {
         importer.restorePickerState(state == null ? null : state.getBundle(PICKER_STATE), importCallback());
         importer.cleanStaleImports();
         buildLayout();
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(
-                    new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 0x5848);
-            }
-        }
         if (launchDebugPrivateInstall()) {
             return;
         }
@@ -144,11 +141,15 @@ public final class XMen2SetupActivity extends Activity {
             return;
         }
         AndroidDocumentTree remembered = AndroidDocumentTree.remembered(this, FOLDER_KEY);
-        if (remembered == null) {
-            showChoices();
+        if (remembered != null && startFromFolder(remembered)) {
             return;
         }
-        if (!startFromFolder(remembered)) {
+        if (startFromHandedGame()) {
+            return;
+        }
+        if (remembered == null) {
+            showChoices();
+        } else {
             showFolderWithoutInstall("The install folder holds no usable X-Men Legends II "
                     + "install yet. Choose the ZIP of your PC install to put the game there.\n\n"
                     + refusal[0]);
@@ -215,6 +216,9 @@ public final class XMen2SetupActivity extends Activity {
         choices.removeAllViews();
         for (int index = 0; index < 2; ++index) {
             Button button = new Button(this);
+            /* As written: the system's capitals follow its language, and Turkish makes "INSTALL"
+               of these English words with a dotted I. */
+            button.setAllCaps(false);
             button.setText(index == 0 ? firstLabel : secondLabel);
             button.setOnClickListener(index == 0 ? first : second);
             choices.addView(button, new LinearLayout.LayoutParams(-2, -2));
@@ -223,11 +227,25 @@ public final class XMen2SetupActivity extends Activity {
         if (progressBar != null) progressBar.setVisibility(View.GONE);
     }
 
+    /* Only an import shows a notification, so a start with a game in place asks for nothing. */
+    private void askForNotifications() {
+        if (askedForNotifications || Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        askedForNotifications = true;
+        requestPermissions(
+                new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 0x5848);
+    }
+
     private void showChoices() {
+        askForNotifications();
         status.setText("Choose a folder for X-Men Legends II, for example Documents/X-Men Legends 2."
                 + " The game and your saves are kept there, so they survive reinstalling the app."
                 + " After a reinstall, choose the same folder with Use existing install folder."
-                + "\n\n" + BuildConfig.ACCEPTED_GAME_FILES);
+                + "\n\n" + (handedRefusal.isEmpty() ? BuildConfig.ACCEPTED_GAME_FILES
+                        : "The game that a computer put here cannot be used. " + handedRefusal));
         setFolderChoices();
         importNotification.stop();
     }
@@ -433,6 +451,24 @@ public final class XMen2SetupActivity extends Activity {
         discardRetiredInstall();
         if (!configureNative(executable, root + "/" + SAVES_LEAF)) {
             showError("Could not use the install folder.");
+            return true;
+        }
+        startGame();
+        return true;
+    }
+
+    /**
+     * Starts the game a computer set up over adb, which stays in the app's own folder; false when
+     * there is none, and refusal[0] then says why one that was left there cannot be used.
+     */
+    private boolean startFromHandedGame() {
+        File external = getExternalFilesDir(null);
+        String[] handed = external == null ? null : nativeHandedGame(external.getAbsolutePath());
+        if (handed == null) return false;
+        handedRefusal = handed[2];
+        if (handed[0].isEmpty()) return false;
+        if (!configureNative(handed[0] + "/XMen2.exe", handed[1])) {
+            showError("Could not use the game that the computer put here.");
             return true;
         }
         startGame();

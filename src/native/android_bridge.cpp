@@ -5,6 +5,7 @@
 #include "d3d8_drawcall.h"
 #include "gpu_draw.h"
 #include "gpu_draw_trace.h"
+#include "handed_game.hpp"
 #include "install_picker.h"
 
 #include <array>
@@ -186,6 +187,27 @@ Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeValidateInstall(
     return nullptr;
   }
   return environment->NewStringUTF(directory);
+}
+
+/* The game a computer left in the app's own folder `external`, as {directory,
+ * saves, refusal}; directory is empty when there is none to play. */
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeHandedGame(
+    JNIEnv *environment, jclass, jstring external) {
+  char folder[sizeof install_source];
+  if (!read_string(environment, external, folder, sizeof folder))
+    return nullptr;
+  const x2::native::HandedGame game = x2::native::handed_game(folder);
+  __android_log_print(ANDROID_LOG_INFO, "XMen2", "handed game: \"%s\" %s",
+                      game.directory.c_str(), game.refusal.c_str());
+  jobjectArray answer = environment->NewObjectArray(
+      3, environment->FindClass("java/lang/String"), nullptr);
+  const std::array<const std::string *, 3> parts = {&game.directory,
+                                                    &game.saves, &game.refusal};
+  for (jsize i = 0; i < 3; ++i)
+    environment->SetObjectArrayElement(
+        answer, i, environment->NewStringUTF(parts[(size_t)i]->c_str()));
+  return answer;
 }
 
 /* Mounts the player's install folder and returns the path it appears at. */

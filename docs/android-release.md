@@ -69,6 +69,16 @@ every mapped DLL, the content sentinels) starts the game with no copy; only a
 missing or invalid tree asks for the ZIP. A remembered folder whose grant still
 persists is validated in place on every launch.
 
+A computer can set the game up over adb with nothing to tap
+(shared android-port `docs/remote-setup.md`, [plan 265](plans/0265-set-up-on-android-from-the-computer.md)):
+
+```sh
+uv run --frozen python tools/android_port.py set-up --serial SERIAL --package com.someoneisworking.xmen2 \
+  --apk X-Men-Legends-II-arm64-v8a.apk --file game="/path/to/X-Men Legends II"
+```
+
+That game and its saves lie in the app's own folder and go when it is uninstalled.
+
 Native code never sees a filesystem path for the folder: files a previous
 install created are not readable by path under scoped storage. The bridge mounts
 the folder at the synthetic root `/document-tree` in `src/native/host_files`,
@@ -163,7 +173,7 @@ extra. The documented combat map is `act1/deadzone/deadzone1`:
 
 ```sh
 adb -s <serial> shell am start -n \
-  com.someoneisworking.xmen2/.XMen2SetupActivity \
+  com.someoneisworking.xmen2.debug/com.someoneisworking.xmen2.XMen2SetupActivity \
   --es com.someoneisworking.xmen2.debug.boot_map act1/deadzone/deadzone1
 ```
 

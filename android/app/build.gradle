@@ -114,7 +114,11 @@ android {
         buildConfigField "String", "ACCEPTED_GAME_FILES", "\"${acceptedGameFiles}\""
     }
     buildTypes {
-        debug { minifyEnabled = false }
+        /* Its own application, so that a device keeps the released copy and its data beside it. */
+        debug {
+            minifyEnabled = false
+            applicationIdSuffix = ".debug"
+        }
         release {
             minifyEnabled = false
             if (releaseSigned) signingConfig = signingConfigs.release
