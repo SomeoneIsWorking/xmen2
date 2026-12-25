@@ -52,11 +52,11 @@ namespace x2::native {
 static int g_fifo_fd = -2; /* -2 = not tried yet */
 static double g_fifo_next_try;
 static struct {
-  unsigned char dik;
   double until;
-  int down;
-  char name[24];
   const char *via; /* which channel pressed it, for the log */
+  int down;
+  unsigned char dik;
+  char name[24];
 } g_fifo[FIFO_MAX_KEYS];
 static char g_fifo_partial[64];
 static int g_fifo_partial_len;
