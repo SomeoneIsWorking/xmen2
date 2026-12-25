@@ -27,3 +27,13 @@ their ports:
 1. `setup-ui`, with its owner: the layout, with the picture, emblem and accent colour given by each
    title, so every port gets its own look in the one layout.
 2. Android's page (`XMen2SetupActivity`) to the same design.
+
+## What the other ports need kept
+
+- An unchanged build, and a finished look for a title with no picture (before setup a port has no game files to take
+  one from).
+- Room, on a small phone too, for a hint of several lines, a refusal's reason and progress lines that run for minutes.
+- Cancel when the screen is opened again from the options; the data place row; `Placement::Adopt`.
+- `View::choose` with the system's window, and the built-in list where there is none.
+- Pad, keyboard, mouse and touch; safe areas; phone, tablet, Steam Deck and 21:9.
+- The wording of the `log` lines and `offscreen`/`capture`, which input tests wait on.
