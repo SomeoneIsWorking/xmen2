@@ -43,6 +43,7 @@ scratch/run/live.json.
     tools/live_case.py native-resolution      # Native is the output size; 720p is not
     tools/live_case.py options-rows           # the port's settings on Options' pages
     tools/live_case.py options-pages          # a player's devices, keys and buttons in Options
+    tools/live_case.py lan-join-untouched     # two instances, the joiner with no key ever pressed
     tools/live_case.py updates-page           # a new version named, and why this build is not replaced
     tools/live_case.py script-lines           # 4- and 12-statement /script run in order
 
@@ -134,6 +135,7 @@ from live_cases_use_prompt import case_touch_use_prompt
 from live_cases_touch_money import case_touch_money
 from live_cases_touch_cluster import SHAPES as CLUSTER_SHAPES, case_touch_cluster
 from live_cases_options_pages import case_options_pages
+from live_cases_lan import case_lan_join_untouched
 from live_cases_updates import case_updates_page
 from live_cases_options_rows import case_options_rows
 from live_cases_resolution import case_native_resolution
@@ -230,6 +232,7 @@ CASES.update({
     "options-rows": case_options_rows,
     "options-pages": case_options_pages,
     "updates-page": case_updates_page,
+    "lan-join-untouched": case_lan_join_untouched,
     "mouse-click": case_mouse_click,
 })
 
