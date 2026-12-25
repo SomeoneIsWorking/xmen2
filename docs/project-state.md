@@ -2222,8 +2222,9 @@ leaving empty rings
 ([#211](issues/0211-the-touch-rings-outlive-the-retail-hud-when-the-other-player-leaves.md)).
 
 Gaps: drop-out re-forms nobody (the others continue in the same session, which
-is the retail "dropped" path); and no run has crossed two physical machines or
-real LAN hardware. Issue [#188](issues/0188-lan-multiplayer-has-no-route-without-gamespy.md)
+is the retail "dropped" path); and no run has had an Android device in it. Two
+physical machines over Wi-Fi loaded the host's running campaign together on
+2026-12-25. Issue [#188](issues/0188-lan-multiplayer-has-no-route-without-gamespy.md)
 holds the recovered flow.
 
 Options > Gameplay > LAN Games says anyone on the same network can join, and

@@ -29,9 +29,28 @@ def on_the_lan(case: Case) -> None:
     case.runtime_settings.append("lan.presence=1")
 
 
+def lan_map(case: Case) -> str:
+    found = re.search(r'map "([^"]*)"', lan(case))
+    return found[1] if found else ""
+
+
+def play_until_the_lobby_waits(host: Case, timeout: float) -> bool:
+    """The host plays on, keys going down all the while, as its game leaves
+    the level and walks the menus."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if "director: start " in lan(host):
+            return True
+        for key in ("Return", "Down"):
+            host.http("/key?name=%s&hold=0.2" % key)
+            time.sleep(0.3)
+    return False
+
+
 def case_lan_join_untouched(host: Case) -> None:
     """A machine whose keys and pads were never used joins a running campaign:
-    the host re-forms, and both load the same map with a hero each."""
+    the host re-forms while its player keeps pressing keys, and both load the
+    map the host was on, with a hero each."""
     host.options.pacing = "paced"
     guest = Case(host.name + "-guest", host.port + 1, host.options)
     try:
@@ -47,15 +66,18 @@ def case_lan_join_untouched(host: Case) -> None:
         guest.wait_control(60)
         host.check("the guest hears the host",
                    wait_lan(guest, r'row "Join ', 60))
+        campaign = lan_map(host)
         guest.http("/console?command=port_lan_join")
+        host.check("the host's keys do not stop its lobby opening",
+                   play_until_the_lobby_waits(host, 50))
         both = r"facts: map \"act.*session players 2"
         joined = wait_lan(guest, both, 180) and wait_lan(host, both, 60)
         host.check("both are in one session of two on a campaign map", joined,
                    "%s / %s" % (lan(host), lan(guest)))
-        maps = [re.search(r'map "([^"]*)"', lan(c)) for c in (host, guest)]
-        host.check("both are on the same map",
-                   all(maps) and maps[0][1] == maps[1][1],
-                   str([m and m[1] for m in maps]))
+        maps = [lan_map(host), lan_map(guest)]
+        host.check("both are on the map the host was playing",
+                   maps == [campaign, campaign],
+                   "%s, was %s" % (maps, campaign))
         heroes = len(json.loads(guest.get_text("/party") or "{}")
                      .get("heroes", []))
         host.check("the guest has heroes in its world", heroes >= 2,

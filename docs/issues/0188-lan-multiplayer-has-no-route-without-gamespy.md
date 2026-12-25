@@ -6,7 +6,7 @@ symptom: with the Play Online row enabled, the retail online menu stops at "Onli
 state_items: S023
 tags: network,multiplayer,gamespy,winsock
 created: 2026-09-24
-updated: 2026-09-25
+updated: 2026-12-25
 ---
 
 # 0188 — LAN multiplayer has no route without GameSpy's servers
@@ -246,8 +246,16 @@ on a /24) with no route over it. B heard A's presence, A re-formed for two
 and reported started with two session players, and B loaded the same
 tutorial scene.
 
-Two physical machines and Android remain unobserved. Both instances reported
-the same host name, because the UTS namespace was shared.
+Both instances reported the same host name, because the UTS namespace was
+shared.
+
+## Two physical machines
+
+On 2026-12-25 this PC hosted a running campaign and the Ally joined it over
+Wi-Fi: its menu listed "Join fedora", the host re-formed, and both loaded
+`act1/insect/insect2` as a session of two with the same party and money. The
+first runs found issues 258 (joining with no controller used) and 259 (the
+host's keys reaching the driven menus). Android remains unobserved.
 
 ## The transport
 

@@ -28,4 +28,7 @@ void dinput_fifo_apply(struct X86pCpu *cpu, uint32_t out, uint32_t size,
 int dinput_inject_press(const char *name, double now, double hold,
                         const char *via, char *why, int whyn);
 
+/* Write only the keys held by channel `via` into a cleared key state. */
+void dinput_fifo_write_channel(uint32_t out, uint32_t size, const char *via);
+
 } // namespace x2::native

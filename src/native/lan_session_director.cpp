@@ -5,6 +5,7 @@
 #include "retail_front_end.hpp"
 #include "retail_net_session.hpp"
 
+#include "../input/driven_menus.hpp"
 #include "dinput_fifo.h"
 #include "x2_log.h"
 
@@ -176,6 +177,9 @@ void SessionDirector::poll(const CPU &cpu, double now) {
   }
   polling_ = true;
   poll_unguarded(cpu, now);
+  /* In the lobby the player may leave, or choose for themselves. */
+  input::set_menus_driven(directing() &&
+                          !waits_on_players(script_[next_].kind));
   polling_ = false;
 }
 
@@ -310,7 +314,8 @@ bool SessionDirector::leave_to_main_menu(const CPU &cpu, double now) {
 
 void SessionDirector::accept_popup(double now) {
   std::array<char, 128> why{};
-  if (!x2::native::dinput_inject_press("Return", now, 0.0, "lan", why.data(),
+  if (!x2::native::dinput_inject_press("Return", now, 0.0,
+                                       input::kDrivenMenusChannel, why.data(),
                                        static_cast<int>(why.size()))) {
     x2_log_error("lan: accept on the popup was not delivered: %s", why.data());
     return;
@@ -341,7 +346,8 @@ bool SessionDirector::press(const CPU &cpu, const std::string &item,
     return false;
   }
   std::array<char, 128> why{};
-  if (!x2::native::dinput_inject_press("Return", now, 0.0, "lan", why.data(),
+  if (!x2::native::dinput_inject_press("Return", now, 0.0,
+                                       input::kDrivenMenusChannel, why.data(),
                                        static_cast<int>(why.size()))) {
     x2_log_error("lan: accept on \"%s\" was not delivered: %s", item.c_str(),
                  why.data());

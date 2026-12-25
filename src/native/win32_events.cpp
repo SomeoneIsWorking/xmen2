@@ -9,6 +9,7 @@
 #include "x86rt_native.h"
 
 #include "../input/binding_capture.hpp"
+#include "../input/driven_menus.hpp"
 #include "../input/revive_prompt.hpp"
 #include "../input/touch_runtime.h"
 #include "d3d8_drawcall.h"
@@ -271,6 +272,13 @@ static void pump_sdl(void) {
 
     if (x2::input::binding_capture_event(event)) {
       x2::input::touch_runtime_cancel();
+      continue;
+    }
+    /* Releases still pass, so nothing pressed before stays down. */
+    if (x2::input::menus_driven() &&
+        (event.type == SDL_EVENT_MOUSE_MOTION ||
+         event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+         event.type == SDL_EVENT_FINGER_DOWN)) {
       continue;
     }
     if (x2::input::revive_prompt_event(event)) {

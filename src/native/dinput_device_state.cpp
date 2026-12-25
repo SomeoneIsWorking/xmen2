@@ -4,7 +4,9 @@
 #include "guest_memory.h"
 
 #include "../input/binding_capture.hpp"
+#include "../input/driven_menus.hpp"
 #include "dinput8_hotplug.h"
+#include "dinput_fifo.h"
 #include "dinput_joystick.h"
 #include "dinput_pad.h"
 #include "dinput_pad_virtual.h"
@@ -47,6 +49,15 @@ static int joystick_active(uint32_t out, uint32_t bytes, int32_t lo,
     if (*((unsigned char *)guest_memory_pointer(out + i)) & 0x80u)
       return 1;
   return 0;
+}
+
+static void write_neutral(const DInputDevice *device, uint32_t out,
+                          uint32_t bytes) {
+  if (device->kind == DINPUT_DEV_JOYSTICK)
+    x2::input::joystick_write_neutral(guest_memory_pointer(out), bytes,
+                                      device->axis_lo, device->axis_hi);
+  else
+    memset(guest_memory_pointer(out), 0, bytes);
 }
 
 static void record_state(const DInputDevice *device, uint32_t out,
@@ -101,17 +112,19 @@ void dinput_device_get_state(CPU *C, DInputDevice *device) {
     /* Runs the control channel's commands, during a capture too. */
     x2::native::dinput_script_apply(C, out, bytes);
   }
-  if (x2::input::binding_capture_active()) {
-    if (device->kind == DINPUT_DEV_JOYSTICK)
-      x2::input::joystick_write_neutral(guest_memory_pointer(out), bytes,
-                                        device->axis_lo, device->axis_hi);
-    else
-      memset(guest_memory_pointer(out), 0, bytes);
+  const bool driven = x2::input::menus_driven();
+  if (x2::input::binding_capture_active() ||
+      (driven && device->kind != DINPUT_DEV_KEYBOARD)) {
+    write_neutral(device, out, bytes);
     record_state(device, out, bytes);
     ret_get_state(C, S_OK);
     return;
   }
   if (device->kind == DINPUT_DEV_KEYBOARD) {
+    if (driven) {
+      write_neutral(device, out, bytes);
+      dinput_fifo_write_channel(out, bytes, x2::input::kDrivenMenusChannel);
+    }
     x2::input::player_input_note_keyboard_state(
         guest_memory_as<const unsigned char>(out), bytes);
   } else if (device->kind == DINPUT_DEV_JOYSTICK) {

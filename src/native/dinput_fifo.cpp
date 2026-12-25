@@ -217,4 +217,12 @@ void dinput_fifo_apply(CPU *cpu, uint32_t out, uint32_t size, double now) {
   }
 }
 
+void dinput_fifo_write_channel(uint32_t out, uint32_t size, const char *via) {
+  for (const auto &key : g_fifo) {
+    if (key.down && key.dik < size && strcmp(key.via, via) == 0) {
+      *((unsigned char *)guest_memory_pointer(out) + key.dik) = 0x80;
+    }
+  }
+}
+
 } // namespace x2::native
