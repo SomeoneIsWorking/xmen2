@@ -138,6 +138,15 @@ public:
                  (double)slot->small_scale, (double)slot->width_scale);
   }
 
+  void keeps_own(std::uint32_t record, const char *name) {
+    x2_log_error("OUTLINE TEXT: font %s at 0x%08x is not the original one; it "
+                 "is drawn with its own letters.\n",
+                 name, record);
+    if (OutlineFont *slot = find(record)) {
+      *slot = OutlineFont{};
+    }
+  }
+
   void rescaled(std::uint32_t record) {
     OutlineFont *slot = find(record);
     if (slot && !derive(slot)) {
@@ -275,6 +284,10 @@ bool outline_text_enabled() {
 
 void outline_text_font_loaded(std::uint32_t record, const char *name) {
   g_registry.loaded(record, name);
+}
+
+void outline_text_font_keeps_own(std::uint32_t record, const char *name) {
+  g_registry.keeps_own(record, name);
 }
 
 void outline_text_font_rescaled(std::uint32_t record) {

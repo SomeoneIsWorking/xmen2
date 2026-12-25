@@ -10,7 +10,7 @@ from pathlib import Path
 
 from binding_rows import load_env
 from live_harness import ROOT, Case, TUTORIAL_MAP
-from live_menu import keyboard_into_gameplay
+from live_menu import keyboard_into_gameplay, keyboard_past_the_intro
 from live_game import (
     png_mean_diff,
     reach_authored_conversation,
@@ -321,6 +321,38 @@ def install_with_foreign_libraries(case: Case) -> Path:
     for name in FOREIGN_LIBRARIES:
         (install / name).write_bytes(b"MZ not a library of the game\n")
     return install
+
+
+def case_translated_fonts(case: Case) -> None:
+    """A translation draws its own letters into the game's font textures: those
+    fonts are drawn with them, and an unchanged font still gets sharp text."""
+    case.prepare_profile(["boot.mode=normal"])
+    fonts = next(path for path in Path(load_env(ROOT)).glob("[Tt]extures/[Ff]onts"))
+    overlay = case.dir / "translation"
+    (overlay / "Textures/fonts").mkdir(parents=True)
+    changed = ("x2f_med_hd", "x2f_big_hd")
+    for source in fonts.iterdir():
+        if source.stem.lower() in changed:
+            art = bytearray(source.read_bytes())
+            # Scrambled where the largest picture keeps its letters, clear of
+            # the file's tables: the letters on screen show whose they are.
+            inside = slice(len(art) * 55 // 100, len(art) * 74 // 100)
+            art[inside] = art[inside][::-1]
+            (overlay / "Textures/fonts" / source.name).write_bytes(art)
+    case.launch({"X2_ASSETS": str(overlay)})
+    case.wait_control(60)
+    loaded = case.wait_log("OUTLINE TEXT: font font_XMEN_digital_HD", 90)
+    fonts_said = [line.lower() for line in case.log_text().splitlines()
+                  if "OUTLINE TEXT: font" in line]
+    case.check("the four fonts loaded", loaded and len(fonts_said) == 4)
+    for name in changed:
+        case.check("%s keeps its own letters" % name,
+                   any(name in line and "not the original" in line for line in fonts_said))
+    case.check("the HUD font still has sharp text",
+               any("x2f_hud_hd" in line and "drawn in face" in line for line in fonts_said))
+    case.check("the main menu is up", keyboard_past_the_intro(case, 300))
+    case.shot("translated-menu")
+    case.check("the game still draws", case.alive())
 
 
 FOREIGN_LIBRARIES = ("D3D8.dll", "ddraw.dll")

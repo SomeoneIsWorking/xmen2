@@ -63,6 +63,7 @@ from pathlib import Path
 from live_cases_boot import (
     case_boot_continue,
     case_foreign_libraries,
+    case_translated_fonts,
     case_loading_bar,
     case_cutscene_skip,
     case_cutscene_skip_early,
@@ -147,6 +148,7 @@ CASES = {
     "cutscene-skip-early": case_cutscene_skip_early,
     "boot-continue": case_boot_continue,
     "foreign-libraries": case_foreign_libraries,
+    "translated-fonts": case_translated_fonts,
     "pad-late": case_pad_late,
     "touch-pad": case_touch_pad,
     "touch-use-prompt": case_touch_use_prompt,

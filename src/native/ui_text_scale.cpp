@@ -67,6 +67,7 @@
  */
 #include "ui_text_scale.h"
 
+#include "original_fonts.hpp"
 #include "outline_text.hpp"
 #include "prompt_glyph_metrics.h"
 #include "prompt_glyphs.h"
@@ -325,7 +326,10 @@ static void x2_override_font_loader(CPU *C) {
         break;
     }
     font_name[i] = 0;
-    x2::native::outline_text_font_loaded(slot->at, font_name);
+    if (x2::native::original_font_letters(font_name))
+      x2::native::outline_text_font_loaded(slot->at, font_name);
+    else
+      x2::native::outline_text_font_keeps_own(slot->at, font_name);
   }
 }
 

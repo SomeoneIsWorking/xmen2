@@ -2247,6 +2247,7 @@ set(X2_NATIVE_SOURCES
     src/native/keycap_run.cpp
     src/native/keycap_labels.cpp
     src/native/outline_text.cpp
+    src/native/original_fonts.cpp
     src/native/outline_glyph_atlas.cpp
     src/native/outline_kerning.cpp
     src/native/prompt_tokens.cpp

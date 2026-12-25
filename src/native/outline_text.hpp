@@ -34,6 +34,9 @@ bool outline_text_enabled();
    has scaled it; also called after every rescale of a loaded record. */
 void outline_text_font_loaded(std::uint32_t record, const char *name);
 void outline_text_font_rescaled(std::uint32_t record);
+/* The font in `record` has letters of its own (original_fonts.hpp) and is
+   drawn with them. */
+void outline_text_font_keeps_own(std::uint32_t record, const char *name);
 
 /* The registered font FUN_005ee780 draws its string in, read from the
    owner it is called on; nullptr when that font has no outline face. */
