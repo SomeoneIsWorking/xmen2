@@ -1,6 +1,7 @@
 /* The first-run choice of the player's PC installation. On desktop it is the
  * shared setup-ui screen in its own SDL window: Browse opens the system's file
- * window, and install_picker judges the executable, folder or ZIP chosen. */
+ * window, or a list on the screen where the system has none, and install_picker
+ * judges the executable, folder or ZIP chosen. */
 #include "install_setup.h"
 
 #include "../config/environment.h"
@@ -14,16 +15,13 @@
 #include "../ui/ui_resources.h"
 #include "../ui/window_icon.hpp"
 #include "setup_ui/setup_ui.h"
-#include "setup_ui/system_dialog.h"
 #endif
 
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace x2::native {
@@ -121,10 +119,6 @@ private:
   std::filesystem::path path_;
 };
 
-constexpr const char *kNoFileWindow =
-    "This system could not open a window for choosing files. Drag XMen2.exe, "
-    "its folder or a ZIP onto this window instead.";
-
 setup_ui::DialogRequest file_window() {
   setup_ui::DialogRequest request;
   request.filters = {{"XMen2.exe or a ZIP of the game", "exe;zip"},
@@ -133,16 +127,10 @@ setup_ui::DialogRequest file_window() {
 }
 
 bool ask(std::string &directory) {
-  /* The session shows only what its validator says, so a file window that did
-   * not open is reported as a refused selection. */
-  std::string refusal;
   setup_ui::Session session(
       screen_config(), setup_ui::SessionOptions{},
-      [&](const std::vector<setup_ui::StagedFile> &files) {
+      [&directory](const std::vector<setup_ui::StagedFile> &files) {
         directory.clear();
-        if (!refusal.empty()) {
-          return std::exchange(refusal, {});
-        }
         if (files.size() != 1) {
           return std::string{"Choose one XMen2.exe, folder or ZIP."};
         }
@@ -152,6 +140,9 @@ bool ask(std::string &directory) {
   setup_ui::ViewOptions options;
   options.icon = icon.surface();
   options.window_title = "X-Men Legends II setup";
+  options.log = [](const std::string &line) {
+    x2_log_info("install setup: %s\n", line.c_str());
+  };
   const SetupFont font;
   options.font_path = font.path();
   setup_ui::View view(session, options);
@@ -160,36 +151,18 @@ bool ask(std::string &directory) {
                  view.last_error().c_str());
     return false;
   }
-  std::optional<setup_ui::SystemDialog> dialog;
-  const auto select = [&session](const std::filesystem::path &path) {
-    std::string error;
-    session.reset();
-    session.add_selected({path}, error);
-  };
   while (view.running()) {
     for (const setup_ui::Request &request : view.poll()) {
       if (request.kind == setup_ui::RequestKind::Browse) {
-        if (!dialog) {
-          dialog.emplace(file_window());
-        }
+        view.choose(file_window(), "Your installation of X-Men Legends II");
       } else if (request.kind == setup_ui::RequestKind::Cancel) {
         view.finish();
       }
     }
-    if (dialog) {
-      using State = setup_ui::SystemDialog::State;
-      const setup_ui::SystemDialog::Answer answer = dialog->answer();
-      if (answer.state != State::Open) {
-        dialog.reset();
-      }
-      if (answer.state == State::Chosen) {
-        select(answer.paths.front());
-      } else if (answer.state == State::Failed) {
-        x2_log_error("install setup: the file window failed: %s\n",
-                     answer.error.c_str());
-        refusal = kNoFileWindow;
-        select(".");
-      }
+    if (const auto chosen = view.take_choice(); chosen && !chosen->empty()) {
+      std::string error;
+      session.reset();
+      session.add_selected(*chosen, error);
     }
     session.validate_if_ready();
     if (session.status() == setup_ui::Status::Accepted) {
