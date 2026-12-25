@@ -29,6 +29,26 @@ RevivePlan plan_revive(std::span<const int> fallen_levels, int money);
 /* The line a player reads: the offer, or why it cannot be taken. */
 std::string offer_text(const RevivePlan &plan);
 
+/* Where a hero stands against a pad. Beside it is off the pad, yet near enough
+ * that a hero pushed over the edge has not left. */
+enum class PadReach { Away, Beside, Touching };
+
+/* From the hero's offset to the pad. */
+PadReach pad_reach(float dx, float dy, float dz);
+
+/* One visit to a pad: from the first touch until the whole party is away. */
+class PadVisit {
+public:
+  enum class Change { None, Began, Ended };
+
+  /* The closest reach of any hero to any pad. */
+  Change update(PadReach closest);
+  bool active() const { return active_; }
+
+private:
+  bool active_ = false;
+};
+
 } // namespace x2::extraction
 
 #endif

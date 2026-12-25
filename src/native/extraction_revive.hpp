@@ -4,6 +4,7 @@
 /* `gameplay.extraction_revive`: free and paid party revive on an extraction
  * pad. */
 
+#include "extraction_revive_policy.hpp"
 #include "guest_memory_view.hpp"
 #include "retail_entities.hpp"
 #include "x86rt.h"
@@ -26,7 +27,7 @@ public:
 
 private:
   double next_scan_ = 0.0;
-  bool inside_ = false;
+  extraction::PadVisit visit_;
   bool is_getting_up(std::uint32_t actor);
   void set_getting_up(std::uint32_t actor, bool getting_up);
   void forget_getting_up();

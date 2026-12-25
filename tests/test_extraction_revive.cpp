@@ -239,9 +239,38 @@ void entities() {
         "an unreadable manager lists nothing");
 }
 
+void pad_visits() {
+  using x2::extraction::pad_reach;
+  using x2::extraction::PadReach;
+  using x2::extraction::PadVisit;
+  using Change = PadVisit::Change;
+  check(pad_reach(120.0F, -120.0F, 72.0F) == PadReach::Touching,
+        "the box's corner touches");
+  check(pad_reach(121.0F, 0.0F, 0.0F) == PadReach::Beside,
+        "just past the edge is beside");
+  check(pad_reach(0.0F, 250.0F, 0.0F) == PadReach::Away,
+        "more than twice the box's half width is away");
+  check(pad_reach(0.0F, 0.0F, -200.0F) == PadReach::Away,
+        "a floor below is away");
+
+  PadVisit visit;
+  check(visit.update(PadReach::Beside) == Change::None && !visit.active(),
+        "standing beside a pad is no visit");
+  check(visit.update(PadReach::Touching) == Change::Began,
+        "a touch begins one");
+  check(visit.update(PadReach::Beside) == Change::None && visit.active(),
+        "a hero pushed over the edge has not left");
+  check(visit.update(PadReach::Touching) == Change::None,
+        "stepping back on is the same visit");
+  check(visit.update(PadReach::Away) == Change::Ended, "going away ends it");
+  check(visit.update(PadReach::Touching) == Change::Began,
+        "the next touch begins another");
+}
+
 } // namespace
 
 int main() {
+  pad_visits();
   cost_and_plan();
   prompt_requests();
   prompt_notice();

@@ -1,6 +1,7 @@
 #include "extraction_revive_policy.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace x2::extraction {
 
@@ -37,6 +38,33 @@ std::string offer_text(const RevivePlan &plan) {
     text += " (not enough money, you have " + std::to_string(plan.money) + ")";
   }
   return text;
+}
+
+PadReach pad_reach(float dx, float dy, float dz) {
+  /* The pad's expt_trig touch box (extent -120 -120 0 120 120 72 on every
+     map; no pad is rotated). The hero's height is not read, so its feet may
+     stand up to the box's height below the pad and still overlap it. */
+  constexpr float kHalfWidth = 120.0F;
+  constexpr float kHeight = 72.0F;
+  constexpr float kBeside = 2.0F;
+  const float across = std::max(std::fabs(dx), std::fabs(dy)) / kHalfWidth;
+  const float reach = std::max(across, std::fabs(dz) / kHeight);
+  if (reach <= 1.0F) {
+    return PadReach::Touching;
+  }
+  return reach <= kBeside ? PadReach::Beside : PadReach::Away;
+}
+
+PadVisit::Change PadVisit::update(PadReach closest) {
+  if (!active_ && closest == PadReach::Touching) {
+    active_ = true;
+    return Change::Began;
+  }
+  if (active_ && closest == PadReach::Away) {
+    active_ = false;
+    return Change::Ended;
+  }
+  return Change::None;
 }
 
 } // namespace x2::extraction

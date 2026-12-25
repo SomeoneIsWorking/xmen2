@@ -57,10 +57,6 @@ constexpr std::uint32_t kFullHealth = 0x3f800000u; /* 1.0f */
 /* The world map pad and the saving-only sidemission pad. */
 constexpr const char *kPadDefPrefix = "xtraction_point";
 
-/* The pad's expt_trig touch box (extent -120 -120 0 120 120 72 on every
-   map; no pad is rotated). */
-constexpr float kTouchHalfWidth = 120.0F;
-constexpr float kTouchHeight = 72.0F;
 constexpr double kScanSeconds = 0.25;
 
 struct Hero {
@@ -126,25 +122,26 @@ Money read_money(const CPU &cpu) {
   return money;
 }
 
-/* The hero's height is not read, so its feet may stand up to the box's
-   height below the pad and still overlap it. */
-bool touches(const Position &hero, const Position &pad) {
-  return std::fabs(hero.x - pad.x) <= kTouchHalfWidth &&
-         std::fabs(hero.y - pad.y) <= kTouchHalfWidth &&
-         hero.z >= pad.z - kTouchHeight && hero.z <= pad.z + kTouchHeight;
-}
+/* The hero closest to a pad, and how close. */
+struct Closest {
+  extraction::PadReach reach = extraction::PadReach::Away;
+  std::size_t hero = 0;
+};
 
-/* The first party hero touching a pad, or -1. */
-int hero_on_a_pad(const std::vector<Hero> &party,
-                  const std::vector<Position> &pads) {
+Closest closest_to_a_pad(const std::vector<Hero> &party,
+                         const std::vector<Position> &pads) {
+  Closest closest;
   for (std::size_t i = 0; i < party.size(); ++i) {
+    const Position &at = party[i].at;
     for (const Position &pad : pads) {
-      if (touches(party[i].at, pad)) {
-        return static_cast<int>(i);
+      const extraction::PadReach reach =
+          extraction::pad_reach(at.x - pad.x, at.y - pad.y, at.z - pad.z);
+      if (reach > closest.reach) {
+        closest = {reach, i};
       }
     }
   }
-  return -1;
+  return closest;
 }
 
 std::vector<int> fallen_levels(const std::vector<Hero> &party) {
@@ -282,36 +279,41 @@ void ExtractionRevive::poll(CPU *cpu, double now) {
   }
   next_scan_ = now + kScanSeconds;
   const std::vector<Hero> party = read_party(*cpu);
-  const int touching =
-      hero_on_a_pad(party, extraction_pad_positions(LiveGuestMemory()));
-  const bool near = touching >= 0;
+  const Closest closest =
+      closest_to_a_pad(party, extraction_pad_positions(LiveGuestMemory()));
   const bool free_mode = mode == x2::config::ExtractionRevive::Free;
-  if (near != inside_) {
-    inside_ = near;
-    lucent_log_info(
-        "extraction", "hero %d %s a pad at (%.0f, %.0f, %.0f)", touching + 1,
-        near ? "steps onto" : "left", near ? party[touching].at.x : 0.0F,
-        near ? party[touching].at.y : 0.0F, near ? party[touching].at.z : 0.0F);
-    if (near) {
-      autosave_runtime_extraction_pad();
-    }
-    if (free_mode && near) {
+  switch (visit_.update(closest.reach)) {
+  case extraction::PadVisit::Change::Began: {
+    const Position &at = party[closest.hero].at;
+    lucent_log_info("extraction",
+                    "hero %zu steps onto a pad at (%.0f, %.0f, %.0f)",
+                    closest.hero + 1, at.x, at.y, at.z);
+    autosave_runtime_extraction_pad();
+    if (free_mode) {
       for (const std::uint32_t actor : restore_everyone(*cpu)) {
         set_getting_up(actor, true);
       }
     }
+    break;
+  }
+  case extraction::PadVisit::Change::Ended:
+    lucent_log_info("extraction", "the party of %zu left the pad",
+                    party.size());
+    break;
+  case extraction::PadVisit::Change::None:
+    break;
   }
   if (mode == x2::config::ExtractionRevive::Off) {
     return;
   }
   if (free_mode) {
-    if (!near) {
+    if (!visit_.active()) {
       forget_getting_up();
     }
     return;
   }
   const std::vector<int> levels = fallen_levels(party);
-  if (levels.empty() || !near) {
+  if (levels.empty() || closest.reach != extraction::PadReach::Touching) {
     prompt.withdraw();
     return;
   }

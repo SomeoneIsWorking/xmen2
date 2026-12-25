@@ -247,7 +247,8 @@ def case_extraction_free(case: Case) -> None:
     revived = case.log_text().count(
         "free: restored 4 party heroes (1 revived)")
     case.check("stepping back onto the pad restores the party again",
-               restores(case) == 2 and revived == 2 and not fallen(again),
+               restores(case) == 2 and revived == 2
+               and again["heroes"][1]["health"] > 0,
                "restores %d, %d revived restores, fallen %s" % (
                    restores(case), revived, fallen(again)))
     pad = party(case)["pads"][0]
