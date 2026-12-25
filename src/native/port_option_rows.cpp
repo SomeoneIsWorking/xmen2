@@ -175,14 +175,20 @@ std::uint8_t next_anti_aliasing(unsigned samples, int direction) {
   return static_cast<std::uint8_t>(kChoices[at]);
 }
 
-bool anti_aliasing(Settings *settings, int direction, char *why, int whyn) {
+bool anti_aliasing(Settings *settings, bool textures, int direction, char *why,
+                   int whyn) {
   const bool saved = stored(
       settings,
       [&](Settings &s) {
-        s.anti_aliasing = next_anti_aliasing(s.anti_aliasing, direction);
+        if (textures) {
+          s.smooth_textures = s.smooth_textures == 0;
+        } else {
+          s.anti_aliasing = next_anti_aliasing(s.anti_aliasing, direction);
+        }
       },
       why, whyn);
-  x2::gpu::gpu_multisample_configure(settings->anti_aliasing);
+  x2::gpu::gpu_multisample_configure(settings->anti_aliasing,
+                                     settings->smooth_textures != 0);
   return saved;
 }
 
@@ -221,8 +227,9 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
   if (key == "brightness") {
     return brightness(settings, direction, why, whyn);
   }
-  if (key == "anti_aliasing") {
-    return anti_aliasing(settings, direction, why, whyn);
+  if (key == "anti_aliasing" || key == "smooth_textures") {
+    return anti_aliasing(settings, key == "smooth_textures", direction, why,
+                         whyn);
   }
   if (key == "shadows" || key == "shadow_quality") {
     return shadows(settings, key == "shadow_quality", direction, why, whyn);
@@ -420,6 +427,9 @@ std::string port_option_value(const PortOptionRow &row) {
     const unsigned samples =
         x2::gpu::gpu_multisample_supported(s.anti_aliasing);
     return samples != 0 ? std::to_string(samples) + "x" : "Off";
+  }
+  if (key == "smooth_textures") {
+    return s.smooth_textures ? "On" : "Off";
   }
   if (key == "shadows") {
     return s.dynamic_shadows ? "On" : "Off";

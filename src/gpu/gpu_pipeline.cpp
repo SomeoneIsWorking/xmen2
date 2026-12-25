@@ -31,11 +31,17 @@ const GpuShaderWord d3d8_fixed_vert_code[] =
 const GpuShaderWord d3d8_fixed_frag_code[] =
 #include "shaders/d3d8_fixed_frag.inc"
     ;
+#ifndef __EMSCRIPTEN__
+const GpuShaderWord d3d8_fixed_every_sample_frag_code[] =
+#include "shaders/d3d8_fixed_every_sample_frag.inc"
+    ;
+#endif
 const GpuShaderWord d3d8_vs11_vert_code[] =
 #include "shaders/d3d8_vs11_vert.inc"
     ;
 
-SDL_GPUShader *g_vs, *g_fs, *g_vs11;
+/* g_fs_every_sample is g_fs run once a sample; absent in the browser. */
+SDL_GPUShader *g_vs, *g_fs, *g_fs_every_sample, *g_vs11;
 
 } // namespace
 
@@ -86,6 +92,14 @@ int shaders_ready(void) {
                         validation error that, without a layer loaded, is
                         simply undefined texels. */
                      SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 2);
+#ifndef __EMSCRIPTEN__
+  g_fs_every_sample =
+      load_shader(d3d8_fixed_every_sample_frag_code,
+                  X2_GPU_SHADER_SIZE(d3d8_fixed_every_sample_frag_code),
+                  SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 2);
+  if (!g_fs_every_sample)
+    return 0;
+#endif
   return g_vs && g_fs;
 }
 
@@ -251,7 +265,8 @@ SDL_GPUGraphicsPipeline *build_pipeline(const PipeKey *k) {
   ci.vertex_input_state.num_vertex_attributes = (Uint32)nat;
 
   ci.vertex_shader = k->vs_program ? g_vs11 : g_vs;
-  ci.fragment_shader = g_fs;
+  ci.fragment_shader =
+      gpu_multisample_every_sample() ? g_fs_every_sample : g_fs;
   ci.primitive_type =
       k->prim == GPU_PRIM_TRIANGLESTRIP ? SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP
       : k->prim == GPU_PRIM_LINELIST    ? SDL_GPU_PRIMITIVETYPE_LINELIST
@@ -437,6 +452,10 @@ void gpu_pipeline_shutdown(void) {
   if (g_fs) {
     SDL_ReleaseGPUShader(g_gpu, g_fs);
     g_fs = NULL;
+  }
+  if (g_fs_every_sample) {
+    SDL_ReleaseGPUShader(g_gpu, g_fs_every_sample);
+    g_fs_every_sample = NULL;
   }
   if (g_vs11) {
     SDL_ReleaseGPUShader(g_gpu, g_vs11);

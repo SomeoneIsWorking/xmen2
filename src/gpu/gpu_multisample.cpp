@@ -16,8 +16,10 @@ constexpr SDL_GPUTextureFormat kSceneFormat =
     SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
 
 /* The options menu writes it; the frame reads it. */
+constexpr unsigned kEverySample = 0x100u;
 std::atomic<unsigned> g_configured{0u};
 unsigned g_samples;
+bool g_every_sample;
 
 SDL_GPUTexture *g_color, *g_depth;
 uint32_t g_width, g_height;
@@ -105,7 +107,9 @@ unsigned gpu_multisample_supported(unsigned wanted) {
   return 0;
 }
 
-void gpu_multisample_configure(unsigned samples) { g_configured = samples; }
+void gpu_multisample_configure(unsigned samples, bool every_sample) {
+  g_configured = samples | (every_sample ? kEverySample : 0u);
+}
 
 void gpu_multisample_frame_begin(void) {
   static unsigned s_seen;
@@ -114,15 +118,20 @@ void gpu_multisample_frame_begin(void) {
     return;
   }
   s_seen = configured;
-  const unsigned samples = gpu_multisample_supported(configured);
-  if (samples == g_samples) {
+  const unsigned samples =
+      gpu_multisample_supported(configured & ~kEverySample);
+  const bool every_sample = samples != 0 && (configured & kEverySample) != 0 &&
+                            gpu_multisample_every_sample_offered();
+  if (samples == g_samples && every_sample == g_every_sample) {
     return;
   }
   release_targets();
   gpu_pipelines_drop();
   g_samples = samples;
-  x2_log_info("gpu: the scene is drawn with %u sample(s) a pixel\n",
-              gpu_multisample_per_pixel());
+  g_every_sample = every_sample;
+  x2_log_info("gpu: the scene is drawn with %u sample(s) a pixel%s\n",
+              gpu_multisample_per_pixel(),
+              every_sample ? ", each coloured by itself" : "");
 }
 
 SDL_GPUSampleCount gpu_multisample_count(void) { return sdl_count(g_samples); }
@@ -131,6 +140,8 @@ uint32_t gpu_multisample_per_pixel(void) {
   return g_samples != 0 ? g_samples : 1u;
 }
 
+bool gpu_multisample_every_sample() { return g_every_sample; }
+
 int gpu_multisample_attach(SDL_GPUColorTargetInfo *color,
                            SDL_GPUDepthStencilTargetInfo *depth, uint32_t width,
                            uint32_t height) {
@@ -138,7 +149,7 @@ int gpu_multisample_attach(SDL_GPUColorTargetInfo *color,
     return 1;
   }
   if (!targets_ready(width, height)) {
-    gpu_multisample_configure(0);
+    gpu_multisample_configure(0, false);
     return 0;
   }
   color->resolve_texture = color->texture;
@@ -162,7 +173,7 @@ void gpu_multisample_shutdown(void) {
 
 namespace x2::gpu {
 unsigned gpu_multisample_supported(unsigned wanted) { return wanted; }
-void gpu_multisample_configure(unsigned) {}
+void gpu_multisample_configure(unsigned, bool) {}
 } // namespace x2::gpu
 
 #endif

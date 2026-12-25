@@ -70,7 +70,8 @@ have the same one:
   act as two separate buttons, and Xbox controllers get their own button pictures.
 - **Shadows** cast by the characters and the level.
 - **A brightness slider** in Options > Video.
-- **Anti-aliasing**, 2x to 8x, for models and for leaves and fences. Off until chosen in Options > Video.
+- **Anti-aliasing**, 2x to 8x, for models and for leaves and fences, and Smooth Textures for the lines painted in
+  textures as well. Off until chosen in Options > Video.
 - **New Options pages** in the game's own art, for sound, video, camera, HUD, controls and
   gameplay. Keys and controller buttons can be changed for each player.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.

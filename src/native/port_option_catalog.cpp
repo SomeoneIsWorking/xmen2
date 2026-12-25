@@ -4,6 +4,7 @@
 #include "../input/pad_binding_rows.hpp"
 #include "display_geometry.h"
 #include "game_update.hpp"
+#include "gpu_multisample.h"
 #include "settings.h"
 
 #include <algorithm>
@@ -121,6 +122,10 @@ private:
          PortRowKind::Slider);
     port(on, "anti_aliasing", "Anti-aliasing",
          "Smooths the jagged edges of characters and scenery");
+    if (x2::gpu::gpu_multisample_every_sample_offered()) {
+      port(on, "smooth_textures", "Smooth Textures",
+           "Anti-aliasing inside textures too, heavy on the graphics card");
+    }
     port(on, "shadows", "Dynamic Shadows",
          "Characters cast real shadows on the level");
     port(on, "shadow_quality", "Shadow Quality",

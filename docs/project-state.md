@@ -2394,7 +2394,8 @@ under Wine, on Windows. Gap: the macOS package's update is not shown.
 ### S029 — anti-aliasing: verified
 
 Plan [#253](plans/0253-anti-aliasing.md). Options > Video offers what the graphics card has of 2x, 4x and 8x, off by
-default; the retail FSAA choice is not offered. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on
+default; the retail FSAA choice is not offered. Smooth Textures (plan
+[#260](plans/0260-smoother-edges-than-8x-anti-aliasing.md)) extends it to what is painted in textures. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on
 Linux.
 
 ### S030 — brightness: verified

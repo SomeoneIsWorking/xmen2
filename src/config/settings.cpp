@@ -123,6 +123,7 @@ void settings_defaults(Settings *settings) {
   settings->dynamic_shadows = 1;
   settings->shadow_resolution = 2048;
   settings->anti_aliasing = 0;
+  settings->smooth_textures = 0;
   settings->brightness = kBrightnessDefault;
   settings->text_scale = 0.0f; /* auto */
   settings->boot_mode = BootMode::Normal;
@@ -283,6 +284,13 @@ int parse_line(ParseState *state, char *line) {
     if (!number(value, 0, 8, &samples) || !anti_aliasing_valid(samples))
       return 0;
     settings->anti_aliasing = (uint8_t)samples;
+    return 1;
+  }
+  if (strcmp(key, "video.smooth_textures") == 0) {
+    unsigned on;
+    if (!number(value, 0, 1, &on))
+      return 0;
+    settings->smooth_textures = (uint8_t)on;
     return 1;
   }
   if (strcmp(key, "video.brightness") == 0) {
@@ -563,8 +571,9 @@ int settings_save(const Settings *settings, const char *path, char *why,
     fprintf(file, "video.resolution=%u\n", settings->render_lines);
   fprintf(file, "video.dynamic_shadows=%u\nvideo.shadow_resolution=%u\n",
           settings->dynamic_shadows, settings->shadow_resolution);
-  fprintf(file, "video.anti_aliasing=%u\nvideo.brightness=%u\n",
-          settings->anti_aliasing, settings->brightness);
+  fprintf(file, "video.anti_aliasing=%u\nvideo.smooth_textures=%u\n",
+          settings->anti_aliasing, settings->smooth_textures);
+  fprintf(file, "video.brightness=%u\n", settings->brightness);
   fprintf(file, "ui.text_scale=%g\n", (double)settings->text_scale);
   if (!x2_hud_settings_write(&settings->hud, file)) {
     reason(why, whyn, "cannot write HUD settings");

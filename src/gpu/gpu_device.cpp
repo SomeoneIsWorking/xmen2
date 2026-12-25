@@ -98,7 +98,8 @@ int gpu_device_create(void) {
   x2::config::Settings *settings = x2::config::settings_store();
   x2::gpu::gpu_frame_timing_report_install();
   gpu_shadow_configure(settings->dynamic_shadows, settings->shadow_resolution);
-  x2::gpu::gpu_multisample_configure(settings->anti_aliasing);
+  x2::gpu::gpu_multisample_configure(settings->anti_aliasing,
+                                     settings->smooth_textures != 0);
   x2::gpu::gpu_brightness_configure(settings->brightness);
   if (g_gpu)
     return 1;

@@ -25,7 +25,7 @@ from live_menu import (OPTIONS_MENU_LABELS, focused_label, key_to, open_options,
                        wait_menu)
 
 PORT_ROWS = {
-    "video": ["resolution", "window mode", "brightness", "anti-aliasing", "dynamic shadows",
+    "video": ["resolution", "window mode", "brightness", "anti-aliasing", "smooth textures", "dynamic shadows",
               "shadow quality"],
     "hud": ["hud layout", "health size", "potion size", "portrait size",
             "edge spacing"],
@@ -145,6 +145,13 @@ def desktop(case: Case) -> None:
                       "video.anti_aliasing", "2")
                and case.wait_log("the scene is drawn with 2 sample(s) a pixel", 10),
                setting(case, "video.anti_aliasing"))
+    case.check("desktop: the keyboard walks to Smooth Textures",
+               key_to(case, "smooth textures"), focused_label(read_menu(case)))
+    case.check("desktop: Right on Smooth Textures colours every sample and saves it",
+               change(case, "/key?name=Right&hold=0.15", "PORT OPTIONS: Smooth Textures is now On",
+                      "video.smooth_textures", "1")
+               and case.wait_log("2 sample(s) a pixel, each coloured by itself", 10),
+               setting(case, "video.smooth_textures"))
     shot_size(case, "desktop-anti-aliasing")
     time.sleep(1.5)
     menu = read_menu(case)

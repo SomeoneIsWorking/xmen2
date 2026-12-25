@@ -48,4 +48,18 @@ foreach(entry IN LISTS X2_SHADER_ENTRIES)
     endif()
     list(APPEND X2_SHADER_HEADERS ${_out})
 endforeach()
+if(NOT EMSCRIPTEN)
+    # The pixel stage run once a sample (gpu_multisample.h). The converter to
+    # WGSL has no sample interpolation.
+    set(_src ${CMAKE_SOURCE_DIR}/src/gpu/shaders/d3d8_fixed.frag)
+    set(_out ${X2_SHADER_DIR}/d3d8_fixed_every_sample_frag.inc)
+    add_custom_command(
+        OUTPUT ${_out}
+        COMMAND ${X2_GLSLC} -fshader-stage=frag -DX2_SHADOW_CLIP_DISTANCE
+                -DX2_SAMPLE_MASK -DX2_EVERY_SAMPLE ${_src} -mfmt=c -o ${_out}
+        DEPENDS ${_src} ${X2_SHADER_INCLUDES}
+        COMMENT "x2native: compiling d3d8_fixed_every_sample.frag to SPIR-V"
+        VERBATIM)
+    list(APPEND X2_SHADER_HEADERS ${_out})
+endif()
 add_custom_target(x2_shaders DEPENDS ${X2_SHADER_HEADERS})

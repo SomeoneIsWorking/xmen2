@@ -1573,7 +1573,7 @@ add_executable(test_options_catalog tests/test_options_catalog.cpp
     src/native/xmlb_tree.cpp src/native/xbox_defaults.cpp
     src/input/binding_rows.cpp src/input/pad_binding_rows.cpp)
 target_include_directories(test_options_catalog PRIVATE
-    src/runtime/x86_abi src/native src/input src/config src/presentation)
+    src/runtime/x86_abi src/native src/input src/config src/presentation src/gpu)
 add_test(NAME options_catalog COMMAND test_options_catalog)
 
 add_executable(test_options_screen_layout tests/test_options_screen_layout.cpp

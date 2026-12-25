@@ -1,5 +1,6 @@
 /* What anti-aliasing does to the edge of a triangle, to the edge the alpha test
-   cuts, and to a frame whose pass is opened twice (plan 0253). */
+   cuts, to an edge painted in a texture, and to a frame whose pass is opened
+   twice (plans 0253 and 0260). */
 #include "gpu_selftests.h"
 
 #include "../native/x2_log.h"
@@ -22,23 +23,45 @@ constexpr uint32_t kRed = 0xFFFF0000u;
 struct Vertex {
   float x, y, z, rhw;
   uint32_t color;
+  float u, v;
 };
 
-/* Two red triangles that each cover the lower left half of the target: the
-   first by its own edge, the second by the alpha test. */
-constexpr Vertex kVertices[6] = {
+enum class Edge { Triangle, AlphaTest, Painted };
+
+const char *name_of(Edge edge) {
+  switch (edge) {
+  case Edge::Triangle:
+    return "triangle";
+  case Edge::AlphaTest:
+    return "alpha test";
+  case Edge::Painted:
+    return "painted";
+  }
+  return "?";
+}
+
+/* The painted edge: its left texel red, its right one blue. */
+constexpr uint32_t kTexels[2] = {kRed, kBlue};
+constexpr float kPaintedFar = 0.5F + (OFF_H - 7.0F) / (2.0F * OFF_H);
+
+/* Three triangles that each leave the lower left half of the target red: by
+   their own edge, by the alpha test, and by the texture. */
+constexpr Vertex kVertices[9] = {
     {0.0F, 0.0F, 0.5F, 1.0F, kRed},
     {OFF_W, OFF_H - 7.0F, 0.5F, 1.0F, kRed},
     {0.0F, OFF_H * 2.0F, 0.5F, 1.0F, kRed},
     {0.0F, 0.0F, 0.5F, 1.0F, 0x60FF0000u},
     {OFF_W * 2.0F, 0.0F, 0.5F, 1.0F, 0x00FF0000u},
     {0.0F, OFF_H * 2.0F, 0.5F, 1.0F, kRed},
+    {0.0F, 0.0F, 0.5F, 1.0F, 0xFFFFFFFFu, 0.5F, 0.5F},
+    {OFF_W * 2.0F, 0.0F, 0.5F, 1.0F, 0xFFFFFFFFu, kPaintedFar, 0.5F},
+    {0.0F, OFF_H * 2.0F, 0.5F, 1.0F, 0xFFFFFFFFu, 0.0F, 0.5F},
 };
 
 /* One of them over a blue target, and a clear of the depth alone after it. */
-bool draw_edge(GpuBuffer vb, bool cut_by_alpha, unsigned samples,
-               uint32_t *image, size_t bytes) {
-  x2::gpu::gpu_multisample_configure(samples);
+bool draw_edge(GpuBuffer vb, GpuTexture texture, Edge edge, unsigned samples,
+               bool every_sample, uint32_t *image, size_t bytes) {
+  x2::gpu::gpu_multisample_configure(samples, every_sample);
   if (!gpu_offscreen_begin(OFF_W, OFF_H, 0.0F, 0.0F, 1.0F, 1.0F)) {
     return false;
   }
@@ -56,9 +79,17 @@ bool draw_edge(GpuBuffer vb, bool cut_by_alpha, unsigned samples,
   d.cull = GPU_CULL_NONE;
   d.depth_func = GPU_CMP_ALWAYS;
   d.pretransformed = 1;
-  d.first_vertex = cut_by_alpha ? 3 : 0;
-  d.alpha_test = cut_by_alpha;
+  d.first_vertex = 3 * static_cast<int>(edge);
+  d.alpha_test = edge == Edge::AlphaTest;
   d.alpha_ref = 0.5F;
+  if (edge == Edge::Painted) {
+    d.uv_offset = 20;
+    d.texture = texture;
+    d.texop = GPU_TEXOP_MODULATE;
+    d.texture_clamp = 1;
+    d.texture_point = 1;
+    d.texture_min_filter = 1;
+  }
   const bool drawn = gpu_draw(&d) != 0;
   gpu_frame_clear(2u, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0);
   const bool read = drawn && gpu_offscreen_read(image, bytes) != 0;
@@ -78,19 +109,22 @@ bool sides_whole(uint32_t *image, int *mixed) {
          px_is(image, OFF_W - 3, 2, kBlue, "outside the triangle");
 }
 
-int check(GpuBuffer vb, bool cut_by_alpha, unsigned samples) {
+int check(GpuBuffer vb, GpuTexture texture, Edge edge, unsigned samples,
+          bool every_sample) {
   static uint32_t image[OFF_W * OFF_H];
   int mixed = 0;
-  if (!draw_edge(vb, cut_by_alpha, samples, image, sizeof image) ||
+  if (!draw_edge(vb, texture, edge, samples, every_sample, image,
+                 sizeof image) ||
       !sides_whole(image, &mixed)) {
     x2_log_error("gpu multisample selftest: %u samples, %s: no good picture\n",
-                 samples, cut_by_alpha ? "alpha test" : "triangle");
+                 samples, name_of(edge));
     return 1;
   }
-  if ((mixed != 0) != (samples != 0)) {
+  const bool smoothed = samples != 0 && (edge != Edge::Painted || every_sample);
+  if ((mixed != 0) != smoothed) {
     x2_log_error("gpu multisample selftest: %u samples, %s: %d pixel(s) of the "
                  "edge are between the two colours\n",
-                 samples, cut_by_alpha ? "alpha test" : "triangle", mixed);
+                 samples, name_of(edge), mixed);
     return 1;
   }
   return 0;
@@ -109,17 +143,20 @@ int gpu_multisample_selftest(void) {
   }
   const GpuBuffer vb = gpu_buffer_create(GPU_BUF_VERTEX, sizeof kVertices);
   int fails = !vb || !gpu_buffer_upload(vb, 0, kVertices, sizeof kVertices);
+  const GpuTexture texture = gpu_texture_create(2, 1, GPU_FMT_BGRA8, 1);
+  fails += !texture || !gpu_texture_upload(texture, 0, kTexels, sizeof kTexels);
   int tried = 0;
   for (const unsigned samples : {2u, 4u, 8u}) {
     if (!fails && x2::gpu::gpu_multisample_supported(samples) == samples) {
-      for (const bool cut_by_alpha : {false, true}) {
-        fails += check(vb, cut_by_alpha, samples);
-        fails += check(vb, cut_by_alpha, 0);
+      for (const Edge edge : {Edge::Triangle, Edge::AlphaTest, Edge::Painted}) {
+        fails += check(vb, texture, edge, samples, true);
+        fails += check(vb, texture, edge, samples, false);
+        fails += check(vb, texture, edge, 0, true);
       }
       tried++;
     }
   }
-  x2::gpu::gpu_multisample_configure(0);
+  x2::gpu::gpu_multisample_configure(0, false);
   gpu_device_destroy();
   if (!fails && tried == 0) {
     x2_log_info("gpu multisample selftest: this device has no anti-aliasing\n");
@@ -127,7 +164,7 @@ int gpu_multisample_selftest(void) {
   }
   x2_log_info("gpu multisample selftest: %s\n",
               fails ? "FAILED"
-                    : "PASSED -- both edges are smoothed, off is exact, and a "
+                    : "PASSED -- all edges are smoothed, off is exact, and a "
                       "clear in the middle of the frame keeps the picture");
   return fails ? 1 : 0;
 #endif

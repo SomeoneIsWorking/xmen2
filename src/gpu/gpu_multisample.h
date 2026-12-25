@@ -17,8 +17,19 @@ namespace x2::gpu {
    with; 0 is off. `wanted` itself while there is no device to ask. */
 unsigned gpu_multisample_supported(unsigned wanted);
 
-/* What the scene is drawn with from the next frame on; 0 is off. */
-void gpu_multisample_configure(unsigned samples);
+/* What the scene is drawn with from the next frame on; 0 is off. With
+   `every_sample` each sample is coloured by itself, which smooths what is
+   painted in a texture too and costs that many times the pixel work. */
+void gpu_multisample_configure(unsigned samples, bool every_sample);
+
+/* Whether this build can colour every sample; the browser's cannot. */
+constexpr bool gpu_multisample_every_sample_offered() {
+#ifdef __EMSCRIPTEN__
+  return false;
+#else
+  return true;
+#endif
+}
 
 #ifdef X2_WITH_SDL
 
@@ -30,6 +41,8 @@ void gpu_multisample_frame_begin(void);
    samples in a pixel (1, 2, 4 or 8). */
 SDL_GPUSampleCount gpu_multisample_count(void);
 uint32_t gpu_multisample_per_pixel(void);
+/* Whether this frame's pipelines colour every sample. */
+bool gpu_multisample_every_sample();
 
 /* Points the scene pass at the sampled targets, with `color` averaged into the
    texture it named. Leaves both alone with anti-aliasing off. 0 when the

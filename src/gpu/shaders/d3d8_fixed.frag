@@ -11,10 +11,18 @@
  */
 #version 450
 
-layout(location = 0) in vec4 v_color;
-layout(location = 1) in vec2 v_uv;
-layout(location = 2) in vec3 v_dir;
-layout(location = 3) in vec2 v_uv1;
+/* X2_EVERY_SAMPLE runs this stage for each sample of a pixel instead of once
+   for the pixel, so that lines painted in a texture are smoothed as well. */
+#ifdef X2_EVERY_SAMPLE
+#define AT_SAMPLE sample
+#else
+#define AT_SAMPLE
+#endif
+
+layout(location = 0) AT_SAMPLE in vec4 v_color;
+layout(location = 1) AT_SAMPLE in vec2 v_uv;
+layout(location = 2) AT_SAMPLE in vec3 v_dir;
+layout(location = 3) AT_SAMPLE in vec2 v_uv1;
 layout(location = 4) in vec4 v_shadow;
 layout(location = 5) in vec3 v_shadow_normal;
 
@@ -225,11 +233,15 @@ void main()
        test; anything else is refused where the state is read. */
 #ifdef X2_SAMPLE_MASK
     gl_SampleMask[0] = -1;
+#ifdef X2_EVERY_SAMPLE
+    if (fs.alpha_test != 0u && c.a < fs.alpha_ref) discard;
+#else
     if (fs.alpha_test != 0u) {
         int kept = samples_kept(c.a);
         if (kept == 0) discard;
         gl_SampleMask[0] = kept;
     }
+#endif
 #else
     /* The converter to WGSL has no sample mask. */
     if (fs.alpha_test != 0u && c.a < fs.alpha_ref) discard;
