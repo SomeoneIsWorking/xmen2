@@ -236,7 +236,7 @@ if(NOT EMSCRIPTEN)
 endif()
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG f57c7d2820fa24bf40dda6e279a2f55d278d32d5
+    GIT_TAG 5981606a632a8fc4baea89eb0b600986e07dbca3
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(lucent)
 
