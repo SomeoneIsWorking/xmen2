@@ -322,6 +322,7 @@ x2_use_test_sandbox(runtime_cvars)
 add_executable(test_install_picker tests/test_install_picker.cpp
                src/native/install_picker.cpp src/native/install_archive.cpp
                src/native/install_validation.cpp src/native/pe_header.cpp
+               src/native/game_build.cpp tests/install_fixture_pages.cpp
                src/config/config_directory.cpp)
 target_include_directories(test_install_picker PRIVATE src/native src/config
                            ${CMAKE_BINARY_DIR})
@@ -330,7 +331,8 @@ add_test(NAME install_picker COMMAND test_install_picker)
 
 add_executable(test_install_archive tests/test_install_archive.cpp
                src/native/install_archive.cpp src/native/install_validation.cpp
-               src/native/pe_header.cpp
+               src/native/pe_header.cpp src/native/game_build.cpp
+               tests/install_fixture_pages.cpp
                src/config/config_directory.cpp)
 target_include_directories(test_install_archive PRIVATE src/native src/config
                             ${CMAKE_BINARY_DIR})
@@ -2144,6 +2146,8 @@ set(X2_NATIVE_SOURCES
     src/native/install_archive.cpp
     src/native/install_validation.cpp
     src/native/pe_header.cpp
+    src/native/game_build.cpp
+    src/native/game_build_pages.cpp
     src/native/android_bridge.cpp
     src/native/android_document_tree.cpp
     src/input/alchemy_controller_bridge.cpp

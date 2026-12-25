@@ -15,6 +15,7 @@
  * chunk with its CRC-32.
  */
 #include "control_png.h"
+#include "crc32.hpp"
 
 #include <stdlib.h>
 #include <string.h>
@@ -22,31 +23,6 @@
 namespace x2::native {
 
 namespace {
-
-unsigned long crc_table[256];
-int crc_ready;
-
-void crc_init(void) {
-  unsigned long c;
-  int n, k;
-  for (n = 0; n < 256; n++) {
-    c = (unsigned long)n;
-    for (k = 0; k < 8; k++)
-      c = (c & 1) ? 0xedb88320UL ^ (c >> 1) : c >> 1;
-    crc_table[n] = c;
-  }
-  crc_ready = 1;
-}
-
-unsigned long crc32_of(const unsigned char *b, size_t n) {
-  unsigned long c = 0xffffffffUL;
-  size_t i;
-  if (!crc_ready)
-    crc_init();
-  for (i = 0; i < n; i++)
-    c = crc_table[(c ^ b[i]) & 0xff] ^ (c >> 8);
-  return c ^ 0xffffffffUL;
-}
 
 void put_be32(unsigned char *p, unsigned long v) {
   p[0] = (unsigned char)(v >> 24);
@@ -124,7 +100,6 @@ unsigned char *control_png_from_bgra(const unsigned char *bgra, unsigned w,
     done += n;
   }
   put_be32(p, (b << 16) | a);
-  p += 4;
 
   {
     unsigned char ihdr[13];

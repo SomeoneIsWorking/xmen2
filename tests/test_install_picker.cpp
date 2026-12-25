@@ -1,3 +1,4 @@
+#include "install_fixture.hpp"
 #include "install_picker.h"
 #include "install_requirements.h"
 
@@ -5,26 +6,20 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 #include <sys/stat.h>
 
-static int create_executable(const char *path) {
-  unsigned char image[512] = {0};
+static int write_executable(const char *path, const std::string &image) {
   FILE *file = fopen(path, "wb");
   if (!file)
     return 0;
-  image[0] = 'M';
-  image[1] = 'Z';
-  image[0x3c] = 0x80;
-  image[0x80] = 'P';
-  image[0x81] = 'E';
-  image[0x84] = 0x4c;
-  image[0x85] = 1;
-  image[0x94] = 0xe0;
-  image[0x98] = 0x0b;
-  image[0x99] = 1;
-  const int ok = fwrite(image, 1, sizeof image, file) == sizeof image;
+  const int ok = fwrite(image.data(), 1, image.size(), file) == image.size();
   fclose(file);
   return ok;
+}
+
+static int create_executable(const char *path) {
+  return write_executable(path, install_fixture::executable());
 }
 
 static int create_file(const char *path) {
@@ -104,6 +99,22 @@ int main(void) {
       x2::native::install_picker_resolve_selection(
           root, "", directory, sizeof directory, reason, sizeof reason)) {
     fprintf(stderr, "invalid executable header was accepted\n");
+    return 1;
+  }
+  if (!write_executable(path, install_fixture::patched_executable(3)) ||
+      !x2::native::install_picker_resolve_selection(
+          root, "", directory, sizeof directory, reason, sizeof reason)) {
+    fprintf(stderr, "a copy with a few patched bytes was refused: %s\n",
+            reason);
+    return 1;
+  }
+  if (!write_executable(
+          path, install_fixture::patched_executable(install_fixture::kPages)) ||
+      x2::native::install_picker_resolve_selection(
+          root, "", directory, sizeof directory, reason, sizeof reason) ||
+      !strstr(reason, "different version") ||
+      !strstr(reason, X2_ACCEPTED_GAME_FILES)) {
+    fprintf(stderr, "another build was not refused by name: %s\n", reason);
     return 1;
   }
   if (!create_executable(path)) {

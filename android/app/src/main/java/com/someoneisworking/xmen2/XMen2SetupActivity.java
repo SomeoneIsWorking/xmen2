@@ -56,10 +56,13 @@ public final class XMen2SetupActivity extends Activity {
                                                          boolean tracePerformance,
                                                          boolean traceDrawDump,
                                                          String bootMap);
+    /** The game's directory, or null with the reason for the player in refusal[0]. */
     private static native String nativeValidateInstall(String installSource,
-                                                       String archiveDestination);
+                                                       String archiveDestination,
+                                                       String[] refusal);
     private static native String nativeMountInstallFolder(AndroidDocumentTree folder);
 
+    private final String[] refusal = { "" };
     private TextView status;
     private ProgressBar progressBar;
     private LinearLayout choices;
@@ -147,7 +150,8 @@ public final class XMen2SetupActivity extends Activity {
         }
         if (!startFromFolder(remembered)) {
             showFolderWithoutInstall("The install folder holds no usable X-Men Legends II "
-                    + "install yet. Choose the ZIP of your PC install to put the game there.");
+                    + "install yet. Choose the ZIP of your PC install to put the game there.\n\n"
+                    + refusal[0]);
         }
     }
 
@@ -361,8 +365,8 @@ public final class XMen2SetupActivity extends Activity {
         if (source == null) {
             return false;
         }
-        if (nativeValidateInstall(source.getAbsolutePath(), "") == null) {
-            showError("The debug private install is not a usable X-Men Legends II install.");
+        if (nativeValidateInstall(source.getAbsolutePath(), "", refusal) == null) {
+            showError("The debug private install cannot be used. " + refusal[0]);
             return true;
         }
         if (!configureNative(source.getAbsolutePath(), null)) {
@@ -407,7 +411,7 @@ public final class XMen2SetupActivity extends Activity {
         if (pickingExistingFolder) {
             showFolderWithoutInstall("That folder holds no usable X-Men Legends II install."
                     + " Choose the ZIP of your PC install to put the game there, or choose"
-                    + " another folder.");
+                    + " another folder.\n\n" + refusal[0]);
         } else {
             openZipPicker();
         }
@@ -422,7 +426,7 @@ public final class XMen2SetupActivity extends Activity {
             return true;
         }
         String executable = root + "/" + GAME_LEAF + "/XMen2.exe";
-        if (nativeValidateInstall(executable, "") == null) {
+        if (nativeValidateInstall(executable, "", refusal) == null) {
             return false;
         }
         Log.i(TAG, "install folder " + candidate.uri() + ": validated in place, no copy");
@@ -445,10 +449,9 @@ public final class XMen2SetupActivity extends Activity {
         File archive = new File(result.stagingDirectory, result.documentName);
         File prepared = new File(result.stagingDirectory, PREPARED_LEAF);
         String directory = nativeValidateInstall(archive.getAbsolutePath(),
-                                                 prepared.getAbsolutePath());
+                                                 prepared.getAbsolutePath(), refusal);
         if (directory == null) {
-            showError("That is not a usable X-Men Legends II install."
-                    + discardRejectedImport(result));
+            showError(refusal[0] + discardRejectedImport(result));
             return;
         }
         if (folder == null) folder = AndroidDocumentTree.remembered(this, FOLDER_KEY);
@@ -474,7 +477,8 @@ public final class XMen2SetupActivity extends Activity {
                         String discarded = discardRejectedImport(result);
                         if (!discarded.isEmpty()) Log.w(TAG, discarded);
                         if (!startFromFolder(folder)) {
-                            showError("The copied game in the install folder did not validate.");
+                            showError("The copied game in the install folder cannot be used. "
+                                    + refusal[0]);
                         }
                     }
 

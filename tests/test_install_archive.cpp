@@ -1,4 +1,5 @@
 #include "install_archive.h"
+#include "install_fixture.hpp"
 #include "install_requirements.h"
 #include "process_environment.h"
 
@@ -92,19 +93,7 @@ std::string read_file(const std::filesystem::path &path) {
 }
 
 std::string valid_executable(std::string_view marker) {
-  std::string image(512, '\0');
-  image[0] = 'M';
-  image[1] = 'Z';
-  image[0x3c] = static_cast<char>(0x80);
-  image[0x80] = 'P';
-  image[0x81] = 'E';
-  image[0x84] = 'L';
-  image[0x85] = 1;
-  image[0x94] = static_cast<char>(0xe0);
-  image[0x98] = static_cast<char>(0x0b);
-  image[0x99] = 1;
-  image.append(marker);
-  return image;
+  return install_fixture::executable().append(marker);
 }
 
 bool contains_marker(const std::filesystem::path &path,

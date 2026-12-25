@@ -53,7 +53,7 @@ the saves you already have.
 ### Accepted game files
 
 The port is made for this copy of the game. Compare the CRC32 of your own file to see whether you
-have the same one:
+have the same one. Setup refuses another version of the game and shows its CRC32:
 
 | File | Size in bytes | CRC32 |
 |---|---|---|

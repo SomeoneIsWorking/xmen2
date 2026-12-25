@@ -24,6 +24,10 @@ constexpr lucent::zip::ExtractionLimits kInstallLimits{
     .max_entries = 20000,
 };
 
+constexpr const char *kUnusableZip =
+    "That ZIP could not be used: %s. It must hold the whole folder of the "
+    "installed PC game, with XMen2.exe in it.";
+
 bool copy_path(const std::filesystem::path &source, char *destination,
                unsigned capacity) {
   const std::string text = source.string();
@@ -165,8 +169,7 @@ int install_archive_prepare_to(const char *archive,
     clean_tree(preparing, cleanup_error);
     if (!cleanup_error.empty())
       error += "; " + cleanup_error;
-    std::snprintf(reason, reason_capacity, "That ZIP could not be used: %s",
-                  error.c_str());
+    std::snprintf(reason, reason_capacity, kUnusableZip, error.c_str());
     return 0;
   }
   if (!validate_prepared_executable(prepared_executable, preparing, destination,
@@ -212,8 +215,7 @@ int install_archive_extract_unpublished(
   if (!lucent::zip::extract_install_unpublished(
           archive, destination, "XMen2.exe", prepared_executable, error,
           kInstallLimits, on_progress)) {
-    std::snprintf(reason, reason_capacity, "That ZIP could not be used: %s",
-                  error.c_str());
+    std::snprintf(reason, reason_capacity, kUnusableZip, error.c_str());
     return 0;
   }
   if (!validate_prepared_executable(

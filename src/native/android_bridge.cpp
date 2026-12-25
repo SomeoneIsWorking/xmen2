@@ -166,7 +166,8 @@ Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeConfigureStorage(
 /* The validated install directory, or null when the selection is refused. */
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeValidateInstall(
-    JNIEnv *environment, jclass, jstring source, jstring archive_destination) {
+    JNIEnv *environment, jclass, jstring source, jstring archive_destination,
+    jobjectArray refusal) {
   char source_path[sizeof install_source];
   char destination[sizeof install_source];
   char directory[sizeof install_source];
@@ -180,6 +181,8 @@ Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeValidateInstall(
           sizeof directory, reason, sizeof reason)) {
     __android_log_print(ANDROID_LOG_WARN, "XMen2", "install rejected: %s",
                         reason);
+    environment->SetObjectArrayElement(refusal, 0,
+                                       environment->NewStringUTF(reason));
     return nullptr;
   }
   return environment->NewStringUTF(directory);

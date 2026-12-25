@@ -1,5 +1,6 @@
 #include "install_validation.h"
 
+#include "game_build.h"
 #include "host_files.h"
 #include "install_requirements.h"
 #include "pe_header.h"
@@ -108,6 +109,9 @@ int install_validate_executable(const char *executable, char *reason,
   if (!x2::native::pe32_validate_file(executable, header_reason,
                                       sizeof header_reason))
     return set_reason(reason, reason_capacity, "%s", header_reason);
+  const std::string other_build = game_build_refusal(executable);
+  if (!other_build.empty())
+    return set_reason(reason, reason_capacity, "%s", other_build.c_str());
 
   for (unsigned i = 0; i < X2_INSTALL_REQUIRED_IMAGE_COUNT; ++i) {
     const RequiredFile required =
