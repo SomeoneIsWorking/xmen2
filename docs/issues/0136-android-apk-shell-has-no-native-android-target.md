@@ -1,12 +1,12 @@
 ---
 id: 136
 title: Android APK lacks signed installed-device and performance evidence
-status: open
+status: resolved
 symptom: Android setup/native packaging exists, but no signed installed-device or measured mobile run exists
 state_items: S018
 tags: android,apk,sdl3,touch,performance
 created: 2026-08-30
-updated: 2026-08-31
+updated: 2026-12-25
 ---
 
 ## Root cause
@@ -112,3 +112,11 @@ Before collecting the new trace, repair the Fedora Android Emulator SELinux
 integration so QEMU receives a dedicated confined label with only the required
 access. Do not install the broad `unconfined_t` `audit2allow` rule or disable
 SELinux system-wide.
+
+## Resolved (2026-12-25)
+
+Every release carries an APK signed with the long-lived key, and it updates in place on the user's
+HONOR 600 with saves and settings kept. Setup, touch play, suspend and return, and audio are used on
+that phone and on the Huawei tablet. Loads were timed on the tablet
+([issue 229](0229-slow-first-start-and-level-loads-on-the-tablet.md)). What is left of the
+capability is in S018.

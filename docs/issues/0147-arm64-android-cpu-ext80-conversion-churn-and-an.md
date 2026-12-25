@@ -1,11 +1,11 @@
 ---
 id: 147
 title: ARM64 Android CPU: ext80 conversion churn and an ungated per-upload texture scan
-status: open
+status: resolved
 symptom: on Android ARM64 every guest x87 op pays two binary128->ext80 softfloat conversions, and every level-0 texture upload is scanned pixel by pixel by a diagnostic that is always on
 tags: android,arm64,performance,x87,x86port,d3d8,diagnostic
 created: 2026-09-11
-updated: 2026-09-11
+updated: 2026-12-25
 ---
 
 ## What was run
@@ -283,3 +283,8 @@ split above is the one to trust.
     should collapse, and a re-profile of the title screen on the ARM64
     Cuttlefish device is what closes that. As the thread split at the top of
     this issue says, the device cannot turn it into a frame-time claim.
+
+## Resolved (2026-12-25)
+
+Every finding above is fixed or shown not to matter. Real devices replaced the emulator as the
+place to measure: on the HONOR 600 the user finds the performance good (2026-12-24).

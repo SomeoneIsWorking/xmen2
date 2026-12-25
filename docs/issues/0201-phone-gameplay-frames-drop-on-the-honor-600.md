@@ -1,11 +1,11 @@
 ---
 id: 201
 title: Phone gameplay drops frames on the HONOR 600
-status: open
+status: resolved
 symptom: On the HONOR 600 (VKJ-NX9) the player feels frame drops in ordinary gameplay, on the act 2 jungle path with a party of four, a ground fire and foliage
 tags: android,arm64,performance,x87,jit
 created: 2026-10-29
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
 # 0201 — Phone gameplay drops frames on the HONOR 600
@@ -105,3 +105,9 @@ x86port's arm64 x87 emitter and is not addressed here.
 - Every frame makes three queue submits: uploads, the shadow pass and the
   frame.
 - `0x5fd7e0` and the trace around it are native since issue 0220.
+
+## Resolved (2026-12-25)
+
+Native collision tracing ([issue 220](0220-fights-dip-on-the-phone.md)) and the changes above
+landed, and the user finds the phone's performance good (2026-12-24). The short stops while shaders
+compile are accepted. The open points above were possible savings, not remaining complaints.
