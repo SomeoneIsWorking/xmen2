@@ -1,6 +1,6 @@
 #include "x2_log.h"
 /* The player's PC installation: judging a selection (executable, folder or
- * ZIP), the OS file dialog, and the remembered directory in the port's user
+ * ZIP) and the remembered directory in the port's user
  * configuration. The first-run screen that uses these is install_setup. */
 #include "../config/config_directory.h"
 #include "host_files.h"
@@ -8,13 +8,12 @@
 #include "install_picker.h"
 #include "install_validation.h"
 
-#include <SDL3/SDL.h>
-
 #include "platform_strings.h"
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <sys/stat.h>
 
@@ -25,12 +24,6 @@ namespace x2::native {
 #define X2_INSTALL_PATH_SIZE 4096
 
 namespace {
-
-char g_selected[X2_INSTALL_PATH_SIZE];
-
-SDL_AtomicInt g_dialog_done;
-
-int g_dialog_status;
 
 int copy_string(char *destination, size_t capacity, const char *source) {
   size_t length;
@@ -82,37 +75,6 @@ int preference_path(char *path, size_t capacity) {
     return 0;
   written = snprintf(path, capacity, "%s/install-path.txt", base);
   return written > 0 && (size_t)written < capacity;
-}
-
-void SDLCALL file_dialog_callback(void *unused, const char *const *filelist,
-                                  int filter) {
-  (void)unused;
-  (void)filter;
-  g_dialog_status = 0;
-  if (filelist && filelist[0] &&
-      copy_string(g_selected, sizeof g_selected, filelist[0]))
-    g_dialog_status = 1;
-  else if (!filelist)
-    g_dialog_status = -1;
-  SDL_SetAtomicInt(&g_dialog_done, 1);
-}
-
-int choose_file(void) {
-  static const SDL_DialogFileFilter filters[] = {
-      {"X-Men Legends II executable", "exe"},
-      {"ZIP archive", "zip"},
-      {"All files", "*"},
-  };
-  SDL_SetAtomicInt(&g_dialog_done, 0);
-  g_dialog_status = 0;
-  g_selected[0] = 0;
-  SDL_ShowOpenFileDialog(file_dialog_callback, NULL, NULL, filters, 3, NULL,
-                         false);
-  while (!SDL_GetAtomicInt(&g_dialog_done)) {
-    SDL_PumpEvents();
-    SDL_Delay(16);
-  }
-  return g_dialog_status;
 }
 
 int is_zip_path(const char *path) {
@@ -230,23 +192,20 @@ int install_picker_resolve_selection(const char *selection,
 }
 
 int install_picker_saved_directory(char *directory, unsigned capacity) {
-  char path[X2_INSTALL_PATH_SIZE], line[X2_INSTALL_PATH_SIZE];
-  FILE *file;
+  char path[X2_INSTALL_PATH_SIZE];
   if (!preference_path(path, sizeof path))
     return 0;
-  file = fopen(path, "r");
-  if (!file)
+  std::string saved;
+  std::ifstream file(path);
+  if (!std::getline(file, saved))
     return 0;
-  if (!fgets(line, sizeof line, file)) {
-    fclose(file);
+  if (saved.ends_with('\r'))
+    saved.pop_back();
+  if (saved.empty())
     return 0;
-  }
-  fclose(file);
-  line[strcspn(line, "\r\n")] = 0;
-  if (!line[0])
-    return 0;
-  snprintf(path, sizeof path, "%s/XMen2.exe", line);
-  return install_picker_directory_from_executable(path, directory, capacity);
+  saved += "/XMen2.exe";
+  return install_picker_directory_from_executable(saved.c_str(), directory,
+                                                  capacity);
 }
 
 void install_picker_remember_directory(const char *directory) {
@@ -262,13 +221,6 @@ void install_picker_remember_directory(const char *directory) {
   }
   fprintf(file, "%s\n", directory);
   fclose(file);
-}
-
-int install_picker_browse(char *selection, unsigned capacity) {
-  const int chosen = choose_file();
-  if (chosen != 1)
-    return chosen;
-  return copy_string(selection, capacity, g_selected) ? 1 : -1;
 }
 
 } // namespace x2::native

@@ -1,6 +1,6 @@
 /* The first-run choice of the player's PC installation. On desktop it is the
- * shared setup-ui screen in its own SDL window: Browse opens the OS file
- * dialog, and install_picker judges the executable, folder or ZIP chosen. */
+ * shared setup-ui screen in its own SDL window: Browse opens the system's file
+ * window, and install_picker judges the executable, folder or ZIP chosen. */
 #include "install_setup.h"
 
 #include "../config/environment.h"
@@ -14,15 +14,16 @@
 #include "../ui/ui_resources.h"
 #include "../ui/window_icon.hpp"
 #include "setup_ui/setup_ui.h"
-
-#include <SDL3/SDL.h>
+#include "setup_ui/system_dialog.h"
 #endif
 
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace x2::native {
@@ -120,11 +121,28 @@ private:
   std::filesystem::path path_;
 };
 
+constexpr const char *kNoFileWindow =
+    "This system could not open a window for choosing files. Drag XMen2.exe, "
+    "its folder or a ZIP onto this window instead.";
+
+setup_ui::DialogRequest file_window() {
+  setup_ui::DialogRequest request;
+  request.filters = {{"XMen2.exe or a ZIP of the game", "exe;zip"},
+                     {"All files", "*"}};
+  return request;
+}
+
 bool ask(std::string &directory) {
+  /* The session shows only what its validator says, so a file window that did
+   * not open is reported as a refused selection. */
+  std::string refusal;
   setup_ui::Session session(
       screen_config(), setup_ui::SessionOptions{},
-      [&directory](const std::vector<setup_ui::StagedFile> &files) {
+      [&](const std::vector<setup_ui::StagedFile> &files) {
         directory.clear();
+        if (!refusal.empty()) {
+          return std::exchange(refusal, {});
+        }
         if (files.size() != 1) {
           return std::string{"Choose one XMen2.exe, folder or ZIP."};
         }
@@ -142,21 +160,35 @@ bool ask(std::string &directory) {
                  view.last_error().c_str());
     return false;
   }
+  std::optional<setup_ui::SystemDialog> dialog;
+  const auto select = [&session](const std::filesystem::path &path) {
+    std::string error;
+    session.reset();
+    session.add_selected({path}, error);
+  };
   while (view.running()) {
     for (const setup_ui::Request &request : view.poll()) {
       if (request.kind == setup_ui::RequestKind::Browse) {
-        char selection[kPathCapacity];
-        const int chosen = install_picker_browse(selection, sizeof selection);
-        if (chosen < 0) {
-          x2_log_error("install setup: the file dialog failed: %s\n",
-                       SDL_GetError());
-        } else if (chosen > 0) {
-          std::string error;
-          session.reset();
-          session.add_selected({std::filesystem::path{selection}}, error);
+        if (!dialog) {
+          dialog.emplace(file_window());
         }
       } else if (request.kind == setup_ui::RequestKind::Cancel) {
         view.finish();
+      }
+    }
+    if (dialog) {
+      using State = setup_ui::SystemDialog::State;
+      const setup_ui::SystemDialog::Answer answer = dialog->answer();
+      if (answer.state != State::Open) {
+        dialog.reset();
+      }
+      if (answer.state == State::Chosen) {
+        select(answer.paths.front());
+      } else if (answer.state == State::Failed) {
+        x2_log_error("install setup: the file window failed: %s\n",
+                     answer.error.c_str());
+        refusal = kNoFileWindow;
+        select(".");
       }
     }
     session.validate_if_ready();

@@ -21,9 +21,6 @@ def main() -> int:
     if "--version" in sys.argv:
         print("4.0.0")
         return 0
-    if "--question" in sys.argv:
-        print("Browse")
-        return 0
     if "--file-selection" in sys.argv:
         print(selection)
         return 0

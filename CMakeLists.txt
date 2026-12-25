@@ -326,7 +326,7 @@ add_executable(test_install_picker tests/test_install_picker.cpp
                src/config/config_directory.cpp)
 target_include_directories(test_install_picker PRIVATE src/native src/config
                            ${CMAKE_BINARY_DIR})
-target_link_libraries(test_install_picker PRIVATE ${X2_SDL} lucent::lucent lucent::zip)
+target_link_libraries(test_install_picker PRIVATE lucent::lucent lucent::zip)
 add_test(NAME install_picker COMMAND test_install_picker)
 
 add_executable(test_install_archive tests/test_install_archive.cpp
