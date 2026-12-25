@@ -1303,6 +1303,11 @@ add_test(NAME platform_mman COMMAND test_platform_mman)
 # The granule seam redirects the libc calls platform_mman.h makes inline on
 # POSIX; Windows makes them out of line in x2_platform (test_platform_mman).
 if(NOT WIN32)
+    add_executable(test_guest_call_sites
+        tests/test_guest_call_sites.cpp src/native/guest_call_sites.cpp)
+    target_include_directories(test_guest_call_sites PRIVATE src/native)
+    add_test(NAME guest_call_sites COMMAND test_guest_call_sites)
+
     add_executable(test_read_ahead_tree tests/test_read_ahead_tree.cpp)
     target_include_directories(test_read_ahead_tree PRIVATE src/native)
     target_link_libraries(test_read_ahead_tree PRIVATE x2_runtime_services)
@@ -2126,6 +2131,8 @@ endif()
 set(X2_NATIVE_SOURCES
     src/native/x2native.cpp
     src/native/fault_report.cpp
+    src/native/guest_call_sites.cpp
+    src/native/guest_callers_report.cpp
     src/native/engine_file_path.cpp
     src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
     src/native/guest_memory_probe.cpp

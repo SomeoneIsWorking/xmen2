@@ -34,14 +34,7 @@ def run_script(case: Case, code: str) -> None:
     time.sleep(0.4)
 
 
-def kill_for_drops(case: Case, unloadable: bool) -> None:
-    case.prepare_profile(["boot.mode=continue"])
-    case.seed_save("autosave0.save")
-    if unloadable:
-        models = case.dir / "overlay" / "models" / "pickups"
-        models.mkdir(parents=True)
-        for name in UNLOADABLE:
-            (models / (name + ".igb")).write_bytes(b"")
+def into_level(case: Case) -> None:
     case.launch({})
     case.wait_control(60)
     menu = keyboard_into_gameplay(case, 300)
@@ -52,18 +45,36 @@ def kill_for_drops(case: Case, unloadable: bool) -> None:
     menu = keyboard_into_gameplay(case, 300)
     case.check("loadmap %s reached gameplay" % LEVEL,
                menu.get("active") is False, str(menu.get("menu")))
+
+
+def spawn_wave(case: Case, wave: int) -> None:
+    run_script(case, "\n".join(
+        "spawn('_ACTIVE_HERO_','%s','x2_drop%d_%d',' %d 0 0 ',' 0 0 0 ')"
+        % (ENEMY, wave, index, 120 + 30 * index) for index in range(ENEMIES)))
+    time.sleep(1.0)
+
+
+def kill_wave(case: Case, wave: int) -> None:
+    run_script(case, "\n".join("killEntity('x2_drop%d_%d')" % (wave, index)
+                               for index in range(ENEMIES)))
+    time.sleep(6.0)
+
+
+def kill_for_drops(case: Case, unloadable: bool) -> None:
+    case.prepare_profile(["boot.mode=continue"])
+    case.seed_save("autosave0.save")
+    if unloadable:
+        models = case.dir / "overlay" / "models" / "pickups"
+        models.mkdir(parents=True)
+        for name in UNLOADABLE:
+            (models / (name + ".igb")).write_bytes(b"")
+    into_level(case)
     before = {p["handle"] for p in pickups(case).get("pickups", [])}
     state: dict = {}
     drops: list[dict] = []
     for wave in range(WAVES):
-        for index in range(ENEMIES):
-            run_script(case, "spawn('_ACTIVE_HERO_','%s','x2_drop%d_%d',"
-                       "' %d 0 0 ',' 0 0 0 ')"
-                       % (ENEMY, wave, index, 120 + 30 * index))
-        time.sleep(1.0)
-        for index in range(ENEMIES):
-            run_script(case, "killEntity('x2_drop%d_%d')" % (wave, index))
-        time.sleep(6.0)
+        spawn_wave(case, wave)
+        kill_wave(case, wave)
         state = pickups(case)
         drops = [p for p in state.get("pickups", [])
                  if p["handle"] not in before]

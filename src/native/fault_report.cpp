@@ -12,6 +12,7 @@
 #include "x2_log.h"
 
 #include "crash_report.hpp"
+#include "guest_callers_report.hpp"
 #include "guest_memory.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -137,6 +138,7 @@ where:
   x2_log_error("[HOST STACK] unavailable on Android (no execinfo API)\n");
 #endif
   x86_regs_dump();
+  x2::diagnostics::guest_callers_report();
   x86_diag_dump();
   _exit(3);
 }

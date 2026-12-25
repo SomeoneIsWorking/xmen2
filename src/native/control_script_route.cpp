@@ -4,13 +4,18 @@
 #include "control_console.h"
 #include "control_query.h"
 #include "directory_create.h"
+#include "guest_memory_view.hpp"
+#include "guest_modules.h"
 #include "host_dir_cache.h"
 #include "live_session.h"
+#include "xmen2_symbols.hpp"
 
 #include <cerrno>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -21,7 +26,24 @@ namespace {
  */
 inline constexpr const char *kScriptDirectory = "scripts/x2/control";
 
-unsigned g_scripts;
+/* The game parses a script file once per level and keeps it by name, in a
+   cache that faults when a 121st name arrives (docs/notes/console.md in the
+   decomp). A repeated text therefore keeps its first name. */
+inline constexpr std::uint32_t kCacheUsed = 0x261a8;
+inline constexpr std::uint32_t kCacheSlots = 0x78;
+
+std::map<std::string, unsigned> g_scripts;
+
+bool cache_is_full() {
+  const x2::native::LiveGuestMemory memory;
+  std::uint32_t cache = 0;
+  std::uint32_t used = 0;
+  return memory.read_u32(
+             x2::native::exe_linked(x2::symbols::xmen2::Scripts_Cache),
+             &cache) &&
+         cache != 0 && memory.read_u32(cache + kCacheUsed, &used) &&
+         used >= kCacheSlots;
+}
 
 /* The retail loader splits a script file on "\r\n" only (FUN_004da450 with
    0x0068d350); any other break leaves the lines as one statement. */
@@ -72,6 +94,19 @@ void script_route(x2::native::Socket fd, const char *query) {
         "no script. Use /script?text=spawn(...) with URL-encoded code\n");
     return;
   }
+  const auto known = g_scripts.find(text.data());
+  if (known != g_scripts.end()) {
+    x2::native::control_console_run(fd, "runscript x2/control/" +
+                                            std::to_string(known->second));
+    return;
+  }
+  if (cache_is_full()) {
+    control_reply_text(fd, 409, "Conflict",
+                       "the game's script cache is full (%u scripts); it "
+                       "empties at the next level\n",
+                       kCacheSlots);
+    return;
+  }
   const std::string root = x2::native::live_session_overlay();
   std::string directory = root + "/" + kScriptDirectory;
   if (!x2::config::directory_create(directory.c_str())) {
@@ -80,7 +115,7 @@ void script_route(x2::native::Socket fd, const char *query) {
                        std::strerror(errno));
     return;
   }
-  unsigned number = ++g_scripts;
+  const auto number = static_cast<unsigned>(g_scripts.size() + 1);
   std::string path = directory + "/" + std::to_string(number) + ".py";
   const bool written = write_script(path, text.data());
   const int error = errno;
@@ -91,6 +126,7 @@ void script_route(x2::native::Socket fd, const char *query) {
                        std::strerror(error));
     return;
   }
+  g_scripts.emplace(text.data(), number);
   x2::native::control_console_run(fd, "runscript x2/control/" +
                                           std::to_string(number));
 }
