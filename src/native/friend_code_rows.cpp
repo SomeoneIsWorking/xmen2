@@ -48,6 +48,18 @@ public:
     return join_by_code(shown);
   }
 
+  /* Once friends are here the row says so in place of its name: the two
+     share one line. */
+  static std::string label(const FriendRowText &row) {
+    const Friends::Shown shown = friends().shown();
+    if (shown.stage == Friends::Stage::Connected &&
+        shown.hosting == (row.row == FriendRow::YourCode)) {
+      return shown.hosting ? std::to_string(shown.friends) + " joined"
+                           : "Joined";
+    }
+    return std::string{row.label};
+  }
+
   void choose(FriendRow row) {
     const Friends::Shown shown = friends().shown();
     code_refusal_.clear();
@@ -155,8 +167,15 @@ private:
     case Friends::Stage::Connecting:
       return "Friend coming...";
     case Friends::Stage::Connected:
-      return friend_count(shown);
+      if (shown.hosting) {
+        return "Host now";
+      }
+      break;
     case Friends::Stage::Failed:
+      if (shown.hosting) {
+        return shown.problem;
+      }
+      break;
     case Friends::Stage::Idle:
       break;
     }
@@ -171,21 +190,21 @@ private:
     case Friends::Stage::Connecting:
       return "Joining...";
     case Friends::Stage::Connected:
-      return friend_count(shown);
+      if (!shown.hosting) {
+        return "Wait for host";
+      }
+      break;
     case Friends::Stage::Failed:
-      return shown.problem;
+      if (!shown.hosting) {
+        return shown.problem;
+      }
+      break;
     case Friends::Stage::Waiting:
     case Friends::Stage::Gathering:
     case Friends::Stage::Idle:
       break;
     }
     return "Paste";
-  }
-
-  static std::string friend_count(const Friends::Shown &shown) {
-    return shown.friends == 1
-               ? std::string{"1 friend joined"}
-               : std::to_string(shown.friends) + " friends joined";
   }
 
   std::string copied_;
@@ -250,6 +269,10 @@ std::optional<FriendRow> friend_row_of_item(std::string_view name) {
     }
   }
   return std::nullopt;
+}
+
+std::string friend_row_label(const FriendRowText &row) {
+  return FriendRows::label(row);
 }
 
 std::string friend_row_value(FriendRow row) { return g_rows.value(row); }

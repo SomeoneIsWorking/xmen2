@@ -29,6 +29,7 @@ public:
   };
   struct Shown {
     Stage stage = Stage::Idle;
+    // This machine made the code of the meeting, or of the last one.
     bool hosting = false;
     // The code this machine shows (an invite, or the reply to one), spaced as
     // the player reads it.
@@ -63,11 +64,11 @@ public:
   // A new invite; false with `error` while a meeting runs or where there are no
   // friends.
   bool invite(std::string &error);
-  // A code the other player shows: their invite, or their reply to this
-  // machine's invite.
+  // A code the other player shows: their reply to this machine's invite, or
+  // their invite, which takes the place of a meeting still running here.
   bool paste(std::string_view code, std::string &error);
-  // Takes a finished meeting's friend.
-  void poll();
+  // Takes a finished meeting's friend; true when there is one more.
+  bool poll();
   Shown shown() const;
   // The meeting's step and code, and the friends so far, for /lan.
   std::string status() const;

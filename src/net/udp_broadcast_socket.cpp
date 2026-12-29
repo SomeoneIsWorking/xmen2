@@ -23,7 +23,8 @@ bool BroadcastSocket::open(uint16_t port) {
 
 bool BroadcastSocket::broadcast(std::span<const uint8_t>) { return false; }
 
-std::optional<size_t> BroadcastSocket::receive(std::span<uint8_t>) {
+std::optional<BroadcastSocket::Received>
+BroadcastSocket::receive(std::span<uint8_t>) {
   return std::nullopt;
 }
 
@@ -126,7 +127,8 @@ bool BroadcastSocket::broadcast(std::span<const uint8_t> datagram) {
   return reached;
 }
 
-std::optional<size_t> BroadcastSocket::receive(std::span<uint8_t> buffer) {
+std::optional<BroadcastSocket::Received>
+BroadcastSocket::receive(std::span<uint8_t> buffer) {
   sockaddr_in from{};
   x2::native::SocketSsize size = 0;
   do {
@@ -134,7 +136,9 @@ std::optional<size_t> BroadcastSocket::receive(std::span<uint8_t> buffer) {
                                             buffer.size(), &from);
   } while (size >= 0 && !lan_hears(from.sin_addr.s_addr));
   if (size >= 0) {
-    return static_cast<size_t>(size);
+    return Received{static_cast<size_t>(size),
+                    friends_ != nullptr &&
+                        friends_->source_of(ntohs(from.sin_port)).has_value()};
   }
   const int code = x2::native::socket_error();
   if (!x2::native::socket_error_would_block(code) &&

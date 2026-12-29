@@ -63,10 +63,29 @@ struct SessionEnd {
    A player who chose to quit stays at the main menu. */
 bool should_follow_host(const SessionEnd &end);
 
+/* A machine whose player and another met by code, and what it is doing. */
+struct FriendWait {
+  /* A friend came by code, and no game was entered since. */
+  bool met = false;
+  /* A map to play in is loaded. */
+  bool playing = false;
+  /* In a lobby of its own or another's. */
+  bool in_lobby = false;
+  /* Joining already, or directing a re-form. */
+  bool busy = false;
+};
+
+/* Should this machine go into a friend's game as soon as there is one? They
+   exchanged a code to play together, so whoever starts a game first has the
+   other in it. */
+bool should_join_friend(const FriendWait &wait);
+
 struct Peer {
   uint64_t instance = 0u;
   Announce announce;
   double heard = 0.0;
+  /* A friend by code, not a machine on the LAN. */
+  bool is_friend = false;
 };
 
 class PeerTable {
@@ -78,7 +97,8 @@ public:
   static constexpr size_t kMaxPeers = 64u;
 
   /* Record an Announce. True when the visible list changed. */
-  bool heard(uint64_t instance, const Announce &announce, double now);
+  bool heard(uint64_t instance, const Announce &announce, double now,
+             bool is_friend = false);
 
   /* Forget silent peers. True when the visible list changed. */
   bool expire(double now);

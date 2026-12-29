@@ -119,6 +119,25 @@ int main() {
           !presence::should_follow_host(end));
   }
 
+  /* Two players who met by code. */
+  {
+    check("a machine at its menus goes into its friend's game",
+          presence::should_join_friend({true, false, false, false}));
+    check("one without a friend goes nowhere",
+          !presence::should_join_friend({false, false, false, false}));
+    check("one that plays stays in its game",
+          !presence::should_join_friend({true, true, false, false}));
+    check("one in a lobby stays there",
+          !presence::should_join_friend({true, false, true, false}));
+    check("one that joins already is not sent again",
+          !presence::should_join_friend({true, false, false, true}));
+    presence::PeerTable met;
+    met.heard(1u, first, 0.0);
+    met.heard(2u, first, 0.0, true);
+    check("a friend's game is told from the LAN's",
+          !met.find(1u)->is_friend && met.find(2u)->is_friend);
+  }
+
   if (failures) {
     std::printf("%d failure(s)\n", failures);
     return 1;

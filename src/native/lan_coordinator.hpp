@@ -14,6 +14,9 @@
  *   joiner  Join row  -->  JoinRequest, repeated  -->  host in Lobby  -->
  *          director Join
  *
+ * Two players who met by code (friends.hpp) press nothing more: the first to
+ * play or open a lobby has the other join as if they had chosen the row.
+ *
  * A re-form ends the host's network game, and every client already in it
  * loses its host while still in the level. Those clients wait, unannounced,
  * for the same host's lobby and walk back in, so a drop-in costs the others
@@ -81,6 +84,8 @@ private:
   answer_join_requests(const std::vector<uint64_t> &requesters,
                        const net::presence::LocalFacts &facts,
                        const std::optional<net::presence::Announce> &local);
+  void follow_friend(const net::presence::LocalFacts &facts);
+  void ask_to_join(const net::presence::Peer &peer);
   void follow_pending_join(double now);
   void follow_lost_host(const net::presence::LocalFacts &facts, double now);
   const net::presence::Peer *joinable_peer() const;
@@ -123,6 +128,9 @@ private:
   std::set<uint64_t> requesters_;
   /* The players in the game when that re-form began. */
   uint32_t reform_present_ = 1u;
+  /* A friend came by code; until this machine plays, it goes into that
+     friend's game as soon as one is announced. */
+  bool met_friend_ = false;
   /* The host of the network game this machine last joined. */
   std::optional<Host> joined_;
   /* The player chose to leave; consumed when the session empties. */

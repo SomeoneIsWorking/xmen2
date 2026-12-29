@@ -20,19 +20,21 @@ bool Presence::send(const Body &body) {
 void Presence::receive(double now, Heard &heard) {
   std::array<uint8_t, kMaxDatagramBytes> buffer{};
   for (int count = 0; count < kDatagramsPerPoll; count++) {
-    const auto size = socket_.receive(buffer);
-    if (!size) {
+    const auto received = socket_.receive(buffer);
+    if (!received) {
       return;
     }
-    if (*size > buffer.size()) {
+    if (received->size > buffer.size()) {
       continue;
     }
-    const auto message = decode(std::span<const uint8_t>(buffer.data(), *size));
+    const auto message =
+        decode(std::span<const uint8_t>(buffer.data(), received->size));
     if (!message || message->sender == instance_) {
       continue;
     }
     if (const auto *announce = std::get_if<Announce>(&message->body)) {
-      heard.peers_changed |= peers_.heard(message->sender, *announce, now);
+      heard.peers_changed |=
+          peers_.heard(message->sender, *announce, now, received->from_friend);
     } else if (const auto *join = std::get_if<JoinRequest>(&message->body)) {
       if (join->host == instance_ &&
           std::find(heard.join_requesters.begin(), heard.join_requesters.end(),

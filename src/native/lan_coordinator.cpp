@@ -208,12 +208,33 @@ void Coordinator::join_chosen() {
     x2_log_info("lan: Join chosen, but no LAN game is announced any more");
     return;
   }
-  pending_ = Host{peer->instance, peer->announce.name};
+  ask_to_join(*peer);
+}
+
+void Coordinator::ask_to_join(const presence::Peer &peer) {
+  met_friend_ = false;
+  pending_ = Host{peer.instance, peer.announce.name};
   pending_asks_ = true;
   pending_since_ = now_;
   next_request_ = now_;
   x2_log_info("lan: joining \"%s\" (%s)", pending_->name.c_str(),
-              phase_name(peer->announce.phase));
+              phase_name(peer.announce.phase));
+}
+
+void Coordinator::follow_friend(const presence::LocalFacts &facts) {
+  /* The player started a game of their own, for the friend to come into. */
+  met_friend_ = met_friend_ && !playing_ && !facts.hosting_lobby;
+  if (!presence::should_join_friend({met_friend_, playing_,
+                                     facts.session_players != 0u,
+                                     facts.directing})) {
+    return;
+  }
+  for (const presence::Peer &peer : presence_.peers().peers()) {
+    if (peer.is_friend && peer.announce.players < kMaxPlayers) {
+      ask_to_join(peer);
+      return;
+    }
+  }
 }
 
 void Coordinator::follow_pending_join(double now) {
@@ -248,6 +269,8 @@ void Coordinator::refresh_label(const CPU &cpu) {
     label_ = "Joining " + pending_->name + "...";
   } else if (const presence::Peer *peer = joinable_peer()) {
     label_ = "Join " + peer->announce.name;
+  } else if (met_friend_) {
+    label_ = "Waiting for friend";
   } else {
     label_.clear();
   }
@@ -275,7 +298,7 @@ void Coordinator::poll(const CPU &cpu, double now) {
   if (!started_) {
     start_presence();
   }
-  friends_.poll();
+  met_friend_ = friends_.poll() || met_friend_;
   session_director().poll(cpu, now);
   presence::LocalFacts facts = read_facts(cpu);
   follow_lost_host(facts, now);
@@ -285,6 +308,7 @@ void Coordinator::poll(const CPU &cpu, double now) {
   report_socket_error();
   nat_.poll(cpu, now, heard.rendezvous, presence_);
   answer_join_requests(heard.join_requesters, facts, local);
+  follow_friend(facts);
   follow_pending_join(now);
   refresh_label(cpu);
   set_status(describe(facts, local));

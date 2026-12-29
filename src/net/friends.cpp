@@ -23,7 +23,9 @@ bool Friends::paste(std::string_view, std::string &error) {
   return false;
 }
 
-void Friends::poll() {}
+bool Friends::poll() { return false; }
+
+Friends::Shown Friends::shown() const { return {}; }
 
 std::string Friends::status() const {
   return "friends: none in a browser page";
@@ -200,21 +202,17 @@ bool Friends::invite(std::string &error) {
 
 bool Friends::paste(std::string_view code, std::string &error) {
   const std::lock_guard lock(state_->mutex);
-  if (state_->meeting && state_->hosting) {
-    if (const std::optional<CodeProblem> problem =
+  CodeProblem problem = CodeProblem::Empty;
+  std::optional<lucent::p2p::Invite> invite =
+      lucent::p2p::read_invite(code, kPrefixes, problem);
+  if (!invite && state_->meeting && state_->hosting) {
+    if (const std::optional<CodeProblem> refused =
             state_->meeting->reply(code)) {
-      error = problem_name(*problem);
+      error = problem_name(*refused);
       return false;
     }
     return true;
   }
-  if (state_->meeting) {
-    error = "a meeting is already running";
-    return false;
-  }
-  CodeProblem problem = CodeProblem::Empty;
-  std::optional<lucent::p2p::Invite> invite =
-      lucent::p2p::read_invite(code, kPrefixes, problem);
   if (!invite) {
     error = problem_name(problem);
     return false;
@@ -225,10 +223,10 @@ bool Friends::paste(std::string_view code, std::string &error) {
   return true;
 }
 
-void Friends::poll() {
+bool Friends::poll() {
   const std::lock_guard lock(state_->mutex);
   if (!state_->meeting) {
-    return;
+    return false;
   }
   const Connector::View view = state_->meeting->view();
   if (view.step == Connector::Step::Connected) {
@@ -242,7 +240,9 @@ void Friends::poll() {
     state_->ended = address ? Stage::Connected : Stage::Failed;
     state_->problem = address ? std::string{} : "no room for another friend";
     state_->meeting.reset();
-  } else if (view.step == Connector::Step::Failed) {
+    return address.has_value();
+  }
+  if (view.step == Connector::Step::Failed) {
     state_->last = std::string{"failed: "} + failure_name(view.failure);
     state_->ended = Stage::Failed;
     state_->problem = failure_name(view.failure);
@@ -251,19 +251,20 @@ void Friends::poll() {
                     failure_name(view.failure));
     state_->meeting.reset();
   }
+  return false;
 }
 
 Friends::Shown Friends::shown() const {
   const std::lock_guard lock(state_->mutex);
   Shown out;
   out.friends = state_->lan.friends().size();
+  out.hosting = state_->hosting;
   if (!state_->meeting) {
     out.stage = state_->ended;
     out.problem = state_->problem;
     return out;
   }
   const Connector::View view = state_->meeting->view();
-  out.hosting = state_->hosting;
   out.code = view.code.empty() ? std::string{} : lucent::p2p::spaced(view.code);
   switch (view.step) {
   case Connector::Step::Gathering:

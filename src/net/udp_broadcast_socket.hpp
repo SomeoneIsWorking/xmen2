@@ -44,10 +44,15 @@ public:
      it left by none. */
   bool broadcast(std::span<const uint8_t> datagram);
 
-  /* The next waiting datagram's size (copied into `buffer`, truncated to
-     it), or none when nothing is waiting. A receive error closes nothing and
-     is reported through error(). */
-  std::optional<size_t> receive(std::span<uint8_t> buffer);
+  struct Received {
+    size_t size = 0u;
+    /* It came from a friend, not from the LAN. */
+    bool from_friend = false;
+  };
+  /* The next waiting datagram (copied into `buffer`, truncated to it, with its
+     own size), or none when nothing is waiting. A receive error closes nothing
+     and is reported through error(). */
+  std::optional<Received> receive(std::span<uint8_t> buffer);
 
   const std::string &error() const { return error_; }
 

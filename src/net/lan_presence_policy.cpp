@@ -54,7 +54,12 @@ bool should_follow_host(const SessionEnd &end) {
          is_campaign_map(end.map);
 }
 
-bool PeerTable::heard(uint64_t instance, const Announce &announce, double now) {
+bool should_join_friend(const FriendWait &wait) {
+  return wait.met && !wait.playing && !wait.in_lobby && !wait.busy;
+}
+
+bool PeerTable::heard(uint64_t instance, const Announce &announce, double now,
+                      bool is_friend) {
   auto known =
       std::find_if(peers_.begin(), peers_.end(), [instance](const Peer &peer) {
         return peer.instance == instance;
@@ -64,10 +69,12 @@ bool PeerTable::heard(uint64_t instance, const Announce &announce, double now) {
     if (peers_.size() >= kMaxPeers) {
       return false;
     }
-    peers_.push_back({instance, announce, now});
+    peers_.push_back({instance, announce, now, is_friend});
     return true;
   }
   known->heard = now;
+  /* One machine on this LAN may be heard both ways. */
+  known->is_friend = known->is_friend || is_friend;
   if (known->announce == announce) {
     return false;
   }

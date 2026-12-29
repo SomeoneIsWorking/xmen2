@@ -40,6 +40,9 @@ std::optional<xmlb::Node> derive_lobby_menu(const xmlb::Node &retail,
 /* The friend row an item of that name is. */
 std::optional<FriendRow> friend_row_of_item(std::string_view name);
 
+/* The row's name, or that a friend has joined through it. */
+std::string friend_row_label(const FriendRowText &row);
+
 /* What the row shows right of its label: the step of this machine's
    meeting, or why the last press did nothing. */
 std::string friend_row_value(FriendRow row);

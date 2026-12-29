@@ -86,7 +86,8 @@ public:
       const bool focused = focus == row.item;
       row.art.show(call, vectors, row.card, depth + kCardDepth, focused);
       x2::native::menu_text::label_and_value(
-          call, self, row.item, row.card, row.text->label,
+          call, self, row.item, row.card,
+          x2::native::friend_row_label(*row.text),
           x2::native::friend_row_value(row.text->row), focused, kTextPad,
           kLabelShare);
     }
