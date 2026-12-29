@@ -102,7 +102,8 @@ void test_an_old_folder_without_a_game_says_so() {
 void test_a_zip_is_unpacked_and_placed(const fs::path &root) {
   const fs::path zip = root / "Game.ZIP";
   install_fixture::write_archive(
-      zip, install_fixture::complete_install("XMen", install_fixture::executable()));
+      zip,
+      install_fixture::complete_install("XMen", install_fixture::executable()));
   StandIn device;
   device.found.folder = true;
   InstallSteps steps(device);
@@ -114,7 +115,8 @@ void test_a_zip_is_unpacked_and_placed(const fs::path &root) {
         "the copy of the ZIP is shown");
   device.copying = {};
   const fs::path unpacked = root / "unpacked";
-  device.events.push_back({Event::ArchiveCopied, zip.string(), unpacked.string()});
+  device.events.push_back(
+      {Event::ArchiveCopied, zip.string(), unpacked.string()});
   steps.advance();
   check(steps.shown().step == Step::Unpacking, "then it is unpacked");
   advance_past(steps, Step::Unpacking);
