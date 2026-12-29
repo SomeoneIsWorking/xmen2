@@ -68,7 +68,7 @@ def judge(case: Case, run: str, expected: tuple[int, int],
                device_size(case) == expected, str(device_size(case)))
     case.check("%s: backbuffer capture is %dx%d" % (run, *expected),
                all(abs(got - want) <= slack
-                   for got, want in zip(png_size(shot), expected)),
+                   for got, want in zip(png_size(shot), expected, strict=False)),
                str(png_size(shot)))
     case.check("%s: retail accepted the mode" % run,
                "Display failed" not in case.log_text())
