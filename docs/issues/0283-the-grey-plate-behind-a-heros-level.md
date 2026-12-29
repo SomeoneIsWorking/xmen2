@@ -1,7 +1,7 @@
 ---
 id: 283
 title: The grey plate behind a hero's level looks wrong
-status: investigating
+status: wontfix
 symptom: On the team menu's hero cards the level number stands on a flat grey plate that does not match the card
 state_items: [S008]
 tags: menus,rendering
@@ -18,4 +18,4 @@ It is the game's own look. The plate is a mesh of its own in `ui/models/m_team_n
 opaque (60, 60, 60), and the shot shows exactly that. The empty part of a bar is (64, 64, 64) in `m_team_healthgauge`,
 and exact on screen too.
 
-Open: whether the port gives the plate another colour, for example the card's own brown. The user decides.
+The user decided on 2026-12-29 that it stays as in the original game.
