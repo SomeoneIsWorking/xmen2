@@ -25,6 +25,7 @@
 #include "menu_item_memory.hpp"
 #include "menu_scene.hpp"
 #include "menu_text.hpp"
+#include "mods_page.hpp"
 #include "options_screen_art.hpp"
 #include "options_volume_bar.hpp"
 #include "pad_glyph_codes.h"
@@ -39,6 +40,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <string>
 #include <unordered_map>
@@ -105,6 +107,9 @@ static_assert(X2_PICTURE_ASPECT - x2::input::kOptionsPictureAspect < 1e-4F &&
    colours are packed blue first. */
 constexpr std::array<float, 3> kHeading{0.1F, 0.72F, 1.0F};
 
+/* A page's own text, dimmer than its rows. */
+constexpr std::array<float, 3> kNote{0.58F, 0.66F, 0.74F};
+
 constexpr std::string_view kDevicesText =
     "A device turns gold while it is used. Start on a new controller during "
     "play asks who plays with it.";
@@ -150,9 +155,18 @@ public:
         static_cast<float>(screen.opened) / static_cast<float>(kOpenDraws);
     const float open = 1.0F - (1.0F - step) * (1.0F - step);
     const Row *focused = screen.focused_row();
-    screen.art.show(call, vectors, screen.layout, depth, screen.topic,
-                    focused != nullptr ? focused->box : SceneBox{},
-                    screen.opened == kOpenDraws ? 1.0F : open);
+    std::vector<SceneBox> plates;
+    int selected = -1;
+    for (const Row &row : screen.shown_rows()) {
+      if (row.box.width() > 0.0F) {
+        if (&row == focused) {
+          selected = static_cast<int>(plates.size());
+        }
+        plates.push_back(x2::input::options_row_plate(row.box, screen.text));
+      }
+    }
+    screen.art.show(call, vectors, screen.layout, depth, screen.topic, plates,
+                    selected, screen.opened == kOpenDraws ? 1.0F : open);
     write(call, vectors, screen);
     keep_retail_saved(cpu, call, screen);
     for (Row &row : screen.shown_rows()) {
@@ -336,12 +350,10 @@ private:
     int step_draws = 0;
   };
 
-  /* A line of the panel: a row, the heading over the rows after it, or a
-     line of the page's own text. */
+  /* A line of the panel: a row, or the heading over the rows after it. */
   struct Line {
     int row = -1;
     std::string_view heading;
-    std::string_view words;
   };
 
   /* A page's text in lines as wide as the panel's. */
@@ -575,19 +587,22 @@ private:
       }
       const std::string_view heading = rows[i].option->group;
       if (heading != group && !heading.empty()) {
-        screen.lines.push_back({-1, heading, {}});
+        screen.lines.push_back({-1, heading});
       }
       group = heading;
       if (screen.page != PortPage::Hub && static_cast<int>(i) == screen.focus) {
         follow = static_cast<int>(screen.lines.size());
       }
-      screen.lines.push_back({static_cast<int>(i), {}, {}});
+      screen.lines.push_back({static_cast<int>(i), {}});
     }
     if (screen.shown() == PortPage::Updates) {
-      add_text(call, screen, x2::native::game_update_page_text());
-    }
-    if (screen.shown() == PortPage::Devices) {
-      add_text(call, screen, std::string(kDevicesText));
+      break_text(call, screen, x2::native::game_update_page_text());
+    } else if (screen.shown() == PortPage::Mods) {
+      break_text(call, screen, x2::native::mods_page_text());
+    } else if (screen.shown() == PortPage::Devices) {
+      break_text(call, screen, std::string(kDevicesText));
+    } else {
+      screen.text_under = {};
     }
     /* The heading over a page's first row stays with it. */
     if (follow == 1) {
@@ -608,6 +623,7 @@ private:
     input.touch = on_touch();
     input.topics = static_cast<int>(screen.rows(PortPage::Hub).size());
     input.lines = static_cast<int>(screen.lines.size());
+    input.notes = static_cast<int>(screen.text_under.lines.size());
     input.first = screen.first;
     input.follow = screen.follow ? follow : -1;
     input.picture = screen.shown() == PortPage::Buttons;
@@ -615,39 +631,38 @@ private:
     screen.first = screen.layout.lines.first;
   }
 
-  /* `text` under the page's rows, a paragraph a line of it. */
-  static void add_text(x2::guest::GuestCall &call, Screen &screen,
-                       std::string text) {
+  /* `text` in the lines it has under the page's rows, a paragraph a line of
+     it. */
+  static void break_text(x2::guest::GuestCall &call, Screen &screen,
+                         std::string text) {
     const SceneBox &panel = screen.layout.heading;
     PageText &under = screen.text_under;
     const float width = panel.width() - 2.0F * kTextPad * screen.text;
     if (!(width > 0.0F)) {
       return; /* The first draw lays the panel out. */
     }
-    if (under.text != text || under.width != width ||
-        under.scale != text_scale()) {
-      under = {std::move(text), width, text_scale(), {}};
-      const x2::guest::GuestBlock out(menu_text::kLineBytes);
-      const std::uint32_t box = RD32(screen.title + item::kTextBox);
-      if (!out || box == 0u) {
-        return;
-      }
-      for (std::string_view rest = under.text; !rest.empty();) {
-        const std::size_t end = std::min(rest.find('\n'), rest.size());
-        menu_text::wrap(call, box, out.address(), rest.substr(0, end), width,
-                        under.scale);
-        rest.remove_prefix(std::min(end + 1u, rest.size()));
-        std::string_view broken =
-            x2::guest::guest_string(out.address(), menu_text::kLineBytes);
-        while (!broken.empty()) {
-          const std::size_t at = std::min(broken.find('\n'), broken.size());
-          under.lines.emplace_back(broken.substr(0, at));
-          broken.remove_prefix(std::min(at + 1u, broken.size()));
-        }
-      }
+    const float scale = x2::input::kOptionsNoteSize * text_scale();
+    if (under.text == text && under.width == width && under.scale == scale) {
+      return;
     }
-    for (const std::string &line : under.lines) {
-      screen.lines.push_back({-1, {}, line});
+    under = {std::move(text), width, scale, {}};
+    const x2::guest::GuestBlock out(menu_text::kLineBytes);
+    const std::uint32_t box = RD32(screen.title + item::kTextBox);
+    if (!out || box == 0u) {
+      return;
+    }
+    for (std::string_view rest = under.text; !rest.empty();) {
+      const std::size_t end = std::min(rest.find('\n'), rest.size());
+      menu_text::wrap(call, box, out.address(), rest.substr(0, end), width,
+                      under.scale);
+      rest.remove_prefix(std::min(end + 1u, rest.size()));
+      std::string_view broken =
+          x2::guest::guest_string(out.address(), menu_text::kLineBytes);
+      while (!broken.empty()) {
+        const std::size_t at = std::min(broken.find('\n'), broken.size());
+        under.lines.emplace_back(broken.substr(0, at));
+        broken.remove_prefix(std::min(at + 1u, broken.size()));
+      }
     }
   }
 
@@ -760,11 +775,7 @@ private:
     for (std::size_t i = 0; i < shown.cards.size(); ++i) {
       const Line &at = screen.lines[static_cast<std::size_t>(shown.first) + i];
       if (at.row < 0) {
-        if (at.words.empty()) {
-          line(inset(shown.cards[i]), std::string(at.heading), 0u, gold);
-        } else {
-          line(inset(shown.cards[i]), std::string(at.words), 0u, plain);
-        }
+        line(inset(shown.cards[i]), std::string(at.heading), 0u, gold);
         continue;
       }
       const Row &row = rows[static_cast<std::size_t>(at.row)];
@@ -794,6 +805,15 @@ private:
       } else if (kind == PortRowKind::Link) {
         line(parts.forward, ">", menu_text::kAlignCentre, with);
       }
+    }
+    const std::uint32_t quiet = menu_scene::pack_color(
+        call, vectors.put(3, kNote[0], kNote[1], kNote[2], 1.0F));
+    const PageText &under = screen.text_under;
+    for (std::size_t i = 0;
+         i < screen.layout.notes.size() && i < under.lines.size(); ++i) {
+      menu_text::fitted_line(call, screen.title, inset(screen.layout.notes[i]),
+                             under.lines[i], under.scale,
+                             menu_text::kAlignMiddle, quiet);
     }
     const Row &told = focused != nullptr
                           ? *focused
@@ -985,6 +1005,10 @@ private:
 
 OptionsScreen g_screen;
 
+/* A row to choose at the next draw, and which way. */
+std::atomic<const PortOptionRow *> g_asked{nullptr};
+std::atomic<int> g_asked_direction{1};
+
 bool is_options(std::uint32_t menu) {
   return x2::menu::classify_menu(RD32(menu), x2::native::guest_exe_base()) ==
          std::string_view("CMenuOptions");
@@ -998,8 +1022,21 @@ void x2::native::options_screen_choose(const CPU &cpu, std::uint32_t menu,
   g_screen.choose(cpu, menu, row, direction);
 }
 
+void x2::native::options_screen_ask(const PortOptionRow &row, int direction) {
+  g_asked_direction = direction;
+  g_asked = &row;
+}
+
 bool x2::native::options_screen_draw(const CPU &cpu, std::uint32_t self) {
-  return is_options(RD32(self + item::kMenu)) && g_screen.draw(cpu, self);
+  const std::uint32_t menu = RD32(self + item::kMenu);
+  if (!is_options(menu)) {
+    return false;
+  }
+  const bool drawn = g_screen.draw(cpu, self);
+  if (const PortOptionRow *asked = g_asked.exchange(nullptr)) {
+    g_screen.choose(cpu, menu, *asked, g_asked_direction);
+  }
+  return drawn;
 }
 
 void x2::native::options_screen_destroy(const CPU &cpu, std::uint32_t self) {

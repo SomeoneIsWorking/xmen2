@@ -14,6 +14,8 @@ namespace x2::input {
 
 /* The controller picture's height over its width. */
 inline constexpr float kOptionsPictureAspect = 704.0F / 960.0F;
+/* The size of a page's text beside its rows'. */
+inline constexpr float kOptionsNoteSize = 0.85F;
 
 struct OptionsScreenInput {
   /* The title bar's sides, the top and bottom of its art and the top of the
@@ -33,6 +35,8 @@ struct OptionsScreenInput {
   int topics = 0;
   /* The page's lines, headings among its rows. */
   int lines = 0;
+  /* The lines of the text that explains the page. */
+  int notes = 0;
   int first = 0;
   /* The line to keep shown, or -1. */
   int follow = -1;
@@ -47,6 +51,8 @@ struct OptionsScreenLayout {
   SceneBox heading;
   /* The lines shown from `lines.first`, inside the panel. */
   CardStack lines;
+  /* The page's text, set apart under its rows. */
+  std::vector<SceneBox> notes;
   SceneBox help;
   /* The controller; empty without one. */
   SceneBox picture;
@@ -56,6 +62,10 @@ struct OptionsScreenLayout {
 };
 
 OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input);
+
+/* The plate of the row at `row`, which touches the next row's; plates leave a
+   gap between them. */
+SceneBox options_row_plate(const SceneBox &row, float text);
 
 /* The parts of a row: its label, its value, and the ends of the value that
    step it back and forward. */

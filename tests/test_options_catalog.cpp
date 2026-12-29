@@ -3,6 +3,7 @@
    hold. */
 #include "binding_rows.h"
 #include "game_update.hpp"
+#include "mods_page.hpp"
 #include "options_menu.h"
 #include "options_menu_derived.hpp"
 #include "options_screen_art.hpp"
@@ -23,6 +24,7 @@ bool host_window_fills_display() { return g_host_is_display; }
 namespace x2::native {
 static bool g_updates = true;
 bool game_update_offered() { return g_updates; }
+bool mods_offered() { return true; }
 std::string port_option_command(int direction) {
   return direction < 0 ? "prev" : "next";
 }

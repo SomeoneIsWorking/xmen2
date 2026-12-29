@@ -22,6 +22,10 @@ namespace x2::native {
 void options_screen_choose(const CPU &cpu, std::uint32_t menu,
                            const PortOptionRow &row, int direction);
 
+/* The same from another thread, for the control channel: done at the next draw
+   of the screen. */
+void options_screen_ask(const PortOptionRow &row, int direction);
+
 /* A text item's draw on CMenuOptions: true for a row or a value, which draw
    nothing themselves; the title label's draw puts up the whole screen and
    returns false so the label draws too. */

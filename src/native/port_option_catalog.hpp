@@ -21,6 +21,8 @@ enum class PortPage {
   Hud,
   Controls,
   Gameplay,
+  /* Mods of the 2005 game (mods_page.hpp). */
+  Mods,
   /* New versions of the port (game_update.hpp). */
   Updates,
   /* Every keyboard and controller, and the player it plays for. */
@@ -30,7 +32,7 @@ enum class PortPage {
   Keys,
   Buttons
 };
-inline constexpr std::size_t kPortPages = 12u;
+inline constexpr std::size_t kPortPages = 13u;
 
 enum class PortRowKind {
   /* Opens `opens`. */
@@ -80,12 +82,15 @@ struct PortOptionRow {
 /* The keys of numbered rows. */
 inline constexpr std::string_view kPlayerRowKey = "player_";
 inline constexpr std::string_view kDeviceRowKey = "device_";
+inline constexpr std::string_view kModRowKey = "mod_";
 inline constexpr std::string_view kKeyBindingRowKey = "binding_";
 inline constexpr std::string_view kPadBindingRowKey = "pad_";
 /* The most devices the page lists: eight controllers and the four keyboards.
    Its rows stand for the devices there are, in order; the rest are not shown
    (port_option_shown). */
 inline constexpr unsigned kDeviceRows = 12u;
+/* The most mods a player can add. */
+inline constexpr unsigned kModRows = 12u;
 /* The number after `prefix` in `key`, or -1. */
 int port_row_number(std::string_view key, std::string_view prefix);
 

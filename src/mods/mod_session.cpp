@@ -1,0 +1,226 @@
+#include "mod_session.hpp"
+
+#include "config_directory.h"
+#include "mod_library.hpp"
+#include "shell32.h"
+#include "x2_log.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <system_error>
+
+namespace x2::mods {
+namespace {
+
+constexpr std::string_view kPortraits = "ui/models/characters/";
+/* The starts in a row that did not come as far as the menu. */
+constexpr const char *kStarts = ".starts";
+constexpr int kMostFailedStarts = 2;
+
+class Session {
+public:
+  Session() : library_(std::filesystem::path(mods_folder())) {
+    library_.prepare();
+    const auto mods = library_.list();
+    if (std::ranges::none_of(mods, &Mod::on)) {
+      return;
+    }
+    const std::filesystem::path path = library_.root() / kStarts;
+    int starts = 0;
+    std::ifstream(path) >> starts;
+    if (starts >= kMostFailedStarts) {
+      trouble_ = "The game did not start twice in a row, so it plays without "
+                 "mods now. Turn off the mod that was added last.";
+      x2_log_error("MODS: %d starts did not finish; this one has no mods.\n",
+                   starts);
+      return;
+    }
+    std::ofstream(path) << starts + 1;
+    in_play_.push_back(std::make_unique<LoadedMods>(library_.load()));
+  }
+
+  /* Stays where it is for the whole run: the game may still be opening a file
+     by a name in it. */
+  const LoadedMods &loaded() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return *in_play_.back();
+  }
+
+  void change() { changed_ = true; }
+  bool changed() const { return changed_; }
+  /* True when the list of heroes is another one now, which it is only made with
+     `heroes_too`. */
+  bool refresh(bool heroes_too) {
+    if (!changed_) {
+      return false;
+    }
+    auto now = std::make_unique<LoadedMods>(library_.load());
+    const bool other_heroes = !same_heroes(*now, loaded());
+    if (other_heroes && !heroes_too) {
+      return false;
+    }
+    changed_ = false;
+    const std::lock_guard<std::mutex> hold(lock_);
+    if (other_heroes) {
+      trouble_.clear();
+      ids_.clear();
+    }
+    in_play_.push_back(std::move(now));
+    ++number_;
+    return other_heroes;
+  }
+  unsigned number() const { return number_; }
+
+  void started() {
+    std::error_code failed;
+    std::filesystem::remove(library_.root() / kStarts, failed);
+  }
+
+  void heroes_placed(const HeroesPlaced &placed) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    ids_.clear();
+    for (const std::size_t at : placed.at) {
+      ids_.insert(static_cast<int>(at) + 1);
+    }
+    if (!placed.left_out.empty()) {
+      trouble_ = placed.left_out.front() +
+                 " is not in the game: it has room for one added hero. Turn "
+                 "the other hero's mod off.";
+    }
+  }
+  bool unlocked(int id) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return ids_.contains(id);
+  }
+  std::string trouble() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return trouble_;
+  }
+
+private:
+  static bool same_heroes(const LoadedMods &a, const LoadedMods &b) {
+    const auto list_of = [](const LoadedMods &mods) {
+      const auto at = mods.files.find("data/herostat.engb");
+      return at == mods.files.end() ? std::string() : at->second;
+    };
+    return list_of(a) == list_of(b) &&
+           std::ranges::equal(a.heroes, b.heroes, {}, native::xmlb::serialise,
+                              native::xmlb::serialise);
+  }
+
+  ModLibrary library_;
+  std::mutex lock_;
+  /* What was in play before and, last, what is. */
+  std::vector<std::unique_ptr<LoadedMods>> in_play_ = first();
+  std::atomic<bool> changed_{false};
+  std::atomic<unsigned> number_{0u};
+  std::set<int> ids_;
+  std::string trouble_;
+
+  static std::vector<std::unique_ptr<LoadedMods>> first() {
+    std::vector<std::unique_ptr<LoadedMods>> none;
+    none.push_back(std::make_unique<LoadedMods>());
+    return none;
+  }
+};
+
+Session &session() {
+  static Session one;
+  return one;
+}
+
+const char *file_at(const std::string &place) {
+  const auto &files = session().loaded().files;
+  const auto at = files.find(place);
+  return at == files.end() ? nullptr : at->second.c_str();
+}
+
+/* "data/talents/cable.frgb": a file the game has in each language. */
+bool of_a_language(std::string_view place) {
+  return place.size() > 5u && place[place.size() - 5u] == '.' &&
+         place.ends_with("gb") && !place.ends_with(".pkgb");
+}
+
+} // namespace
+
+std::string mods_folder() {
+#if defined(__ANDROID__)
+  /* There the saves can lie in a document tree, which is no host folder. */
+  const char *base = x2::config::config_directory();
+#else
+  const char *base = x2::native::save_dir();
+#endif
+  return std::string(base != nullptr ? base : ".") + "/mods";
+}
+
+const char *mod_file(const std::string &place,
+                     const std::function<bool()> &in_install) {
+  if (session().loaded().files.empty()) {
+    return nullptr;
+  }
+  const char *file = file_at(place);
+  if (file != nullptr || !of_a_language(place)) {
+    return file;
+  }
+  const std::string stem = place.substr(0, place.size() - 4u);
+  file = file_at(stem + "engb");
+  if (file == nullptr) {
+    file = file_at(stem + "xmlb");
+  }
+  return file != nullptr && !in_install() ? file : nullptr;
+}
+
+void mods_changed() { session().change(); }
+bool mods_wait() { return session().changed(); }
+bool mods_game_begins() { return session().refresh(true); }
+void mods_level_loads() { session().refresh(false); }
+unsigned mods_in_play() { return session().number(); }
+
+bool mods_add_heroes() { return !session().loaded().heroes.empty(); }
+
+std::optional<Node> with_mod_heroes(const Node &retail, std::string *why) {
+  Node list = retail;
+  if (list.children.empty()) {
+    *why = "it lists no heroes";
+    return std::nullopt;
+  }
+  session().heroes_placed(place_heroes(list, session().loaded().heroes));
+  return list;
+}
+
+std::optional<Node> with_mod_portraits(const Node &retail, std::string *) {
+  Node package = retail;
+  std::set<std::string> added;
+  for (const auto &[place, file] : session().loaded().files) {
+    if (place.starts_with(kPortraits) && place.ends_with(".igb")) {
+      added.insert(place.substr(0, place.size() - 4u));
+    }
+  }
+  for (const std::string &model : added) {
+    if (std::ranges::none_of(package.children, [&](const Node &had) {
+          return had.get("filename") == model;
+        })) {
+      package.children.push_back({"model", {{"filename", model}}, {}});
+    }
+  }
+  return package;
+}
+
+bool mod_hero_unlocked(int id) { return session().unlocked(id); }
+
+std::string mods_trouble() { return session().trouble(); }
+
+void mods_let_it_start() {
+  static std::atomic<bool> told{false};
+  if (!told.exchange(true)) {
+    session().started();
+  }
+}
+
+} // namespace x2::mods

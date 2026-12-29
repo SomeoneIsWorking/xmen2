@@ -273,6 +273,41 @@ target_include_directories(x2_runtime_config PUBLIC src/config)
 target_link_libraries(x2_runtime_config PUBLIC x2_runtime_services
                                                lucent::lucent)
 
+# Mods of the 2005 game (src/mods). 7-Zip's reader is Igor Pavlov's public domain
+# C code; only that part of the source is compiled.
+FetchContent_Declare(seven_zip
+    URL https://github.com/ip7z/7zip/archive/refs/tags/26.06.tar.gz
+    URL_HASH SHA256=63bbf0ede83e4286ec8a2905ed732a12acc36dd4771984d870b054240ce761fa
+    SOURCE_SUBDIR C
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(seven_zip)
+set(X2_SEVEN_ZIP_SOURCES 7zAlloc 7zArcIn 7zBuf 7zCrc 7zCrcOpt 7zDec 7zStream Bcj2
+    Bra Bra86 BraIA64 CpuArch Delta Lzma2Dec LzmaDec Ppmd7 Ppmd7Dec)
+list(TRANSFORM X2_SEVEN_ZIP_SOURCES PREPEND "${seven_zip_SOURCE_DIR}/C/")
+list(TRANSFORM X2_SEVEN_ZIP_SOURCES APPEND ".c")
+add_library(x2_seven_zip STATIC ${X2_SEVEN_ZIP_SOURCES})
+set_target_properties(x2_seven_zip PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(x2_seven_zip PRIVATE Z7_PPMD_SUPPORT)
+target_compile_options(x2_seven_zip PRIVATE -w)
+target_include_directories(x2_seven_zip SYSTEM PUBLIC "${seven_zip_SOURCE_DIR}/C")
+
+add_library(x2_mods STATIC
+    src/mods/hero_entries.cpp
+    src/mods/mod_layout.cpp
+    src/mods/mod_library.cpp
+    src/mods/seven_zip.cpp
+    src/native/xmlb_tree.cpp)
+set_target_properties(x2_mods PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(x2_mods PUBLIC src/mods src/native)
+target_link_libraries(x2_mods PUBLIC x2_runtime_config
+                              PRIVATE lucent::zip x2_seven_zip)
+
+add_executable(test_mod_library tests/test_mod_library.cpp)
+target_link_libraries(test_mod_library PRIVATE x2_mods lucent::zip)
+add_test(NAME mod_library
+         COMMAND test_mod_library ${CMAKE_CURRENT_BINARY_DIR}/test-mod-library
+                 ${CMAKE_SOURCE_DIR}/tests/data/mods)
+
 add_executable(test_x2_log tests/test_x2_log.cpp)
 target_link_libraries(test_x2_log PRIVATE x2_runtime_services)
 add_test(NAME x2_log COMMAND test_x2_log)
@@ -418,6 +453,13 @@ add_executable(test_retail_menu_model tests/test_retail_menu_model.cpp
                src/native/retail_hero_table.cpp)
 target_include_directories(test_retail_menu_model PRIVATE src/native)
 add_test(NAME retail_menu_model COMMAND test_retail_menu_model)
+
+add_executable(test_saved_team tests/test_saved_team.cpp
+               src/native/saved_team_policy.cpp
+               src/native/retail_hero_table.cpp
+               src/native/guest_image_reader.cpp)
+target_include_directories(test_saved_team PRIVATE src/native)
+add_test(NAME saved_team COMMAND test_saved_team)
 
 add_executable(test_popup_row_spacing tests/test_popup_row_spacing.cpp)
 target_include_directories(test_popup_row_spacing PRIVATE src/input)
@@ -2442,6 +2484,8 @@ set(X2_NATIVE_SOURCES
     src/native/guest_memory_view.cpp
     src/native/guest_image_reader.cpp
     src/native/retail_hero_table.cpp
+    src/native/saved_team.cpp
+    src/native/saved_team_policy.cpp
     src/native/retail_menu_model.cpp
     src/native/retail_menu_live.cpp
     src/input/touch_controls.cpp
@@ -2501,6 +2545,7 @@ set(X2_NATIVE_SOURCES
     src/native/control_save_route.cpp
     src/native/control_menu_route.cpp
     src/native/control_entities_route.cpp
+    src/native/control_options_route.cpp
     src/native/control_pickups_route.cpp
     src/native/control_script_route.cpp
     src/native/control_party_route.cpp
@@ -2575,7 +2620,8 @@ set(X2_NATIVE_SOURCES
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
     src/native/port_option_catalog.cpp
-    src/native/xmlb_tree.cpp
+    src/native/mod_heroes_override.cpp
+    src/mods/mod_session.cpp
     src/native/reportbox.cpp
     src/native/security.cpp
     src/native/conversation.cpp
@@ -2911,16 +2957,20 @@ target_link_libraries(x2native PRIVATE x2_rmlui_ui bug_report lucent::lucent
 if(NOT EMSCRIPTEN)
     target_link_libraries(x2native PRIVATE lucent::online lucent::zerotier)
 endif()
+target_link_libraries(x2native PRIVATE x2_mods)
 target_link_libraries(x2native PRIVATE Freetype::Freetype)
 target_link_libraries(x2native PRIVATE x86port_runtime)
 target_link_libraries(x2native PRIVATE alchemy::input)
 if(NOT EMSCRIPTEN)
-    target_sources(x2native PRIVATE src/native/install_look.cpp
+    target_sources(x2native PRIVATE src/native/mods_page.cpp
+                                    src/native/install_look.cpp
                                     src/native/install_judging.cpp)
     target_link_libraries(x2native PRIVATE setup_ui::setup_ui)
     if(NOT ANDROID)
         target_sources(x2native PRIVATE src/native/install_screen.cpp)
     endif()
+else()
+    target_sources(x2native PRIVATE src/native/mods_page_absent.cpp)
 endif()
 
 # Native overrides are declared in C where they belong. Every direct or

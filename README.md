@@ -41,9 +41,9 @@ game; they ask for your copy on the first start and leave it unchanged.
 | macOS 15 or later (Apple Silicon) | `X-Men-Legends-II-macos-arm64.zip` | Unzip it and open the app. macOS blocks it the first time: open System Settings > Privacy & Security and press **Open Anyway** |
 | Android (ARM64) | `X-Men-Legends-II-arm64-v8a.apk` | Install the APK |
 
-3. Press **Choose installation** and pick the `XMen2.exe` of your installed game, or a ZIP of its
-   folder. It is remembered from then on. On Android, choose a folder for the game first, then the
-   ZIP, which is unpacked there.
+3. Press **Choose XMen2.exe or a ZIP** and pick the `XMen2.exe` of the installed game or a ZIP of its
+   folder, or **Choose the folder**. It is remembered from then on. On Android, choose a folder for the game
+   first, then the ZIP, which is unpacked there.
 
 A graphics card or phone with Vulkan is needed (macOS uses its own Metal).
 [RecompLauncher](https://recomplauncher.com) can also set up the desktop downloads. Started from
@@ -76,6 +76,9 @@ have the same one. Setup refuses another version of the game and shows its CRC32
   textures as well. Off until chosen in Options > Video.
 - **New Options pages** in the game's own art, for sound, video, camera, HUD, controls and
   gameplay. Keys and controller buttons can be changed for each player.
+- **Mods for the 2005 game**: Options > Mods > Add a Mod takes the ZIP or 7z as it was downloaded, and the
+  mod is in the next game that is started or loaded. Each can be turned off again, and the installed game stays as it is. Mods that
+  add a hero (one at a time) or costumes, or change how the game looks, work; mods that change `XMen2.exe` do not.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
 - **Cutscenes and conversations can be skipped.** A conversation stops at your next choice.
@@ -87,7 +90,7 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 
 ## Playing with others
 
-- **With a code**: one player chooses Play Online > Ready > Your Code and sends the copied code to a friend,
+- **With a code**: one player chooses Play Online > Ready > Friend Code and sends the copied code to a friend,
   who copies it and chooses Join by Code there. Then the first player chooses Host Game; the friend joins by
   itself. Only someone you gave your code to can reach your game.
 - **On the same network**: anyone on it can see and join your game. To allow friends with a code

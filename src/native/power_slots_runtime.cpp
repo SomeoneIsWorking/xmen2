@@ -135,7 +135,7 @@ static void atlas_host_path(const char *guest, char *out, size_t size) {
     return;
   memcpy(igb, guest, stem);
   memcpy(igb + stem, ".igb", 5u);
-  snprintf(out, size, "%s", win_path(igb));
+  snprintf(out, size, "%s", k32_open_path(igb, 0));
 }
 
 static void look_up(const CPU *cpu, uint32_t actor, uint32_t stats) {

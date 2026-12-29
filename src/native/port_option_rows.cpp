@@ -11,6 +11,7 @@
 #include "gpu_multisample.h"
 #include "gpu_shadow.h"
 #include "live_resolution.h"
+#include "mods_page.hpp"
 #include "pad_glyphs.h"
 #include "prompt_glyphs.h"
 #include "prompt_labels.h"
@@ -81,6 +82,12 @@ std::optional<SeatDevice> listed_device(const PortOptionRow &row) {
   });
   const auto at = static_cast<std::size_t>(n - 1);
   return at < devices.size() ? std::optional(devices[at]) : std::nullopt;
+}
+
+/* The mod a row of the Mods page stands for. */
+std::optional<ModRow> listed_mod(const PortOptionRow &row) {
+  const int n = port_row_number(row.key, kModRowKey);
+  return n > 0 ? mods_page_row(static_cast<std::size_t>(n - 1)) : std::nullopt;
 }
 
 /* The set of keys the seat plays with. */
@@ -265,6 +272,14 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     game_update_choose();
     return true;
   }
+  if (row.page == PortPage::Mods) {
+    if (const int n = port_row_number(key, kModRowKey); n > 0) {
+      mods_page_step(static_cast<std::size_t>(n - 1));
+    } else {
+      mods_page_choose(key, window);
+    }
+    return true;
+  }
   std::string reason;
   const unsigned seat = g_seat;
   const auto told = [&](bool done) {
@@ -401,10 +416,16 @@ std::string port_option_drawn_value(const PortOptionRow &row) {
 }
 
 bool port_option_shown(const PortOptionRow &row) {
+  if (port_row_number(row.key, kModRowKey) > 0) {
+    return listed_mod(row).has_value();
+  }
   return row.page != PortPage::Devices || listed_device(row).has_value();
 }
 
 std::string port_option_label(const PortOptionRow &row) {
+  if (const auto mod = listed_mod(row)) {
+    return mod->name;
+  }
   const auto device = listed_device(row);
   return device ? device_label(*device) : row.label;
 }
@@ -426,6 +447,9 @@ std::string port_option_value(const PortOptionRow &row) {
     return device && device->player
                ? "Player " + std::to_string(*device->player + 1u)
                : "Nobody";
+  }
+  if (const auto mod = listed_mod(row)) {
+    return mod->on ? "On" : "Off";
   }
   if (key == "devices") {
     return port_option_shown(*port_option_row(std::string(kDeviceRowKey) + "1"))
@@ -580,6 +604,7 @@ void port_option_save_retail(const CPU &cpu) {
 }
 
 void port_options_service(SDL_Window *window) {
+  mods_page_service();
   for (const auto &[row, direction] : g_queue.take()) {
     char why[256] = "";
     if (apply(*row, direction, window, why, static_cast<int>(sizeof why))) {

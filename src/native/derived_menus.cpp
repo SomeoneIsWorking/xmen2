@@ -1,57 +1,60 @@
 #include "derived_menus.hpp"
 
 #include "friend_code_rows.hpp"
+#include "guest_path.h"
 #include "host_files.h"
 #include "main_menu_row.hpp"
+#include "mod_layout.hpp"
+#include "mod_session.hpp"
 #include "options_menu_derived.hpp"
 #include "shell32.h"
 #include "win_path.h"
 #include "x2_log.h"
 
 #include <array>
-#include <cctype>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace x2::native {
 namespace {
 
-/* A menu file, or a package its menu loads. */
+/* A menu file, a package its menu loads, or a list the mods add to. */
 struct DerivedMenu {
   std::string_view stem;
   std::string_view title;
   std::optional<xmlb::Node> (*derive)(const xmlb::Node &retail,
                                       std::string *why);
+  /* Only then, or always. */
+  bool (*wanted)() = nullptr;
 };
 
 constexpr std::string_view kDerivedDir = "derived";
-constexpr std::array<DerivedMenu, 4> kMenus{{
+constexpr std::array<DerivedMenu, 7> kMenus{{
     {"ui/menus/main.", "the main menu", derive_main_menu},
     {"ui/menus/campaign_lobby.", "the online lobby", derive_lobby_menu},
     {"ui/menus/options.", "Options", derive_options_menu},
     {"packages/generated/maps/package/menus/options.", "the art of Options",
      derive_options_package},
+    {"data/herostat.", "the list of heroes", mods::with_mod_heroes,
+     mods::mods_add_heroes},
+    {"packages/generated/maps/package/menus/characters_heads.", "the portraits",
+     mods::with_mod_portraits, mods::mods_add_heroes},
+    {"packages/generated/maps/package/menus/characters_heads_pc.",
+     "the portraits", mods::with_mod_portraits, mods::mods_add_heroes},
 }};
 
-/* `guest_path` as "ui/menus/options.engb" from any spelling of it. */
+/* `guest_path` as "ui/menus/options.engb" from any spelling of it; empty when
+   it is not in the install. */
 std::string normalised(const char *guest_path) {
-  std::string path;
-  if (guest_path[0] != '\0' && guest_path[1] == ':') {
-    guest_path += 2;
-  }
-  while (*guest_path == '\\' || *guest_path == '/') {
-    ++guest_path;
-  }
-  for (; *guest_path != '\0'; ++guest_path) {
-    const char c = *guest_path == '\\' ? '/' : *guest_path;
-    path.push_back(
-        static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
-  }
-  return path;
+  const GuestPath path = guest_path_of(guest_path);
+  return path.root == GuestRoot::Install ? mods::small_letters(path.relative)
+                                         : std::string();
 }
 
 /* The menu `path` names and its entry; nothing for other files. */
@@ -67,6 +70,9 @@ menu_of(const std::string &path) {
     /* xmlb, a language's own (engb, frgb, gegb, ...), or a package's
        pkgb. */
     if (ext == "xmlb" || (ext.size() == 4 && ext.ends_with("gb"))) {
+      if (menu.wanted != nullptr && !menu.wanted()) {
+        return std::nullopt;
+      }
       return std::pair{path, &menu};
     }
   }
@@ -86,6 +92,20 @@ bool read_file(const char *path, std::vector<std::uint8_t> *out) {
   const bool ok = std::ferror(file) == 0;
   std::fclose(file);
   return ok;
+}
+
+const char *modded_file(const std::string &name) {
+  return mods::mod_file(name, [&name] {
+    struct stat found;
+    return host_stat(win_path(name.c_str()), &found) == 0;
+  });
+}
+
+/* What the game would open without the port's rows: a mod's file, or the
+   install's. */
+const char *file_without_rows(const std::string &name) {
+  const char *modded = modded_file(name);
+  return modded != nullptr ? modded : win_path(name.c_str());
 }
 
 bool make_dirs(const std::string &path) {
@@ -122,7 +142,7 @@ bool write_file(const std::string &path,
    be made, and then the install's own file is opened. */
 std::string derived_path(const std::string &name, const DerivedMenu &menu) {
   const char *saves = save_dir();
-  const char *retail = win_path(name.c_str());
+  const char *retail = file_without_rows(name);
   std::vector<std::uint8_t> bytes;
   std::string why;
   const std::string title(menu.title);
@@ -167,9 +187,19 @@ const char *derived_menu_replacement(const char *guest_path) {
     return nullptr;
   }
   const std::string path = normalised(guest_path);
+  if (path.empty()) {
+    return nullptr;
+  }
+  static std::atomic<unsigned> made_with{0u};
+  if (const unsigned now = mods::mods_in_play();
+      made_with.exchange(now) != now) {
+    /* The strings stay: the game may be opening a file by one. */
+    static std::vector<std::map<std::string, std::string>> before;
+    before.push_back(std::exchange(g_derived, {}));
+  }
   const auto menu = menu_of(path);
   if (!menu) {
-    return nullptr;
+    return modded_file(path);
   }
   auto found = g_derived.find(menu->first);
   if (found == g_derived.end()) {
@@ -177,7 +207,10 @@ const char *derived_menu_replacement(const char *guest_path) {
         g_derived.emplace(menu->first, derived_path(menu->first, *menu->second))
             .first;
   }
-  return found->second.empty() ? nullptr : found->second.c_str();
+  if (!found->second.empty()) {
+    return found->second.c_str();
+  }
+  return modded_file(menu->first);
 }
 
 } // namespace x2::native

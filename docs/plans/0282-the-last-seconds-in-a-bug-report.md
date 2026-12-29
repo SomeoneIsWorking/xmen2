@@ -16,3 +16,6 @@ Wanted by the user for all ports (relayed 2026-12-29), for a release after 0.5.2
 3. On Save call `form.attachRecording(draft, rate, error)` before the commit.
 4. Count what the recorder costs per frame, on the phone too, where fights already dip.
 5. Look at the form with its recording in a real window: no port has yet. Trouble with the form goes to fantastic-quest.
+6. Shared parts since 2026-12-30: Lucent 5083d63 has `lucent/privacy.h`, whose `anonymise(text)` every log goes through
+   that leaves the machine; bug-report 4f3bc3a names on the form what goes along, and `showSaved(folder)` is called
+   after Save. This port's Windows build is the first look at the cleaning on Windows paths.

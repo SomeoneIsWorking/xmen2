@@ -51,8 +51,9 @@ std::string_view prompt(const PortOptionRow &row) {
   case PortRowKind::Link:
     return "$MENU_ACCEPT Open";
   case PortRowKind::Action:
-    return row.page == PortPage::Updates ? "$MENU_ACCEPT Choose"
-                                         : "$MENU_ACCEPT Restore";
+    return row.page == PortPage::Updates || row.page == PortPage::Mods
+               ? "$MENU_ACCEPT Choose"
+               : "$MENU_ACCEPT Restore";
   case PortRowKind::Binding:
     return row.page == PortPage::Seat ? "$MENU_ACCEPT Choose"
                                       : "$MENU_ACCEPT Bind";

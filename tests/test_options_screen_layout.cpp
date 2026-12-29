@@ -71,6 +71,26 @@ static void parts_stay_apart() {
   }
 }
 
+static void the_text_never_looks_like_a_row() {
+  for (const bool touch : {false, true}) {
+    for (const int rows : {3, 15}) {
+      OptionsScreenInput in = plane(853.0F);
+      in.touch = touch;
+      in.lines = rows;
+      in.notes = 4;
+      const OptionsScreenLayout out = layout_options_screen(in);
+      CHECK(out.notes.size() == 4u && out.lines.cards.size() >= 3u);
+      const SceneBox &last = out.lines.cards.back();
+      CHECK(last.bottom - out.notes.front().top > 0.5F * in.text);
+      CHECK(out.notes.front().height() < 0.7F * last.height());
+      CHECK(inside(out.notes.back(), out.panel) &&
+            apart(out.notes.back(), out.help));
+      CHECK(options_row_plate(out.lines.cards[0], in.text).bottom >
+            options_row_plate(out.lines.cards[1], in.text).top);
+    }
+  }
+}
+
 static void the_followed_line_is_shown() {
   OptionsScreenInput in = plane(853.0F);
   for (const int follow : {0, 7, 49, 20}) {
@@ -96,6 +116,7 @@ static void a_row_steps_at_its_values_ends() {
 
 int main() {
   parts_stay_apart();
+  the_text_never_looks_like_a_row();
   the_followed_line_is_shown();
   a_row_steps_at_its_values_ends();
   std::puts("test_options_screen_layout: passed");

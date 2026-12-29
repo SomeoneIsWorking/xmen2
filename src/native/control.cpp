@@ -5,6 +5,7 @@
 #include "control_http.h"
 #include "control_input_route.h"
 #include "control_menu_route.hpp"
+#include "control_options_route.hpp"
 #include "control_party_route.hpp"
 #include "control_pickups_route.hpp"
 #include "x2_log.h"
@@ -438,6 +439,10 @@ static void serve(x2::native::Socket fd) {
     x2::control::bug_report_route(fd, query ? query : "");
   else if (!strcmp(path, "/entities"))
     x2::control::entities_route(fd, query ? query : "");
+  else if (!strcmp(path, "/options"))
+    x2::control::options_route(fd, query ? query : "");
+  else if (!strcmp(path, "/mods"))
+    x2::control::mods_route(fd, query ? query : "");
   else if (!strcmp(path, "/pickups"))
     x2::control::pickups_route(fd, query ? query : "");
   else if (!strcmp(path, "/performance/reset"))

@@ -5,6 +5,7 @@
 #include "display_geometry.h"
 #include "game_update.hpp"
 #include "gpu_multisample.h"
+#include "mods_page.hpp"
 #include "settings.h"
 
 #include <algorithm>
@@ -97,6 +98,8 @@ private:
          "Players, keys, buttons and touch");
     link(on, "gameplay", "Gameplay", PortPage::Gameplay,
          "Revival, LAN games and how the game starts");
+    link(on, "mods", "Mods", PortPage::Mods,
+         "Added heroes, costumes and looks");
     link(on, "updates", "Updates", PortPage::Updates,
          "New versions of this port");
   }
@@ -156,6 +159,20 @@ private:
     port(on, "lan_games", "LAN Games",
          "Anyone on this network can join. Off: friends only");
     port(on, "boot", "Start At", "Where the game goes when it is launched");
+
+    on = PortPage::Mods;
+    port(on, "mods_add", "Add a Mod", "A ZIP or 7z file, as it was downloaded",
+         PortRowKind::Action);
+    port(on, "mods_add_folder", "Add a Folder",
+         "A mod that is already unpacked", PortRowKind::Action, true);
+    port(on, "mods_remove", "Remove Mods That Are Off",
+         "Deletes their files. The installed game stays as it is",
+         PortRowKind::Action);
+    for (unsigned i = 1; i <= kModRows; ++i) {
+      port(on, std::string(kModRowKey) + std::to_string(i),
+           "Mod " + std::to_string(i),
+           "Counts from the next game or level that is loaded");
+    }
 
     on = PortPage::Updates;
     port(on, "update", "New Version", "Saves and settings stay as they are",
@@ -262,8 +279,9 @@ std::vector<const PortOptionRow *> port_option_rows(PortPage page) {
   for (const PortOptionRow &row : rows()) {
     const bool updates =
         row.page == PortPage::Updates || row.opens == PortPage::Updates;
+    const bool mods = row.page == PortPage::Mods || row.opens == PortPage::Mods;
     if (row.page == page && !(row.desktop_only && host_is_display) &&
-        (!updates || game_update_offered())) {
+        (!updates || game_update_offered()) && (!mods || mods_offered())) {
       out.push_back(&row);
     }
   }

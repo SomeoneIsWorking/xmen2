@@ -66,7 +66,6 @@ static int g_strings_ready;
 static int g_latest_ready;
 static int g_continue_command_armed;
 static bool g_online_offered;
-static int g_boot_load_pending;
 static x2::save::ContinueTransaction g_transaction;
 
 static void continue_load_completed(int succeeded);
@@ -328,7 +327,6 @@ void x2_override_005c9260(CPU *C) {
        the player saved by Show, then performs the main-menu cleanup. */
     call.reg[kX86pEcx] = menu;
     x86_guest_call_args(&call, g_exe + FN_MAIN_MENU_HIDE, 0u);
-    g_boot_load_pending = 1;
     call = *C;
     call.reg[kX86pEsp] -= 4u;
     WR32(call.reg[kX86pEsp], 0u);
@@ -369,7 +367,6 @@ int continue_boot_dispatch(struct X86pCpu *C) {
     return 0;
   if (!start_latest_load(C))
     return 0;
-  g_boot_load_pending = 1;
   x2::native::boot_mode_runtime_continue_started();
   return 1;
 }
@@ -399,19 +396,6 @@ void x2_override_004b1280(CPU *C) {
           &g_transaction, RD32(manager + MANAGER_MODE),
           RD32(manager + MANAGER_STATE)))
     return;
-  if (g_boot_load_pending) {
-    /* The menu lifecycle between our Show intercept and this ack clears
-       CPadManager's current player (write-watch: select 0, Show clears,
-       Hide restores, two later menu Shows clear and never restore), and
-       the save payload's party writes key off that player -- boot ended
-       with index -1 and every hero handle unresolved, which is exactly
-       issue #83's speaker-collision precondition. Manual Continue ends
-       at player 0 because the input-driven menu re-selects; a bypassing
-       boot re-selects here, after the last menu Show and before the
-       payload deserializes. */
-    g_boot_load_pending = 0;
-    x2::native::boot_player_select_primary(C, PRIMARY_LOCAL_PLAYER);
-  }
   call = *C;
   x86_guest_call_args(&call, g_exe + FN_SUCCESS_CALLBACK, 0u);
 }

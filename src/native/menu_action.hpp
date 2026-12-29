@@ -11,6 +11,10 @@ namespace x2::native {
 /* A menu command as the menus' pointer handlers post it for the menu's player
    (CPopupDialog::onMouse 0x005ea2c0, CMenuItem::onMouse 0x005bc1b0). */
 enum class MenuAction : std::uint32_t {
+  down = 0u,
+  up = 1u,
+  left = 2u,
+  right = 3u,
   accept = 4u,
   /* The pad's B, beside back. */
   cancel = 5u,

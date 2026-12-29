@@ -19,10 +19,16 @@ constexpr float kFrame = 1.1F;
 constexpr float kHelpHeight = 2.0F;
 /* A row in text heights with a mouse or pad; a finger on touch. */
 constexpr float kRowHeight = 2.4F;
+/* The gap between two rows' plates, a line of the page's text, the space over
+   the first one, and the most of the lines' place the text takes. */
+constexpr float kPlateGap = 0.3F;
+constexpr float kNoteHeight = 1.5F;
+constexpr float kNoteGap = 0.9F;
+constexpr float kNoteShare = 0.5F;
 /* The value's share of a row, the text's inset from its ends and an arrow's
    width, in text heights. */
 constexpr float kValueShare = 0.46F;
-constexpr float kInset = 0.7F;
+constexpr float kInset = 1.1F;
 constexpr float kArrow = 1.6F;
 /* The controller's share of a wide panel, whose rows then hold only a button
    beside their label, and how much of its height a panel is wide at least to
@@ -108,6 +114,14 @@ OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input) {
   if (input.touch) {
     pitch = std::max(pitch, input.finger);
   }
+  const float note = kNoteHeight * input.text;
+  const float over = kNoteGap * input.text;
+  const int notes = std::min(
+      input.notes,
+      static_cast<int>(std::floor((kNoteShare * area.height() - over) / note)));
+  if (notes > 0) {
+    area.bottom += over + static_cast<float>(notes) * note;
+  }
   pitch = std::min(pitch, area.height());
   out.lines = rows_in(area, pitch, input.lines, input.first);
   if (input.follow >= 0) {
@@ -118,6 +132,12 @@ OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input) {
       out.lines = rows_in(area, pitch, input.lines, first);
     }
   }
+  const float last =
+      out.lines.cards.empty() ? area.top : out.lines.cards.back().bottom;
+  for (int i = 0; i < notes; ++i) {
+    const float at = last - over - static_cast<float>(i) * note;
+    out.notes.push_back({area.left, at - note, area.right, at});
+  }
   const float middle = 0.5F * (area.left + area.right);
   const float half = 0.5F * input.text;
   out.more_above = {middle - input.text, area.top, middle + input.text,
@@ -125,6 +145,11 @@ OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input) {
   const float end = area.top - static_cast<float>(out.lines.rows) * pitch;
   out.more_below = {middle - input.text, end - half, middle + input.text, end};
   return out;
+}
+
+SceneBox options_row_plate(const SceneBox &row, float text) {
+  const float half = 0.5F * kPlateGap * text;
+  return {row.left, row.bottom + half, row.right, row.top - half};
 }
 
 OptionsRowParts options_row_parts(const SceneBox &row, float text) {

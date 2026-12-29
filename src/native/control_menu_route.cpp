@@ -20,8 +20,10 @@
 #include "win32_pointer.h"
 #include "x86rt_native.h"
 
+#include <array>
 #include <cctype>
 #include <cstdio>
+#include <string_view>
 #include <vector>
 
 namespace x2::control {
@@ -715,11 +717,18 @@ void post_menu_body(void *context) {
 
 } // namespace
 
+/* The directions, which no line of text names. */
+constexpr std::array<std::pair<std::string_view, native::MenuAction>, 4> kMoves{
+    {{"up", native::MenuAction::up},
+     {"down", native::MenuAction::down},
+     {"left", native::MenuAction::left},
+     {"right", native::MenuAction::right}}};
+
 void menu_action_route(x2::native::Socket fd, const char *query) {
   char name[32] = "";
   if (control_query_arg(query, "name", name, sizeof name) == 0) {
     control_reply_text(fd, 400, "Bad Request",
-                       "GET /menu/action?name=<ok|back|accept|...>\n");
+                       "GET /menu/action?name=<ok|back|accept|up|down|...>\n");
     return;
   }
   std::string token = "$MENU_";
@@ -727,7 +736,12 @@ void menu_action_route(x2::native::Socket fd, const char *query) {
     token.push_back(
         static_cast<char>(std::toupper(static_cast<unsigned char>(*at))));
   }
-  const auto action = native::menu_token_action(token);
+  auto action = native::menu_token_action(token);
+  for (const auto &[word, move] : kMoves) {
+    if (word == name) {
+      action = move;
+    }
+  }
   if (!action) {
     control_reply_text(fd, 400, "Bad Request", "%s names no menu action\n",
                        token.c_str());

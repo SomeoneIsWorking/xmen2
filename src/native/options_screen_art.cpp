@@ -4,11 +4,14 @@ namespace x2::native {
 namespace {
 
 constexpr std::string_view kPanel = "ui/models/m_review_panel";
+/* Dark, with an edge of gold and steel ends. */
+constexpr std::string_view kPlate = "ui/models/m_pda_players_panel";
 constexpr std::string_view kSelection = "ui/models/m_review_list_selection";
 constexpr std::string_view kArrow = "ui/models/m_review_list_arrow";
 constexpr std::string_view kHinge = "ui/models/m_team_side_hinge";
-constexpr std::array<std::string_view, 10> kModels{
+constexpr std::array<std::string_view, 11> kModels{
     kPanel,
+    kPlate,
     kSelection,
     kArrow,
     kHinge,
@@ -25,6 +28,7 @@ constexpr float kPanelDepth = 30.0F;
 constexpr float kHingeDepth = 20.0F;
 constexpr float kCardDepth = 5.0F;
 constexpr float kSelectionDepth = 4.0F;
+constexpr float kPlateDepth = 6.0F;
 /* Art is shown at the end of its play-in. */
 constexpr float kSettled = 0.999F;
 /* The hinges' places down the panel's sides, and how much of their width
@@ -52,6 +56,9 @@ std::vector<OptionsScreenArt::Model *> OptionsScreenArt::models() {
   for (Model &hinge : hinges_) {
     out.push_back(&hinge);
   }
+  for (Model &plate : plates_) {
+    out.push_back(&plate);
+  }
   return out;
 }
 
@@ -77,6 +84,7 @@ void OptionsScreenArt::release(guest::GuestCall &call) {
     menu_scene::release(call, model->entity);
     *model = {};
   }
+  plates_.clear();
   for (OptionCard &card : cards_) {
     card.release(call);
   }
@@ -142,7 +150,8 @@ void OptionsScreenArt::show(guest::GuestCall &call,
                             menu_scene::Vectors &vectors,
                             const input::OptionsScreenLayout &layout,
                             float depth, int lit,
-                            const input::SceneBox &selected, float open) {
+                            const std::vector<input::SceneBox> &plates,
+                            int selected, float open) {
   hide(call);
   input::SceneBox panel = layout.panel;
   panel.right = panel.left + open * panel.width();
@@ -165,10 +174,15 @@ void OptionsScreenArt::show(guest::GuestCall &call,
   if (open < 1.0F) {
     return;
   }
-  if (selected.width() > 0.0F) {
-    menu_scene::stretch(call, vectors, selection_.entity, selection_.art,
-                        selected, depth + kSelectionDepth);
-    attach(call, selection_);
+  while (plates_.size() < plates.size()) {
+    plates_.push_back(model(call, vectors, kPlate));
+  }
+  for (std::size_t i = 0; i < plates.size(); ++i) {
+    const bool lit_row = static_cast<int>(i) == selected;
+    Model &plate = lit_row ? selection_ : plates_[i];
+    menu_scene::stretch(call, vectors, plate.entity, plate.art, plates[i],
+                        depth + (lit_row ? kSelectionDepth : kPlateDepth));
+    attach(call, plate);
   }
   if (layout.lines.more_above) {
     arrow(call, vectors, above_, layout.more_above, depth, false);

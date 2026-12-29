@@ -1,5 +1,7 @@
 #include "load_screen.h"
 
+#include "mod_session.hpp"
+
 #include "gpu_device.h"
 #include "host_files.h"
 #include "load_progress.h"
@@ -52,6 +54,7 @@ void load_screen_frame_presented(void) {
 }
 
 void load_screen_level_begin(const char *map) {
+  x2::mods::mods_level_loads();
   host_files_load_begin(map);
   progress.begin(LoadProgress::Kind::Level, now());
 }

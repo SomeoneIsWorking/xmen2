@@ -1,9 +1,11 @@
 #include "save_trace_runtime.h"
 #include "../config/environment.h"
+#include "boot_player_selection.h"
 #include "x2_log.h"
 
 #include "autosave_runtime.h"
 #include "load_game_menu_runtime.h"
+#include "mod_heroes.hpp"
 #include "save_trace.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -112,6 +114,7 @@ void x2_trace_0046e2b0(CPU *C) {
            stack_arg(C, 1u));
   x2::save::save_trace_mark(&g_trace, x2::save::SAVE_TRACE_LOAD_0046E2B0,
                             x2::save::SAVE_TRACE_ANSWER_UNKNOWN, label);
+  x2::mods::reset_for_load(C);
   x86_guest_body(C, "XMen2.exe", 0x0046e2b0u);
 }
 
@@ -119,6 +122,7 @@ void x2_trace_0049f140(CPU *C) {
   mark_with_u32(x2::save::SAVE_TRACE_LOAD_0049F140,
                 x2::save::SAVE_TRACE_ANSWER_UNKNOWN, "state",
                 RD32(X2_SAVE_MANAGER + X2_MANAGER_STATE));
+  x2::native::load_player_select(C);
   x86_guest_body(C, "XMen2.exe", 0x0049f140u);
 }
 

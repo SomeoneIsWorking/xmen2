@@ -64,6 +64,7 @@ States: `verified` means the stated outcome was observed with durable evidence;
 | S030 | Brightness slider in Options > Video | verified | S003, S008 | G002 |
 | S031 | Skip for ordinary conversations, up to the player's next choice | verified | S002, S008 | G002 |
 | S032 | "Loading" and a bar while the game starts and loads a level | verified | S002, S003 | G002 |
+| S033 | Mods for the 2005 game added from Options > Mods, heroes included (plan 272) | partial | S003, S008 | G002 |
 
 ## State details and evidence
 
@@ -550,7 +551,7 @@ A second player on one machine joins with Start and drives their own hero (a
 virtual pad beside the keyboard in `act2/jungle/jungle1`, 2026-12-22). Start on
 a controller nobody plays with asks whether it goes on as player 1 or joins,
 and Options, Controls, Devices moves each device to a player during play
-([plan 266](plans/0266-which-device-plays-for-whom.md), `live_case.py devices`).
+([plan 266](plans/0266-which-device-plays-for-whom.md)).
 
 Observed subset: keyboard and synthetic SDL3 pads enumerate through the game's
 DirectInput 7/8 paths; axes, buttons, triggers, assignments, Start/Pause joins,
@@ -564,14 +565,11 @@ through an ordered Win32 message queue into the retained Alchemy WndProc,
 mapping physical coordinates through inverse aspect fit to the active logical
 backbuffer and giving focused retail content one game-drawn cursor. Pure tests
 pin the message, mapping, button, coalescing, and cursor-visibility contracts.
-The visible `mouse-click` case also drives a physical window click through
-X11/SDL and the retained WndProc, opening the difficulty dialog.
 Escape is Pause and Back at once on the retail keyboard, which left it dead on
 a focused row of the world map and the codex; a native fallback to Back when
 the menu's Start does nothing (`menu_start_override.cpp`) is a deliberate delta
-from retail. `tools/live_case.py extract-keyboard-back` uses an extraction pad
-through the real Use and Xtract choice, presses Escape on the world map and
-walks the party afterwards, 10 of 10 on 2026-10-07. The world map's footer
+from retail. On 2026-10-07 the world map opened from an extraction pad closed with Escape
+and the party walked on. The world map's footer
 shows one Back and go: retail draws a second Back (`desctext2`), which the
 port hides (`world_map_footer_override.cpp`), also a deliberate delta.
 
@@ -608,8 +606,7 @@ game's input held neutral; Escape cancels, Left restores, Delete unbinds a
 key. A player's buttons reach the fighting sets and not the menus: with Jump on
 LB in `act2/jungle/jungle1` LB lifts the hero and Y does not. The game's own
 settings are saved as they change and Back keeps them. Shown by keyboard,
-mouse, virtual controller and touch (`tools/live_case.py options-pages`,
-`options-rows`, `touch-menu`). The
+mouse, virtual controller and touch. The
 RmlUi settings overlay, F2, the pause menu's Port Settings row and the touch
 gear are deleted. Pure tests cover ownership, migration, source switching,
 reconnect, and slot reuse. Resolution
@@ -1070,7 +1067,7 @@ so a contact with no drawn control under it is now that pointer at its own
 position — the route the portrait tap already used. `x2::input::PointerOwner`
 is retail's one-button rule, shared by both rather than copied.
 
-Measured by `tools/live_case.py menu-touch`, 9 of 9 on 2026-10-06: a tap
+Measured on 2026-10-06: a tap
 ended the first intro movie 6.5s in having been made at 6.0s, where the
 untouched movie runs 10.0s; the census counted the intro tap as the retail
 pointer and 0 dropped. A skipped movie
@@ -2327,8 +2324,7 @@ Observed on genosha1 with the real binary (`tools/live_case.py extraction-off`, 
 `extraction-paid`, judged from `GET /party`): with `off` a fallen hero stays down and nothing is
 offered; with `free` heroes 250 beside the pad restore nothing, a party teleported onto the pad with a hero fallen is restored once with
 no command, nothing happens while it stays or after it leaves, and it is restored again on
-re-entry, and a fallen hero benched by a choose-team load stands on the bench after the pad
-(`extraction-free-bench`); with `paid` the prompt shows the summed cost, a request with no money refuses visibly
+re-entry, and a fallen hero benched by a choose-team load stands on the bench after the pad; with `paid` the prompt shows the summed cost, a request with no money refuses visibly
 and takes nothing, and F3, the controller's LB and a touch tap each deduct exactly the offered
 total (200 per level-1 hero) and revive. Unit tests: `test_settings` (round trip, unknown value
 refused), `test_extraction_revive` (cost floor and summation, refusal on short money, prompt
@@ -2343,8 +2339,7 @@ asks (it decides whether a revive keeps its fraction) is not decoded.
 Touch menus drawn with the game's own panels, fonts, colours and focus art from the install,
 laid out for fingers (G008). The menus `tools/scan.py` opens are native on touch, the online
 lobby's included: the game draws them, nothing covers them, their rows
-and footers are finger targets and a tap is their own pointer (`touch-menu`, `touch-lobby-host`
-and the other `touch-*` cases). The RmlUi touch menu and the menu pad
+and footers are finger targets and a tap is their own pointer. The RmlUi touch menu and the menu pad
 are deleted ([#199](issues/0199-native-touch-menus.md)). `tools/scan.py` reports no gap. The join room, which closes without a session,
 was tapped in a two-game session on 2026-11-12 (two network namespaces joined
 by friend code): Leave Room returned the joiner to the join options and the
@@ -2396,21 +2391,21 @@ Gaps:
 ### S028 — the desktop packages update themselves: partial
 
 Plan [#246](plans/0246-the-port-updates-itself.md). Options' Updates page and the main menu's line read the shared
-`self-update` module; a new version is installed from the main menu only. Shown by `tools/live_case.py updates-page`
-and `tools/update_check.py linux|windows`; v0.5.12 replaced itself with v0.5.13 from the public page on Linux and,
+`self-update` module; a new version is installed from the main menu only. Shown by
+`tools/update_check.py linux|windows`; v0.5.12 replaced itself with v0.5.13 from the public page on Linux and,
 under Wine, on Windows. Gap: the macOS package's update is not shown.
 
 ### S029 — anti-aliasing: verified
 
 Plan [#253](plans/0253-anti-aliasing.md). Options > Video offers what the graphics card has of 2x, 4x and 8x, off by
 default; the retail FSAA choice is not offered. Smooth Textures (plan
-[#260](plans/0260-smoother-edges-than-8x-anti-aliasing.md)) extends it to what is painted in textures. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on
+[#260](plans/0260-smoother-edges-than-8x-anti-aliasing.md)) extends it to what is painted in textures. Shown by `--vk-selftest` and on the Options page on
 Linux.
 
 ### S030 — brightness: verified
 
 Plan [#254](plans/0254-brightness.md). Options > Video > Brightness makes the picture darker or lighter; the middle is the
-game's own. Shown by `--vk-selftest` and `tools/live_case.py options-rows` on Linux.
+game's own. Shown by `--vk-selftest` and on the Options page on Linux.
 
 ### S031 — conversation skip: verified
 

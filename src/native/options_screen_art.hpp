@@ -24,12 +24,13 @@ public:
   void load(guest::GuestCall &call, menu_scene::Vectors &vectors, int topics);
   void release(guest::GuestCall &call);
 
-  /* The screen as laid out, behind text at `depth`: the topic `lit`, the row
-     box `selected` (an empty box selects none), the panel `open` of the way out
-     from its left end, 0 to 1. */
+  /* The screen as laid out, behind text at `depth`: the topic `lit`, the plate
+     of each shown row, the one at `selected` lit (-1 for none), the panel
+     `open` of the way out from its left end, 0 to 1. */
   void show(guest::GuestCall &call, menu_scene::Vectors &vectors,
             const input::OptionsScreenLayout &layout, float depth, int lit,
-            const input::SceneBox &selected, float open);
+            const std::vector<input::SceneBox> &plates, int selected,
+            float open);
   void hide(guest::GuestCall &call);
 
 private:
@@ -56,6 +57,8 @@ private:
   Model above_;
   Model below_;
   std::array<Model, 2> hinges_;
+  /* As many as the most rows shown so far. */
+  std::vector<Model> plates_;
   std::vector<OptionCard> cards_;
 };
 

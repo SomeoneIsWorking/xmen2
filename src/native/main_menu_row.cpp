@@ -10,6 +10,7 @@
 #include "menu_item_memory.hpp"
 #include "menu_scene.hpp"
 #include "menu_text.hpp"
+#include "mod_session.hpp"
 #include "option_card.hpp"
 #include "retail_menu_model.hpp"
 #include "x86rt_native.h"
@@ -161,6 +162,7 @@ private:
   /* Beside Options (`row`), where the new version is. */
   void draw_news(x2::guest::GuestCall &call, menu_scene::Vectors &vectors,
                  const SceneBox &row, float left, float pitch) const {
+    x2::mods::mods_let_it_start();
     const std::string news = x2::native::game_update_news();
     if (news.empty()) {
       return;

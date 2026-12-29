@@ -20,23 +20,35 @@ enum {
   LOCAL_PLAYER_COUNT = 4u
 };
 
+/* CPadManager, or 0. */
+uint32_t pad_manager(const CPU *source) {
+  const uint32_t base = x2::native::guest_exe_base();
+  if (base == 0u) {
+    return 0u;
+  }
+  CPU call = *source;
+  x86_guest_call_args(&call, base + PAD_MANAGER_RVA, 0u);
+  return call.reg[kX86pEax];
+}
+
 } // namespace
+
+void load_player_select(CPU *source) {
+  const uint32_t manager = pad_manager(source);
+  if (manager != 0u &&
+      RD32(manager + PAD_CURRENT_PLAYER) >= LOCAL_PLAYER_COUNT) {
+    boot_player_select_primary(source, 0u);
+  }
+}
 
 int boot_player_select_primary(CPU *source, unsigned primary_player) {
   CPU call;
-  uint32_t base;
   uint32_t manager;
   uint32_t setter;
 
   if (!source || primary_player >= LOCAL_PLAYER_COUNT)
     return 0;
-  base = x2::native::guest_exe_base();
-  if (!base)
-    return 0;
-
-  call = *source;
-  x86_guest_call_args(&call, base + PAD_MANAGER_RVA, 0u);
-  manager = call.reg[kX86pEax];
+  manager = pad_manager(source);
   if (!manager ||
       !guest_memory_try_read32(RD32(manager) + PAD_SET_CURRENT_PLAYER,
                                &setter) ||

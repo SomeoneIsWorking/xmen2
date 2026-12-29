@@ -1151,7 +1151,7 @@ void imp_KERNEL32_CloseHandle(CPU *C) {
 void imp_KERNEL32_GetFileAttributesA(CPU *C) {
   struct stat st;
   const char *g = ACS(0);
-  const char *p = win_path(g);
+  const char *p = k32_open_path(g, 0);
   if (x2::native::host_stat(p, &st) != 0) {
     k32_file_trace("GetFileAttributes", g, p, "does not exist");
     g_last_error = ERROR_FILE_NOT_FOUND;
