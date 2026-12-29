@@ -1,0 +1,6 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12040c"/><stop offset=".5" stop-color="#5a0d13"/><stop offset=".78" stop-color="#c23d18"/><stop offset=".86" stop-color="#f29a3c"/></linearGradient>
+<radialGradient id="u" cx="430" cy="840" r="620" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".9"/><stop offset=".35" stop-color="#ff9a3c" stop-opacity=".45"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" x1="0" x2="1"><stop offset=".5" stop-color="#34183a"/><stop offset=".5" stop-color="#14081a"/></linearGradient>
+<linearGradient id="d" x1="0" x2="1"><stop offset=".3" stop-color="#0b0409" stop-opacity="0"/><stop offset=".62" stop-color="#0b0409" stop-opacity=".88"/><stop offset="1" stop-color="#0b0409" stop-opacity=".95"/></linearGradient></defs>
+<rect width="1600" height="1000" fill="url(#s)"/><rect width="1600" height="1000" fill="url(#u)"/><path d="M430 300L960 860H-100z" fill="url(#p)"/><path d="M430 300L960 860" stroke="#ffb35a" stroke-opacity=".6" stroke-width="4"/><path d="M0 850Q600 815 1600 850V1000H0z" fill="#160810"/></svg>

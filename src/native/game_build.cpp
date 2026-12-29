@@ -103,10 +103,9 @@ std::string game_build_refusal(const char *path) {
     return {};
   std::array<char, 16> crc{};
   std::snprintf(crc.data(), crc.size(), "%08X", file_crc32(file.get()));
-  return std::string{"This XMen2.exe is a different version of the game "
-                     "(CRC32 "} +
-         crc.data() + "), which cannot run here. The one needed is:" +
-         X2_ACCEPTED_GAME_FILES;
+  return std::string{"This XMen2.exe is a different version of the game, which "
+                     "cannot run here.\nYours: CRC32 "} +
+         crc.data() + "\nThe one needed:" + X2_ACCEPTED_GAME_FILES;
 }
 
 } // namespace x2::native

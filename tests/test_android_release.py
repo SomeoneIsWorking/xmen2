@@ -131,7 +131,7 @@ def main() -> int:
         encoding="utf-8"
     )
     setup = (
-        ROOT / "android/app/src/main/java/com/someoneisworking/xmen2/XMen2SetupActivity.java"
+        ROOT / "android/app/src/main/java/com/someoneisworking/xmen2/XMen2InstallSetup.java"
     ).read_text(encoding="utf-8")
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     native_main = (ROOT / "src/native/x2native.cpp").read_text(encoding="utf-8")
@@ -139,23 +139,11 @@ def main() -> int:
     # bounded OBB staging, cancellation, and publication of the validated game into the
     # player's shared-storage folder, which survives an uninstall. No port code may
     # reconstruct a provider filesystem path or request broad all-files access.
-    assert "AndroidDocumentImport" in setup
-    assert "savePickerState()" in setup
-    assert "restorePickerState(" in setup
-    assert "AndroidImportProgress" in setup
-    assert "discardValidatedDocument" in setup
-    assert "discardRejectedImport" in setup
-    assert "pickDocument" in setup
     assert "AndroidDocumentTree.accept(" in setup
     assert "AndroidDocumentTree.remembered(" in setup
-    assert "Use existing install folder" in setup
-    assert "folder.publish(" in setup
-    assert "promoteValidated" not in setup
-    assert "nativeValidateInstall" in setup
     # Diagnostic switches are exposed only by a debug build.
-    assert "BuildConfig.DEBUG" in setup
+    assert "BuildConfig.DEBUG" in activity
     bridge = (ROOT / "src/native/android_bridge.cpp").read_text(encoding="utf-8")
-    assert "nativeMountInstallFolder" in setup and "nativeMountInstallFolder" in bridge
     # The host-backtrace half of a fault report has its own owner; the check
     # follows the code rather than the file it used to live in.
     fault_report = (ROOT / "src/native/fault_report.cpp").read_text(encoding="utf-8")
@@ -171,6 +159,8 @@ def main() -> int:
     assert "funopen(&g_capture" in draw_trace
     assert "capture_close(g_frame_dump.capture" in draw_trace
     assert "MANAGE_EXTERNAL_STORAGE" not in manifest
+    # Shortcuts and `am start` commands made before the setup screen was native.
+    assert 'android:name=".XMen2SetupActivity"' in manifest
     assert not (
         ROOT / "android/app/src/main/java/com/someoneisworking/xmen2/InstallLocation.java"
     ).exists()
@@ -193,7 +183,6 @@ def main() -> int:
     assert 'SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0")' in sdl_setup
     assert "if (!x2::native::sdl_host_setup(options.window))" in native_main
     assert "debug.boot_map" in activity
-    assert "XMen2GameActivity.BOOT_MAP" in setup
     assert "act1/deadzone/deadzone1" in (ROOT / "docs/android-release.md").read_text(
         encoding="utf-8"
     )
@@ -202,7 +191,7 @@ def main() -> int:
         "/storage",
         "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
     ):
-        assert unsafe not in setup, f"{unsafe} would bypass the scoped picker"
+        assert unsafe not in setup + activity, f"{unsafe} would bypass the scoped picker"
 
     # The common Android prefix owns FFmpeg's source/archive mechanics as well
     # as SDL. X-Men only resolves and consumes that one shared build contract.
@@ -228,10 +217,6 @@ def main() -> int:
     assert not (ROOT / "tools/build_android_deps.py").exists()
     assert "extends AndroidActivity" in activity
     assert "WindowInsetsController" not in activity
-    assert '"Choose ZIP"' in setup
-    assert "they survive reinstalling the app" in setup
-    assert "importStorageRoot" in setup
-    assert "importTotalBytes" in setup
     debug_install = (
         ROOT / "android/app/src/main/java/com/someoneisworking/xmen2/XMen2DebugInstall.java"
     ).read_text(encoding="utf-8")

@@ -1,21 +1,16 @@
 #include "android_bridge.h"
 #include "../config/environment.h"
-#include "android_document_tree.h"
 #include "d3d8_device.h"
 #include "d3d8_drawcall.h"
 #include "gpu_draw.h"
 #include "gpu_draw_trace.h"
-#include "handed_game.hpp"
-#include "install_picker.h"
 
 #include <array>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <memory>
 #include <string>
 #include <thread>
-#include <utility>
 
 #if defined(__ANDROID__)
 #include <jni.h>
@@ -29,7 +24,7 @@
 
 namespace {
 
-char install_source[4096];
+constexpr std::size_t kPathCapacity = 4096;
 
 bool copy_string(char *destination, size_t capacity, const char *source) {
   if (capacity == 0)
@@ -114,15 +109,12 @@ bool configure_draw_dump(jboolean enabled) {
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeConfigureStorage(
-    JNIEnv *environment, jclass, jstring data_directory, jstring source,
-    jstring save_directory, jboolean trace_files, jboolean trace_performance,
-    jboolean trace_draw_dump, jstring boot_map) {
-  char source_path[sizeof install_source];
-  char saves[sizeof install_source];
+Java_com_someoneisworking_xmen2_XMen2GameActivity_nativeConfigure(
+    JNIEnv *environment, jclass, jstring data_directory, jboolean trace_files,
+    jboolean trace_performance, jboolean trace_draw_dump, jstring boot_map) {
+  char data_path[kPathCapacity];
   char requested_boot_map[129];
-  if (!read_string(environment, data_directory, source_path,
-                   sizeof source_path) ||
+  if (!read_string(environment, data_directory, data_path, sizeof data_path) ||
       !configure_performance_trace(trace_performance) ||
       !configure_draw_dump(trace_draw_dump))
     return JNI_FALSE;
@@ -130,20 +122,10 @@ Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeConfigureStorage(
                    sizeof requested_boot_map) ||
       (requested_boot_map[0] && !valid_boot_map(requested_boot_map)))
     return JNI_FALSE;
-  if (!lucent_platform_set_user_data_directory(source_path))
+  /* It keeps diagnostics and runtime state; saves and settings follow the
+   * player's install folder (install_screen_android.cpp). */
+  if (!lucent_platform_set_user_data_directory(data_path))
     return JNI_FALSE;
-  if (!read_string(environment, source, install_source, sizeof install_source))
-    return JNI_FALSE;
-  /* Saves and settings follow the player's install folder; the private root
-   * keeps diagnostics, UI resources and runtime state. */
-  if (!read_string(environment, save_directory, saves, sizeof saves))
-    return JNI_FALSE;
-  if (saves[0]) {
-    if (config_override_set(x2::config::ConfigOverride::SaveDir, saves, 1) != 0)
-      return JNI_FALSE;
-  } else {
-    config_override_unset(x2::config::ConfigOverride::SaveDir);
-  }
   if (trace_files == JNI_TRUE) {
     if (config_override_set(x2::config::ConfigOverride::Files, "1", 1) != 0)
       return JNI_FALSE;
@@ -162,65 +144,6 @@ Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeConfigureStorage(
    * X2_VIRTUAL_PAD here was the only reason Android's touch worked and no
    * other platform's did. */
   return JNI_TRUE;
-}
-
-/* The validated install directory, or null when the selection is refused. */
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeValidateInstall(
-    JNIEnv *environment, jclass, jstring source, jstring archive_destination,
-    jobjectArray refusal) {
-  char source_path[sizeof install_source];
-  char destination[sizeof install_source];
-  char directory[sizeof install_source];
-  char reason[512];
-  if (!read_string(environment, source, source_path, sizeof source_path) ||
-      !read_string(environment, archive_destination, destination,
-                   sizeof destination))
-    return nullptr;
-  if (!x2::native::install_picker_resolve_selection(
-          source_path, destination[0] ? destination : nullptr, directory,
-          sizeof directory, reason, sizeof reason)) {
-    __android_log_print(ANDROID_LOG_WARN, "XMen2", "install rejected: %s",
-                        reason);
-    environment->SetObjectArrayElement(refusal, 0,
-                                       environment->NewStringUTF(reason));
-    return nullptr;
-  }
-  return environment->NewStringUTF(directory);
-}
-
-/* The game a computer left in the app's own folder `external`, as {directory,
- * saves, refusal}; directory is empty when there is none to play. */
-extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeHandedGame(
-    JNIEnv *environment, jclass, jstring external) {
-  char folder[sizeof install_source];
-  if (!read_string(environment, external, folder, sizeof folder))
-    return nullptr;
-  const x2::native::HandedGame game = x2::native::handed_game(folder);
-  __android_log_print(ANDROID_LOG_INFO, "XMen2", "handed game: \"%s\" %s",
-                      game.directory.c_str(), game.refusal.c_str());
-  jobjectArray answer = environment->NewObjectArray(
-      3, environment->FindClass("java/lang/String"), nullptr);
-  const std::array<const std::string *, 3> parts = {&game.directory,
-                                                    &game.saves, &game.refusal};
-  for (jsize i = 0; i < 3; ++i)
-    environment->SetObjectArrayElement(
-        answer, i, environment->NewStringUTF(parts[(size_t)i]->c_str()));
-  return answer;
-}
-
-/* Mounts the player's install folder and returns the path it appears at. */
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_someoneisworking_xmen2_XMen2SetupActivity_nativeMountInstallFolder(
-    JNIEnv *environment, jclass, jobject tree) {
-  std::unique_ptr<x2::native::HostFileTree> backend =
-      x2::native::android_document_tree_backend(environment, tree);
-  if (!backend)
-    return nullptr;
-  x2::native::host_files_mount(x2::native::kAndroidDocumentTreeRoot,
-                               std::move(backend));
-  return environment->NewStringUTF(x2::native::kAndroidDocumentTreeRoot);
 }
 
 namespace {
@@ -287,17 +210,11 @@ void android_log_stdio() {
   routed = true;
 }
 
-const char *android_install_source() {
-  return install_source[0] ? install_source : nullptr;
-}
-
 } // namespace x2::native
 
 #else
 
 namespace x2::native {
-
-const char *android_install_source() { return nullptr; }
 
 void android_log_stdio() {}
 

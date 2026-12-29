@@ -137,7 +137,8 @@ int directory_from_folder(const char *folder, char *directory,
 int directory_from_selection(const char *selection, char *directory,
                              unsigned capacity, char *reason,
                              size_t reason_capacity,
-                             const char *archive_destination = nullptr) {
+                             const char *archive_destination,
+                             const InstallArchiveProgress &progress) {
   if (!selection || !*selection) {
     snprintf(reason, reason_capacity, "No XMen2.exe or ZIP was selected.");
     return 0;
@@ -163,10 +164,10 @@ int directory_from_selection(const char *selection, char *directory,
   const int extracted = archive_destination
                             ? x2::native::install_archive_prepare_to(
                                   selection, archive_destination, executable,
-                                  sizeof executable, reason, reason_capacity)
+                                  sizeof executable, reason, reason_capacity, progress)
                             : x2::native::install_archive_prepare(
                                   selection, executable, sizeof executable,
-                                  reason, reason_capacity);
+                                  reason, reason_capacity, progress);
   if (!extracted || !install_picker_directory_from_executable(
                         executable, directory, capacity)) {
     if (!reason[0])
@@ -182,13 +183,14 @@ int directory_from_selection(const char *selection, char *directory,
 int install_picker_resolve_selection(const char *selection,
                                      const char *archive_destination,
                                      char *directory, unsigned capacity,
-                                     char *reason, unsigned reason_capacity) {
+                                     char *reason, unsigned reason_capacity,
+                                     const InstallArchiveProgress &progress) {
   if (!directory || capacity < 2 || !reason || reason_capacity < 2)
     return 0;
   directory[0] = 0;
   reason[0] = 0;
   return directory_from_selection(selection, directory, capacity, reason,
-                                  reason_capacity, archive_destination);
+                                  reason_capacity, archive_destination, progress);
 }
 
 int install_picker_saved_directory(char *directory, unsigned capacity) {

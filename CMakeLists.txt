@@ -355,6 +355,18 @@ target_include_directories(test_install_archive PRIVATE src/native src/config
 target_link_libraries(test_install_archive PRIVATE lucent::lucent lucent::zip)
 add_test(NAME install_archive COMMAND test_install_archive)
 
+add_executable(test_install_steps tests/test_install_steps.cpp
+               src/native/install_steps.cpp src/native/install_judging.cpp
+               src/native/install_picker.cpp src/native/install_archive.cpp
+               src/native/install_validation.cpp src/native/pe_header.cpp
+               src/native/game_build.cpp tests/install_fixture_pages.cpp
+               src/config/config_directory.cpp)
+target_include_directories(test_install_steps PRIVATE src/native src/config
+                           ${CMAKE_BINARY_DIR})
+target_link_libraries(test_install_steps PRIVATE lucent::lucent lucent::zip
+                                                 Threads::Threads)
+add_test(NAME install_steps COMMAND test_install_steps)
+
 # The web entry point's launch routing, unit-tested natively: the shared
 # owner is pure argv, so the falsifier needs no browser (issue #151).
 add_executable(test_web_request tests/test_web_request.cpp src/web/web_request.cpp)
@@ -2051,6 +2063,11 @@ set(X2_UI_FILES
     "${CMAKE_SOURCE_DIR}/assets/ui/touch_smash.svg"
     "${CMAKE_SOURCE_DIR}/assets/ui/touch_use.svg"
     "${CMAKE_SOURCE_DIR}/assets/ui/touch_jump.svg")
+if(NOT EMSCRIPTEN)
+    # The setup screen's picture and emblem, drawn from the .svg beside each.
+    list(APPEND X2_UI_FILES "${CMAKE_SOURCE_DIR}/assets/ui/setup_scene.png"
+                "${CMAKE_SOURCE_DIR}/assets/ui/setup_emblem.png")
+endif()
 add_custom_command(
     OUTPUT "${CMAKE_BINARY_DIR}/ui_resources/ui_resources_data.cpp"
     COMMAND ${Python3_EXECUTABLE}
@@ -2114,9 +2131,9 @@ add_subdirectory("${X2_BUG_REPORT_DIR}" "${CMAKE_BINARY_DIR}/bug-report"
                  EXCLUDE_FROM_ALL)
 set_target_properties(bug_report PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# The desktop first-run screen. CONSUMED, never vendored: shared/setup-ui owns
-# its look and layout, and reuses this build's RmlUi target.
-if(NOT ANDROID AND NOT EMSCRIPTEN)
+# The first-run screen. CONSUMED, never vendored: shared/setup-ui owns its
+# layout, and reuses this build's RmlUi target.
+if(NOT EMSCRIPTEN)
     execute_process(
         COMMAND ${Python3_EXECUTABLE} -c
                 "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
@@ -2131,6 +2148,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
     add_subdirectory("${X2_SETUP_UI_DIR}" "${CMAKE_BINARY_DIR}/setup-ui"
                      EXCLUDE_FROM_ALL)
+    set_target_properties(setup_ui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
 
 include(cmake/Shaders.cmake)
@@ -2896,8 +2914,13 @@ endif()
 target_link_libraries(x2native PRIVATE Freetype::Freetype)
 target_link_libraries(x2native PRIVATE x86port_runtime)
 target_link_libraries(x2native PRIVATE alchemy::input)
-if(NOT ANDROID AND NOT EMSCRIPTEN)
+if(NOT EMSCRIPTEN)
+    target_sources(x2native PRIVATE src/native/install_look.cpp
+                                    src/native/install_judging.cpp)
     target_link_libraries(x2native PRIVATE setup_ui::setup_ui)
+    if(NOT ANDROID)
+        target_sources(x2native PRIVATE src/native/install_screen.cpp)
+    endif()
 endif()
 
 # Native overrides are declared in C where they belong. Every direct or
@@ -2917,7 +2940,10 @@ if(EMSCRIPTEN)
 endif()
 if(ANDROID)
     set_target_properties(x2native PROPERTIES OUTPUT_NAME main)
-    target_sources(x2native PRIVATE src/native/handed_game.cpp)
+    target_sources(x2native PRIVATE src/native/handed_game.cpp
+                                    src/native/install_steps.cpp
+                                    src/native/install_device_android.cpp
+                                    src/native/install_screen_android.cpp)
     target_include_directories(x2native PRIVATE
         "${X2_ANDROID_PORT_DIR}/android_port/native")
     target_link_options(x2native PRIVATE "-Wl,-Bsymbolic-functions")

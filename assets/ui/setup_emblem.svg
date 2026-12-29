@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">X-Men Legends II</title>
+  <desc id="desc">A steel X and II glowing against Apocalypse's pyramid at sunset</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a0610"/>
+      <stop offset="0.45" stop-color="#6e0f14"/>
+      <stop offset="0.72" stop-color="#d9481a"/>
+      <stop offset="0.8" stop-color="#ffb347"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="128" cy="200" r="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ff9a3c" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pyramid" x1="24" y1="0" x2="232" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a1430"/>
+      <stop offset="0.5" stop-color="#3b1d3c"/>
+      <stop offset="0.5" stop-color="#170a1c"/>
+      <stop offset="1" stop-color="#0d0612"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.48" stop-color="#b4c2d8"/>
+      <stop offset="0.52" stop-color="#58688a"/>
+      <stop offset="1" stop-color="#d4deee"/>
+    </linearGradient>
+  </defs><g stroke="#ff5a1f" stroke-linejoin="round" fill="none">
+    <path transform="translate(8 8) scale(0.8)" d="M40 36h56l32 50 32-50h56l-58 84 58 84h-56l-32-50-32 50H40l58-84z" stroke-width="26" stroke-opacity="0.18"/>
+    <path transform="translate(8 8) scale(0.8)" d="M40 36h56l32 50 32-50h56l-58 84 58 84h-56l-32-50-32 50H40l58-84z" stroke-width="16" stroke-opacity="0.3"/>
+    <path d="M151.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z M191.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z" stroke-width="20" stroke-opacity="0.18"/>
+    <path d="M151.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z M191.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z" stroke-width="12" stroke-opacity="0.3"/>
+  </g>
+  <g stroke="#14040a" stroke-linejoin="miter" fill="#14040a">
+    <path transform="translate(8 8) scale(0.8)" d="M40 36h56l32 50 32-50h56l-58 84 58 84h-56l-32-50-32 50H40l58-84z" stroke-width="9"/>
+  </g>
+  <g fill="url(#steel)" stroke="#ffcf7a" stroke-linejoin="miter">
+    <path transform="translate(8 8) scale(0.8)" d="M40 36h56l32 50 32-50h56l-58 84 58 84h-56l-32-50-32 50H40l58-84z" stroke-width="4"/>
+  </g>
+  <path d="M151.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z M191.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z" fill="#14040a" stroke="#14040a" stroke-width="6" stroke-linejoin="miter"/>
+  <path d="M151.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z M191.0 136h30v8h-7.0v60h7.0v8h-30v-8h7.0v-60h-7.0z" fill="url(#steel)" stroke="#ffcf7a" stroke-width="2.5" stroke-linejoin="miter"/>
+  
+</svg>

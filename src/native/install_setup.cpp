@@ -1,28 +1,15 @@
-/* The first-run choice of the player's PC installation. On desktop it is the
- * shared setup-ui screen in its own SDL window: Browse opens the system's file
- * window, or a list on the screen where the system has none, and install_picker
- * judges the executable, folder or ZIP chosen. */
+/* Which PC installation this start plays: the one given, the remembered one,
+ * or the one the player chooses on the first-run screen (install_screen). */
 #include "install_setup.h"
 
 #include "../config/environment.h"
-#include "android_bridge.h"
 #include "install_picker.h"
-#include "install_requirements.h"
+#include "install_screen.hpp"
 #include "x2_log.h"
-
-#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
-#include "../config/config_directory.h"
-#include "../ui/ui_resources.h"
-#include "../ui/window_icon.hpp"
-#include "setup_ui/setup_ui.h"
-#endif
 
 #include <cerrno>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <string>
-#include <vector>
 
 namespace x2::native {
 
@@ -45,25 +32,7 @@ std::string judge(const std::string &selection, std::string &directory) {
   return {};
 }
 
-#if defined(__ANDROID__)
-
-bool ask(std::string &directory) {
-  const char *source = android_install_source();
-  if (!source) {
-    x2_log_error(
-        "install setup: Android setup has not supplied an install source.\n");
-    return false;
-  }
-  const std::string why = judge(source, directory);
-  if (!why.empty()) {
-    x2_log_error("install setup: Android install source rejected: %s\n",
-                 why.c_str());
-    return false;
-  }
-  return true;
-}
-
-#elif defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
 
 bool ask(std::string &directory) {
   (void)directory;
@@ -73,108 +42,9 @@ bool ask(std::string &directory) {
 
 #else
 
-setup_ui::Config screen_config() {
-  setup_ui::Config config;
-  config.title = "X-Men Legends II";
-  config.message = "Choose your PC installation of X-Men Legends II.";
-  config.hint = "XMen2.exe, the folder that holds it, or a ZIP containing "
-                "exactly one XMen2.exe." X2_ACCEPTED_GAME_FILES;
-  config.footer = "Unofficial native port. No game files are included; use "
-                  "your own legally obtained copy.";
-  config.files = {{"install", "", "PC installation"}};
-  config.placement = setup_ui::Placement::Adopt;
-  config.browse_label = "Choose installation";
-  config.accepted_message = "Installation accepted.";
-  return config;
-}
-
-/* The setup screen takes its font as a file and reads it whole when it opens,
- * so the built-in one is on disk only between these two. */
-class SetupFont {
-public:
-  SetupFont() {
-    if (x2::config::config_directory_ensure() != 0) {
-      return;
-    }
-    path_ = std::filesystem::path{x2::config::config_directory()} /
-            "setup-font.ttf";
-    const x2::ui::UiResource font =
-        x2::ui::ui_resource("LatoLatin-Regular.ttf");
-    std::ofstream file{path_, std::ios::binary};
-    file.write(reinterpret_cast<const char *>(font.data),
-               static_cast<std::streamsize>(font.size));
-  }
-  ~SetupFont() {
-    std::error_code ignored;
-    std::filesystem::remove(path_, ignored);
-  }
-  SetupFont(const SetupFont &) = delete;
-  SetupFont &operator=(const SetupFont &) = delete;
-  SetupFont(SetupFont &&) = delete;
-  SetupFont &operator=(SetupFont &&) = delete;
-
-  std::string path() const { return path_.string(); }
-
-private:
-  std::filesystem::path path_;
-};
-
-setup_ui::DialogRequest file_window() {
-  setup_ui::DialogRequest request;
-  request.filters = {{"XMen2.exe or a ZIP of the game", "exe;zip"},
-                     {"All files", "*"}};
-  return request;
-}
-
 bool ask(std::string &directory) {
-  setup_ui::Session session(
-      screen_config(), setup_ui::SessionOptions{},
-      [&directory](const std::vector<setup_ui::StagedFile> &files) {
-        directory.clear();
-        if (files.size() != 1) {
-          return std::string{"Choose one XMen2.exe, folder or ZIP."};
-        }
-        return judge(files.front().path.string(), directory);
-      });
-  const x2::ui::WindowIcon icon;
-  setup_ui::ViewOptions options;
-  options.icon = icon.surface();
-  options.window_title = "X-Men Legends II setup";
-  options.log = [](const std::string &line) {
-    x2_log_info("install setup: %s\n", line.c_str());
-  };
-  const SetupFont font;
-  options.font_path = font.path();
-  setup_ui::View view(session, options);
-  if (!view.open()) {
-    x2_log_error("install setup: the setup screen could not open: %s\n",
-                 view.last_error().c_str());
-    return false;
-  }
-  while (view.running()) {
-    for (const setup_ui::Request &request : view.poll()) {
-      if (request.kind == setup_ui::RequestKind::Browse) {
-        view.choose(file_window(), "Your installation of X-Men Legends II");
-      } else if (request.kind == setup_ui::RequestKind::Cancel) {
-        view.finish();
-      }
-    }
-    if (const auto chosen = view.take_choice(); chosen && !chosen->empty()) {
-      std::string error;
-      session.reset();
-      session.add_selected(*chosen, error);
-    }
-    session.validate_if_ready();
-    if (session.status() == setup_ui::Status::Accepted) {
-      /* One more frame, so the player sees the install accepted. */
-      view.frame();
-      view.close();
-      return true;
-    }
-    view.frame();
-  }
-  view.close();
-  return false;
+  directory = install_screen_ask();
+  return !directory.empty();
 }
 
 #endif
@@ -198,7 +68,8 @@ int install_setup_resolve_env(int appimage_product, const char *install_dir,
                    why.c_str());
       return kInstallRefused;
     }
-  } else if (install_picker_saved_directory(saved, sizeof saved)) {
+  } else if (!kInstallScreenRemembers &&
+             install_picker_saved_directory(saved, sizeof saved)) {
     directory = saved;
   } else if (hidden) {
     x2_log_error("x2native: no PC installation is chosen, and a --no-window "
@@ -207,7 +78,8 @@ int install_setup_resolve_env(int appimage_product, const char *install_dir,
                  "XMen2.exe.\n");
     return kInstallRefused;
   } else if (ask(directory)) {
-    install_picker_remember_directory(directory.c_str());
+    if (!kInstallScreenRemembers)
+      install_picker_remember_directory(directory.c_str());
   } else {
     x2_log_error("x2native: no PC installation was selected; exiting.\n");
     return 1;

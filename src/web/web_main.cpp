@@ -96,7 +96,7 @@ static int run_application(int argc, char **argv) {
       importing
           ? x2::native::install_archive_extract_unpublished(
                 selection, "/opfs/install", executable, sizeof(executable),
-                reason, sizeof(reason), report_unpack_progress, nullptr) &&
+                reason, sizeof(reason), report_unpack_progress) &&
                 x2::native::install_picker_directory_from_executable(
                     executable, directory, sizeof(directory))
           : install_ready() && x2::native::install_picker_resolve_selection(

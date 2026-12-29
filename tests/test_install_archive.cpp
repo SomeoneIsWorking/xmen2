@@ -1,6 +1,5 @@
 #include "install_archive.h"
-#include "install_fixture.hpp"
-#include "install_requirements.h"
+#include "install_zip_fixture.hpp"
 #include "process_environment.h"
 
 #include <cstdlib>
@@ -9,82 +8,11 @@
 #include <iostream>
 #include <string>
 #include <string_view>
-#include <vector>
-
-#include <zlib.h>
 
 namespace {
 
-void u16(std::vector<unsigned char> &bytes, unsigned value) {
-  bytes.push_back(static_cast<unsigned char>(value));
-  bytes.push_back(static_cast<unsigned char>(value >> 8));
-}
-
-void u32(std::vector<unsigned char> &bytes, unsigned value) {
-  u16(bytes, value);
-  u16(bytes, value >> 16);
-}
-
-void entry(std::vector<unsigned char> &archive,
-           std::vector<unsigned char> &central, std::string_view name,
-           std::string_view content) {
-  const unsigned crc =
-      crc32(0, reinterpret_cast<const Bytef *>(content.data()), content.size());
-  const unsigned local_offset = archive.size();
-  u32(archive, 0x04034b50);
-  u16(archive, 20);
-  u16(archive, 0);
-  u16(archive, 0);
-  u16(archive, 0);
-  u16(archive, 0);
-  u32(archive, crc);
-  u32(archive, content.size());
-  u32(archive, content.size());
-  u16(archive, name.size());
-  u16(archive, 0);
-  archive.insert(archive.end(), name.begin(), name.end());
-  archive.insert(archive.end(), content.begin(), content.end());
-
-  u32(central, 0x02014b50);
-  u16(central, 20);
-  u16(central, 20);
-  u16(central, 0);
-  u16(central, 0);
-  u16(central, 0);
-  u16(central, 0);
-  u32(central, crc);
-  u32(central, content.size());
-  u32(central, content.size());
-  u16(central, name.size());
-  u16(central, 0);
-  u16(central, 0);
-  u16(central, 0);
-  u16(central, 0);
-  u32(central, 0);
-  u32(central, local_offset);
-  central.insert(central.end(), name.begin(), name.end());
-}
-
-void write_archive(
-    const std::filesystem::path &path,
-    const std::vector<std::pair<std::string, std::string>> &files) {
-  std::vector<unsigned char> archive;
-  std::vector<unsigned char> central;
-  for (const auto &[name, content] : files)
-    entry(archive, central, name, content);
-  const unsigned central_offset = archive.size();
-  archive.insert(archive.end(), central.begin(), central.end());
-  u32(archive, 0x06054b50);
-  u16(archive, 0);
-  u16(archive, 0);
-  u16(archive, files.size());
-  u16(archive, files.size());
-  u32(archive, central.size());
-  u32(archive, central_offset);
-  u16(archive, 0);
-  std::ofstream output(path, std::ios::binary | std::ios::trunc);
-  output.write(reinterpret_cast<const char *>(archive.data()), archive.size());
-}
+using install_fixture::complete_install;
+using install_fixture::write_archive;
 
 std::string read_file(const std::filesystem::path &path) {
   std::ifstream input(path, std::ios::binary);
@@ -99,24 +27,6 @@ std::string valid_executable(std::string_view marker) {
 bool contains_marker(const std::filesystem::path &path,
                      std::string_view marker) {
   return read_file(path).find(marker) != std::string::npos;
-}
-
-std::vector<std::pair<std::string, std::string>>
-complete_install(std::string_view directory,
-                 std::string_view executable_contents) {
-  std::vector<std::pair<std::string, std::string>> files;
-  for (unsigned i = 0; i < X2_INSTALL_REQUIRED_IMAGE_COUNT; ++i) {
-    const std::string name = x2_install_required_images[i];
-    files.emplace_back(std::string(directory) + "/" + name,
-                       name == "XMen2.exe" ? std::string(executable_contents)
-                                           : "required");
-  }
-  for (unsigned i = 0; i < X2_INSTALL_REQUIRED_CONTENT_COUNT; ++i) {
-    files.emplace_back(std::string(directory) + "/" +
-                           x2_install_required_content[i],
-                       "required content");
-  }
-  return files;
 }
 
 } // namespace
@@ -183,15 +93,14 @@ int main() {
     uint64_t total = 0;
     unsigned calls = 0;
   } progress;
-  const auto on_progress = [](uint64_t done, uint64_t total, void *context) {
-    auto &sample = *static_cast<Progress *>(context);
-    sample.done = done;
-    sample.total = total;
-    sample.calls++;
+  const auto on_progress = [&progress](uint64_t done, uint64_t total) {
+    progress.done = done;
+    progress.total = total;
+    progress.calls++;
   };
   if (!x2::native::install_archive_extract_unpublished(
           archive.string().c_str(), unpublished.string().c_str(), executable,
-          sizeof executable, reason, sizeof reason, on_progress, &progress) ||
+          sizeof executable, reason, sizeof reason, on_progress) ||
       !std::filesystem::path(executable)
            .string()
            .starts_with(unpublished.string()) ||
@@ -204,7 +113,7 @@ int main() {
   }
   if (x2::native::install_archive_extract_unpublished(
           archive.string().c_str(), unpublished.string().c_str(), executable,
-          sizeof executable, reason, sizeof reason, nullptr, nullptr) ||
+          sizeof executable, reason, sizeof reason) ||
       !contains_marker(unpublished / "New/Deep/XMen2.exe", "new")) {
     std::cerr << "unpublished extraction replaced an existing tree: " << reason
               << "\n";

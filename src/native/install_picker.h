@@ -1,5 +1,7 @@
 #pragma once
 
+#include "install_archive.h"
+
 namespace x2::native {
 
 /* The remembered installation directory, when it still holds a valid
@@ -16,10 +18,11 @@ int install_picker_directory_from_executable(const char *path, char *directory,
 /* Validate a player selection for a platform whose first-run UI is outside
  * SDL. ZIP installs are extracted into the supplied fresh private destination;
  * folder installs ignore that argument. The caller publishes the returned
- * directory only on success. */
+ * directory only on success. `progress` is told how far a ZIP is unpacked. */
 int install_picker_resolve_selection(const char *selection,
                                      const char *archive_destination,
                                      char *directory, unsigned capacity,
-                                     char *reason, unsigned reason_capacity);
+                                     char *reason, unsigned reason_capacity,
+                                     const InstallArchiveProgress &progress = {});
 
 } // namespace x2::native

@@ -143,7 +143,8 @@ namespace x2::native {
 int install_archive_prepare_to(const char *archive,
                                const char *destination_text, char *executable,
                                unsigned executable_capacity, char *reason,
-                               unsigned reason_capacity) {
+                               unsigned reason_capacity,
+                               const InstallArchiveProgress &progress) {
   if (!archive || !*archive || !destination_text || !*destination_text ||
       !executable || executable_capacity < 2 || !reason || reason_capacity < 2)
     return 0;
@@ -162,9 +163,9 @@ int install_archive_prepare_to(const char *archive,
   }
 
   std::filesystem::path prepared_executable;
-  if (!lucent::zip::extract_install(archive, preparing, "XMen2.exe",
-                                    prepared_executable, error,
-                                    kInstallLimits)) {
+  if (!lucent::zip::extract_install_unpublished(
+          archive, preparing, "XMen2.exe", prepared_executable, error,
+          kInstallLimits, progress)) {
     std::string cleanup_error;
     clean_tree(preparing, cleanup_error);
     if (!cleanup_error.empty())
@@ -196,7 +197,7 @@ int install_archive_prepare_to(const char *archive,
 int install_archive_extract_unpublished(
     const char *archive, const char *destination_text, char *executable,
     unsigned executable_capacity, char *reason, unsigned reason_capacity,
-    InstallArchiveProgress progress, void *progress_context) {
+    const InstallArchiveProgress &progress) {
   if (!archive || !*archive || !destination_text || !*destination_text ||
       !executable || executable_capacity < 2 || !reason || reason_capacity < 2)
     return 0;
@@ -206,15 +207,9 @@ int install_archive_extract_unpublished(
   const std::filesystem::path destination(destination_text);
   std::filesystem::path prepared_executable;
   std::string error;
-  lucent::zip::ProgressCallback on_progress;
-  if (progress)
-    on_progress = [progress, progress_context](std::uint64_t done,
-                                               std::uint64_t total) {
-      progress(done, total, progress_context);
-    };
   if (!lucent::zip::extract_install_unpublished(
           archive, destination, "XMen2.exe", prepared_executable, error,
-          kInstallLimits, on_progress)) {
+          kInstallLimits, progress)) {
     std::snprintf(reason, reason_capacity, kUnusableZip, error.c_str());
     return 0;
   }
@@ -236,7 +231,8 @@ int install_archive_extract_unpublished(
 
 int install_archive_prepare(const char *archive, char *executable,
                             unsigned executable_capacity, char *reason,
-                            unsigned reason_capacity) {
+                            unsigned reason_capacity,
+                            const InstallArchiveProgress &progress) {
   const char *base = x2::config::config_directory();
   if (!base || !x2::config::config_directory_ensure()) {
     std::snprintf(reason, reason_capacity,
@@ -247,7 +243,7 @@ int install_archive_prepare(const char *archive, char *executable,
       std::filesystem::path(base) / "xmen2-install";
   return install_archive_prepare_to(archive, destination.string().c_str(),
                                     executable, executable_capacity, reason,
-                                    reason_capacity);
+                                    reason_capacity, progress);
 }
 
 } // namespace x2::native

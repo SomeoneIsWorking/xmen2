@@ -22,20 +22,24 @@
              which is the only way to measure a real phone's performance. It
              grants nothing a debuggable build would: no memory or code access. -->
         <profileable android:shell="true" />
+        <!-- One task and one copy of it, whoever starts it. The setup screen
+             asks for upright too once it opens; the game stays wide. -->
         <activity
             android:name=".XMen2GameActivity"
             android:screenOrientation="landscape"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTask"
+            android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="false" />
-        <activity
+        <!-- What the home screen's shortcuts and `am start` have always named. -->
+        <activity-alias
             android:name=".XMen2SetupActivity"
-            android:screenOrientation="landscape"
+            android:targetActivity=".XMen2GameActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <service
             android:name="io.github.someoneisworking.android.AndroidImportService"
             android:foregroundServiceType="dataSync"
