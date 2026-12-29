@@ -31,26 +31,26 @@ const char *copy_name(Step step) {
   case Step::Unpacking:
     return "Step 2 of 3: unpacking it.";
   default:
-    return "Step 3 of 3: putting the game in your folder.";
+    return "Step 3 of 3: putting the game in its folder.";
   }
 }
 
 setup_ui::Config words(Step step) {
   setup_ui::Config config = install_look::words();
-  config.copying_title = "Copying your game";
+  config.copying_title = "Copying the game";
   if (copies(step))
-    config.copying_message =
-        std::string{copy_name(step)} + " You can leave the app meanwhile.";
+    config.copying_message = std::string{copy_name(step)} +
+                             " It goes on with the app in the background.";
   if (step == Step::Folder) {
     config.message = "Choose a folder on this device for X-Men Legends II. "
-                     "The game and your saves are kept there.";
+                     "The game and its saves are kept there.";
     config.hint = "For example Documents/X-Men Legends 2. It stays when the "
                   "app is removed; choose it again after a reinstall.";
     config.browse_label = "New folder";
     config.second_label = "Folder from before";
   } else {
     config.message = "Choose a ZIP of the installed PC game's folder. It is "
-                     "unpacked into the folder you chose.";
+                     "unpacked into the chosen folder.";
     config.browse_label = "Choose the ZIP";
     config.second_label = "Another folder";
   }

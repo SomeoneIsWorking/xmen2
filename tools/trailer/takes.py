@@ -98,7 +98,7 @@ def menus(out: Path, name: str) -> None:
             for _ in range(2):  # the first visit makes the code, which takes a while
                 stage.pick("play online")
                 stage.pick("ready")
-                stage.pick("your code")
+                stage.pick("friend code")
                 time.sleep(12)
                 stage.press("b")
                 time.sleep(3)

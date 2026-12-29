@@ -74,8 +74,8 @@ function launch(importing, gameplayTest = false) {
       progress.max = 100;
       progress.value = percent;
       report(total > 0
-        ? `Checking and unpacking your game files… ${percent}% (${formatBytes(done)} of ${formatBytes(total)})`
-        : `Checking and unpacking your game files… ${percent}%`);
+        ? `Checking and unpacking the game files… ${percent}% (${formatBytes(done)} of ${formatBytes(total)})`
+        : `Checking and unpacking the game files… ${percent}%`);
     },
     onGameReady() {
       document.body.classList.add("playing");
@@ -109,7 +109,7 @@ archive.addEventListener("change", async () => {
   archive.disabled = play.disabled = testPlay.disabled = true;
   progress.hidden = false;
   try {
-    report("Copying your ZIP into private browser storage…");
+    report("Copying the ZIP into private browser storage…");
     await new FileStager().stage(file, {
       directory: "incoming", name: "input.zip", maxBytes: file.size,
       progress({bytes, total}) { progress.max = total; progress.value = bytes; }
@@ -191,7 +191,7 @@ async function prepare() {
       await removeIfPresent(root, "install", true);
       await removeIfPresent(root, "install.ready.tmp");
     }
-    report("Choose your game ZIP or play the installation saved on this device.");
+    report("Choose the game's ZIP or play the installation saved on this device.");
 }
 
 try {

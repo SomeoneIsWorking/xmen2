@@ -74,7 +74,7 @@ void InstallSteps::folder_picked() {
     device_.pick_archive();
   } else {
     go(Step::Archive,
-       "Choose the ZIP of your PC installation to put the game there, or "
+       "Choose the ZIP of the PC installation to put the game there, or "
        "choose another folder.",
        "No game in that folder");
   }

@@ -46,6 +46,6 @@ The list goes up from a drive's root to the list of drives on Windows since setu
 ## Seen
 
 On 2026-12-29 in the real window on Linux, 1600x900: add your game, a refusal, the ZIP unpacking with its bar, and the game
-starting by itself afterwards. Not seen: Android's page on a device, and Windows. The desktop window is always wide.
+starting by itself afterwards. The Windows version shows the same first screen under Wine. Not seen: Android's page on a device. The desktop window is always wide.
 
 The user approved the look from these windows on 2026-12-29.

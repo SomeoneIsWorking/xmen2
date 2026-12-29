@@ -35,7 +35,7 @@ std::string offer_text(const RevivePlan &plan) {
       (plan.fallen == 1 ? " fallen hero: " : " fallen heroes: ") +
       std::to_string(plan.total);
   if (plan.outcome == RevivePlan::Outcome::Insufficient) {
-    text += " (not enough money, you have " + std::to_string(plan.money) + ")";
+    text += " (not enough money: " + std::to_string(plan.money) + ")";
   }
   return text;
 }

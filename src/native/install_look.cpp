@@ -29,9 +29,9 @@ std::string amount(std::uint64_t bytes) {
 
 setup_ui::Config words() {
   setup_ui::Config config;
-  config.title = "Add your game";
-  config.footer = "Unofficial native port. No game files are included; use "
-                  "your own legally obtained copy.";
+  config.title = "Add the game";
+  config.footer = "Unofficial native port. No game files are included; a "
+                  "legally obtained copy is needed.";
   config.files = {{"install", "", "PC installation"}};
   config.placement = setup_ui::Placement::Adopt;
   config.refused_title = "This one won't work";

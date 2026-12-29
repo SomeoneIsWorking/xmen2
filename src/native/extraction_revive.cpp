@@ -223,9 +223,9 @@ void pay_and_revive(const CPU &cpu, const std::vector<Hero> &party) {
     return;
   }
   if (plan.outcome == extraction::RevivePlan::Outcome::Insufficient) {
-    prompt.announce("Not enough money: reviving costs " +
-                    std::to_string(plan.total) + ", you have " +
-                    std::to_string(plan.money));
+    prompt.announce(
+        "Not enough money to revive: " + std::to_string(plan.money) + " of " +
+        std::to_string(plan.total));
     lucent_log_info("extraction", "paid: refused, cost %d money %d", plan.total,
                     plan.money);
     return;

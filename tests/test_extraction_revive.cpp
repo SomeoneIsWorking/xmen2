@@ -65,7 +65,7 @@ void cost_and_plan() {
   check(offer_text(plan_revive(levels, 5000)) == "Revive 3 fallen heroes: 2242",
         "several heroes pluralise and show the summed total");
   check(offer_text(plan_revive(one, 199)) ==
-            "Revive 1 fallen hero: 200 (not enough money, you have 199)",
+            "Revive 1 fallen hero: 200 (not enough money: 199)",
         "an unaffordable offer says why");
 }
 

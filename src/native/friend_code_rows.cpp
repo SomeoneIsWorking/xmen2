@@ -42,7 +42,7 @@ public:
     go_online();
     const Friends::Shown shown = friends().shown();
     take_pending(shown);
-    if (row == FriendRow::YourCode) {
+    if (row == FriendRow::FriendCode) {
       return your_code(shown);
     }
     return join_by_code(shown);
@@ -53,7 +53,7 @@ public:
   static std::string label(const FriendRowText &row) {
     const Friends::Shown shown = friends().shown();
     if (shown.stage == Friends::Stage::Connected &&
-        shown.hosting == (row.row == FriendRow::YourCode)) {
+        shown.hosting == (row.row == FriendRow::FriendCode)) {
       return shown.hosting ? std::to_string(shown.friends) + " joined"
                            : "Joined";
     }
@@ -64,7 +64,7 @@ public:
     const Friends::Shown shown = friends().shown();
     code_refusal_.clear();
     join_refusal_.clear();
-    if (row == FriendRow::YourCode) {
+    if (row == FriendRow::FriendCode) {
       copy_or_make(shown);
     } else {
       paste();

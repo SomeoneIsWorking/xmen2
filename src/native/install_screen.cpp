@@ -16,12 +16,12 @@ namespace {
 
 setup_ui::Config words() {
   setup_ui::Config config = install_look::words();
-  config.message = "Choose your PC installation of X-Men Legends II.";
+  config.message = "Choose the PC installation of X-Men Legends II.";
   config.hint = "XMen2.exe, the folder that holds it, or a ZIP of that folder.";
   config.browse_label = "Choose XMen2.exe or a ZIP";
   config.again_label = "Choose another file";
   config.second_label = "Choose the folder";
-  config.copying_title = "Unpacking your game";
+  config.copying_title = "Unpacking the game";
   config.copying_message = "This is done once.";
   return config;
 }
@@ -84,7 +84,7 @@ void InstallScreen::take_requests() {
     }
   }
   if (wanted && !judging_.running())
-    view_.choose(std::move(window), "Your installation of X-Men Legends II");
+    view_.choose(std::move(window), "The installation of X-Men Legends II");
 }
 
 void InstallScreen::judge() {

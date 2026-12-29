@@ -154,12 +154,12 @@ private:
     port(on, "extraction_revive", "Extraction Revive",
          "What an extraction point does for a fallen team");
     port(on, "lan_games", "LAN Games",
-         "Anyone on this network can join your game. Off: friends only");
+         "Anyone on this network can join. Off: friends only");
     port(on, "boot", "Start At", "Where the game goes when it is launched");
 
     on = PortPage::Updates;
-    port(on, "update", "New Version",
-         "Your saves and settings stay as they are", PortRowKind::Action);
+    port(on, "update", "New Version", "Saves and settings stay as they are",
+         PortRowKind::Action);
     port(on, "update_check", "Look by Itself",
          "Once a day, when the game starts");
   }

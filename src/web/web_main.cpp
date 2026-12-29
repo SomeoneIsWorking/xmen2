@@ -84,8 +84,8 @@ static int run_application(int argc, char **argv) {
   }
   const bool importing = request == x2::web::launch_request::import_archive;
   const bool gameplay_test = request == x2::web::launch_request::gameplay_test;
-  report_setup(importing ? "Checking and unpacking your game files..."
-                         : "Checking your saved installation...",
+  report_setup(importing ? "Checking and unpacking the game files..."
+                         : "Checking the saved installation...",
                0);
   char directory[4096];
   char reason[1024]{};

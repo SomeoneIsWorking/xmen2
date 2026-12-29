@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-/* The online lobby's friend rows (plan #204): "Your code" copies the code
+/* The online lobby's friend rows (plan #204): "Friend code" copies the code
    this machine shows to the clipboard, making one first when there is none,
    and "Join by code" takes the code on the clipboard, an invite or the reply
    to this machine's. They follow Host Game and Join Game in the derived
@@ -18,7 +18,7 @@
    `port_friend_row`, which acts on the row the menu has focused. */
 namespace x2::native {
 
-enum class FriendRow : std::uint8_t { YourCode, JoinByCode };
+enum class FriendRow : std::uint8_t { FriendCode, JoinByCode };
 
 struct FriendRowText {
   FriendRow row;
@@ -27,12 +27,12 @@ struct FriendRowText {
 };
 
 inline constexpr std::array<FriendRowText, 2> kFriendRows{{
-    {FriendRow::YourCode, "text_friendcode", "Your code"},
+    {FriendRow::FriendCode, "text_friendcode", "Friend code"},
     {FriendRow::JoinByCode, "text_joincode", "Join by code"},
 }};
 
 /* `retail`'s lobby with the friend rows after Join Game, in the pad's chain
-   Host Game, Join Game, Your code, Join by code; nothing when `retail` is
+   Host Game, Join Game, Friend code, Join by code; nothing when `retail` is
    not the lobby this expects. */
 std::optional<xmlb::Node> derive_lobby_menu(const xmlb::Node &retail,
                                             std::string *why);
