@@ -15,8 +15,8 @@ ones change. A changed exe also meets issue 271.
 
 It only brings files: copied into a copy of the install, whatever the letters' case, plus three lists edited by hand as its
 readme says (`Data/herostat`, `Data/review_paths`, `Packages/generated/maps/package/menus/characters_heads*`). It works since
-issue 0284: portrait, team menu, his page and skills, the hero wheel, walking, fighting and his Plasma Rifle, in a save
-made without the mod. Not tried: his later powers, his voice, his other costumes.
+issue 0284: portrait, team menu, his page and skills, the hero wheel and his Plasma Rifle, in a save
+made without the mod. Not tried: a fight, his later powers, his voice, his other costumes.
 
 - The table holds 21 heroes and the game fills it, so he took Toad's place.
 - A new hero has to be unlocked; the test did it with `runscript unlockCharacter('Cable','')`.
