@@ -114,7 +114,7 @@ private:
 
     on = PortPage::Video;
     port(on, "resolution", "Resolution",
-         "Native renders at the size of the screen or window");
+         "Auto follows the size of the screen or window");
     port(on, "window_mode", "Window Mode",
          "A window, a borderless window or the whole display",
          PortRowKind::Choice, true);

@@ -8,9 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define X2_MIN_WIDTH 640u
 #define X2_MAX_WIDTH 7680u
-#define X2_MIN_HEIGHT 480u
 #define X2_MAX_HEIGHT 4320u
 
 namespace x2::config {
@@ -250,15 +248,15 @@ int parse_line(ParseState *state, char *line) {
   if (strncmp(key, "ui.hud.", 7) == 0)
     return x2_hud_settings_parse(&settings->hud, key + 7, value);
   if (strcmp(key, "video.width") == 0)
-    return number(value, X2_MIN_WIDTH, X2_MAX_WIDTH, &settings->width);
+    return number(value, kMinWidth, X2_MAX_WIDTH, &settings->width);
   if (strcmp(key, "video.height") == 0)
-    return number(value, X2_MIN_HEIGHT, X2_MAX_HEIGHT, &settings->height);
+    return number(value, kMinHeight, X2_MAX_HEIGHT, &settings->height);
   if (strcmp(key, "video.resolution") == 0) {
     if (strcmp(value, "native") == 0) {
       settings->render_lines = kRenderNative;
       return 1;
     }
-    return number(value, X2_MIN_HEIGHT, X2_MAX_HEIGHT, &settings->render_lines);
+    return number(value, kMinHeight, X2_MAX_HEIGHT, &settings->render_lines);
   }
   if (strcmp(key, "video.mode") == 0)
     return window_mode_parse(value, &settings->window_mode);

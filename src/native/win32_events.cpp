@@ -262,7 +262,7 @@ static void pump_sdl(void) {
       x2::native::win32_mouse_window_state(&g_mouse, g_hidden,
                                            g_mouse.window_focused, 0);
     } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
-      x2::presentation::live_resolution_note_surface();
+      x2::presentation::live_resolution_note_surface(SDL_GetTicks());
     }
     /* Before the overlay's own gate and before the UI can consume the
        event: which device the player is using is a fact about every event,
@@ -314,7 +314,7 @@ static void pump_sdl(void) {
   }
 
   apply_cursor_policy();
-  x2::presentation::live_resolution_follow_surface(g_window);
+  x2::presentation::live_resolution_follow_surface(g_window, SDL_GetTicks());
   x2::native::port_options_service(g_window);
   x2::native::game_update_service();
   x2::native::dsound_mixer_reopen_after_return();

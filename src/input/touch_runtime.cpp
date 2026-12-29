@@ -210,7 +210,17 @@ void TouchRuntime::set_window(SDL_Window *window) {
     return;
   }
   SDL_Rect safe{0, 0, width, height};
-  if (!SDL_GetWindowSafeArea(window_, &safe)) {
+  if (SDL_GetWindowSafeArea(window_, &safe)) {
+    /* SDL answers in the window's points. */
+    const float density = SDL_GetWindowPixelDensity(window_);
+    if (density > 0.0F && density != 1.0F) {
+      const auto pixels = [density](int at) {
+        return static_cast<int>(static_cast<float>(at) * density + 0.5F);
+      };
+      safe = {pixels(safe.x), pixels(safe.y), std::min(pixels(safe.w), width),
+              std::min(pixels(safe.h), height)};
+    }
+  } else {
     safe = {0, 0, width, height};
   }
   viewport_ = {static_cast<float>(width),

@@ -19,6 +19,9 @@ enum class WindowMode : int { Windowed = 0, Borderless, Fullscreen };
 /* video.resolution: render at the output's own pixel size
    (src/presentation/render_size.h), or a height in lines. */
 inline constexpr unsigned kRenderNative = 0u;
+/* The smallest size a settings file may hold. */
+inline constexpr unsigned kMinWidth = 640u;
+inline constexpr unsigned kMinHeight = 480u;
 
 struct ControllerAssignment {
   char id[kSettingsDeviceId];

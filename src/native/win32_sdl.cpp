@@ -230,7 +230,7 @@ void imp_USER32_SetWindowPos(CPU *C) {
     if (!(flags & SWP_NOMOVE))
       SDL_SetWindowPosition(g_win, (int)A(2), (int)A(3));
     if (!(flags & SWP_NOSIZE))
-      SDL_SetWindowSize(g_win, (int)A(4), (int)A(5));
+      x2::presentation::window_set_pixels(g_win, A(4), A(5));
   }
   ret_std(C, 1, 7);
 }
@@ -569,7 +569,8 @@ void imp_USER32_CreateWindowExA(CPU *C) {
   x2::presentation::render_size_window(settings, &window_w, &window_h);
   w = (int32_t)window_w;
   h = (int32_t)window_h;
-  window_flags = g_hide_windows ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE;
+  window_flags = (g_hide_windows ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE) |
+                 SDL_WINDOW_HIGH_PIXEL_DENSITY;
   /*
    * Landscape, stated rather than inferred.
    *
@@ -591,7 +592,7 @@ void imp_USER32_CreateWindowExA(CPU *C) {
     return;
   }
   g_win_live = 1;
-  x2::presentation::live_resolution_note_surface();
+  x2::presentation::live_resolution_note_surface(SDL_GetTicks());
   x2::ui::WindowIcon().apply(g_win);
   g_gwl[1] = x2::native::win32_events_registered_wndproc();
   x2::native::win32_events_set_wndproc(g_gwl[1]);
@@ -669,7 +670,7 @@ void imp_USER32_GetClientRect(CPU *C) {
   if (hwnd_is_desktop(h))
     desktop_size(&w, &ht);
   else if (hwnd_is_main(h))
-    SDL_GetWindowSize(g_win, &w, &ht);
+    SDL_GetWindowSizeInPixels(g_win, &w, &ht); /* the game's client space */
   else {
     ret_std(C, 0, 2);
     return;
@@ -702,7 +703,7 @@ void imp_USER32_MoveWindow(CPU *C) {
   }
   if (!x2::presentation::window_settings_owns_geometry()) {
     SDL_SetWindowPosition(g_win, (int)(int32_t)A(1), (int)(int32_t)A(2));
-    SDL_SetWindowSize(g_win, (int)(int32_t)A(3), (int)(int32_t)A(4));
+    x2::presentation::window_set_pixels(g_win, A(3), A(4));
   }
   ret_std(C, 1, 6);
 }

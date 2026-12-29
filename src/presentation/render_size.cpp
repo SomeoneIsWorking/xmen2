@@ -13,10 +13,18 @@ bool output_is_display(x2::config::WindowMode mode) {
 static bool surface_size(const x2::config::Settings *settings,
                          SDL_Window *window, unsigned *width,
                          unsigned *height) {
-  if (!output_is_display(settings->window_mode))
-    return false;
-  return window_pixel_size(window, width, height) ||
+  if (window_pixel_size(window, width, height))
+    return true;
+  return output_is_display(settings->window_mode) &&
          display_pixel_size(width, height);
+}
+
+/* The screen's shape, which a preset takes its width from. */
+static void shape_size(const x2::config::Settings *settings, SDL_Window *window,
+                       unsigned *width, unsigned *height) {
+  if (!output_is_display(settings->window_mode) ||
+      !surface_size(settings, window, width, height))
+    display_pixel_size(width, height);
 }
 
 int render_size_resolve(x2::config::Settings *settings, SDL_Window *window) {
@@ -27,10 +35,12 @@ int render_size_resolve(x2::config::Settings *settings, SDL_Window *window) {
   if (settings->render_lines == x2::config::kRenderNative) {
     if (!surface_size(settings, window, &width, &height))
       return 0;
+    /* A size no settings file may hold; the picture is scaled instead. */
+    if (width < x2::config::kMinWidth || height < x2::config::kMinHeight)
+      return 0;
   } else {
     unsigned shape_w = 0, shape_h = 0;
-    if (!surface_size(settings, window, &shape_w, &shape_h))
-      display_pixel_size(&shape_w, &shape_h);
+    shape_size(settings, window, &shape_w, &shape_h);
     height = settings->render_lines;
     width = resolution_width_for(height, shape_w, shape_h);
   }
@@ -43,11 +53,14 @@ int render_size_resolve(x2::config::Settings *settings, SDL_Window *window) {
 
 void render_size_window(const x2::config::Settings *settings, unsigned *width,
                         unsigned *height) {
-  if (output_is_display(settings->window_mode) &&
-      display_pixel_size(width, height))
-    return;
-  *width = settings->width;
-  *height = settings->height;
+  if (!output_is_display(settings->window_mode) ||
+      !display_pixel_size(width, height)) {
+    *width = settings->width;
+    *height = settings->height;
+  }
+  const float density = display_pixel_density();
+  *width = (unsigned)((float)*width / density + 0.5f);
+  *height = (unsigned)((float)*height / density + 0.5f);
 }
 
 } // namespace x2::presentation

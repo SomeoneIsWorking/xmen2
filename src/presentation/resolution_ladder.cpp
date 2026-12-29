@@ -52,7 +52,7 @@ size_t resolution_label(unsigned lines, char *buf, size_t size) {
   if (!buf || !size)
     return 0;
   if (lines == x2::config::kRenderNative)
-    n = snprintf(buf, size, "Native");
+    n = snprintf(buf, size, "Auto");
   else
     n = snprintf(buf, size, "%up", lines);
   if (n < 0 || (size_t)n >= size) {

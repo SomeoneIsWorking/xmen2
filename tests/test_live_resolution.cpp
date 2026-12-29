@@ -57,6 +57,8 @@ int x2::presentation::display_pixel_size(unsigned *width, unsigned *height) {
 static bool host_fills_display;
 static unsigned surface_w, surface_h;
 
+float x2::presentation::display_pixel_density() { return 1.0f; }
+
 bool x2::presentation::host_window_fills_display() {
   return host_fills_display;
 }
@@ -282,15 +284,47 @@ int main(void) {
   surface_h = 1264;
   g_store = settings;
   reset_calls();
-  x2::presentation::live_resolution_follow_surface(&window);
+  x2::presentation::live_resolution_follow_surface(&window, 1000);
   CHECK(d3d_calls == 0);
-  x2::presentation::live_resolution_note_surface();
-  x2::presentation::live_resolution_follow_surface(&window);
+  x2::presentation::live_resolution_note_surface(1000);
+  x2::presentation::live_resolution_follow_surface(&window, 2000);
   CHECK(d3d_calls == 1 && d3d_width[0] == 2680 && d3d_height[0] == 1264);
   CHECK(g_store.width == 2680 && g_store.height == 1264);
-  x2::presentation::live_resolution_follow_surface(&window);
+  x2::presentation::live_resolution_follow_surface(&window, 3000);
   CHECK(d3d_calls == 1);
   host_fills_display = false;
+
+  /* A desktop window dragged to a new size is followed once it holds still,
+     but not below the smallest size a settings file may hold. */
+  g_store = before;
+  g_store.render_lines = x2::config::kRenderNative;
+  surface_w = 1500;
+  surface_h = 840;
+  reset_calls();
+  x2::presentation::live_resolution_note_surface(5000);
+  x2::presentation::live_resolution_follow_surface(&window, 5050);
+  x2::presentation::live_resolution_note_surface(5060);
+  x2::presentation::live_resolution_follow_surface(&window, 5150);
+  CHECK(d3d_calls == 0);
+  x2::presentation::live_resolution_follow_surface(&window, 5180);
+  CHECK(d3d_calls == 1 && d3d_width[0] == 1500 && d3d_height[0] == 840);
+  surface_w = 400;
+  surface_h = 300;
+  x2::presentation::live_resolution_note_surface(6000);
+  x2::presentation::live_resolution_follow_surface(&window, 7000);
+  CHECK(d3d_calls == 1 && g_store.width == 1500 && g_store.height == 840);
+
+  /* A preset keeps its lines and the screen's shape, whatever the window's. */
+  g_store.render_lines = 720;
+  g_store.width = 1280;
+  g_store.height = 720;
+  display_w = 1920;
+  display_h = 1080;
+  surface_w = 900;
+  surface_h = 900;
+  x2::presentation::live_resolution_note_surface(8000);
+  x2::presentation::live_resolution_follow_surface(&window, 9000);
+  CHECK(d3d_calls == 1);
   surface_w = surface_h = 0;
 
   {
@@ -298,8 +332,8 @@ int main(void) {
     CHECK(x2::presentation::resolution_label(1080, label, sizeof label) == 5 &&
           strcmp(label, "1080p") == 0);
     CHECK(x2::presentation::resolution_label(x2::config::kRenderNative, label,
-                                             sizeof label) == 6 &&
-          strcmp(label, "Native") == 0);
+                                             sizeof label) == 4 &&
+          strcmp(label, "Auto") == 0);
     CHECK(x2::presentation::resolution_label(1080, label, 4) == 0 &&
           label[0] == '\0');
   }

@@ -35,6 +35,10 @@ namespace x2::presentation {
  */
 int display_pixel_size(unsigned *width, unsigned *height);
 
+/* How many pixels one of the primary display's points is; 1 when SDL cannot
+   say or the display is emulated. */
+float display_pixel_density();
+
 /* Whether the host gives the game one window that always fills the display:
    Android's and iOS's video drivers, or display.emulate. Window geometry is
    then the host's, not a setting. */

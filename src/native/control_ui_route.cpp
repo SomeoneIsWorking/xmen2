@@ -7,6 +7,7 @@
  */
 #include "control_ui_route.h"
 
+#include "control_command_bridge.h"
 #include "control_http.h"
 #include "control_query.h"
 #include "gpu_device.h"
@@ -24,6 +25,22 @@ namespace {
 /* SDL keeps a pushed text event's pointer, not its text: what was typed
    lives as long as the channel. */
 std::deque<std::string> g_typed;
+
+struct WindowSize {
+  int width;
+  int height;
+  bool done;
+};
+
+/* Runs at the guest input poll, on the thread that owns the window. */
+void resize_on_guest_thread(void *context) {
+  auto *size = static_cast<WindowSize *>(context);
+  int count = 0;
+  SDL_Window **windows = SDL_GetWindows(&count);
+  size->done =
+      count > 0 && SDL_SetWindowSize(windows[0], size->width, size->height);
+  SDL_free(static_cast<void *>(windows));
+}
 
 } // namespace
 
@@ -75,6 +92,35 @@ void control_ui_key_route(x2::native::Socket fd, const char *query) {
   control_reply_text(fd, 200, "OK",
                      "pushed host \"%s\" (down and up) at frame %lu\n", name,
                      gpu_frames_presented());
+}
+
+/* Give the window another size, in the display's points, as a player who drags
+   its edge does. */
+void control_ui_resize_route(x2::native::Socket fd, const char *query) {
+  char ws[16] = "", hs[16] = "";
+  WindowSize size{};
+
+  if (control_query_arg(query, "w", ws, sizeof ws) &&
+      control_query_arg(query, "h", hs, sizeof hs)) {
+    size = {atoi(ws), atoi(hs), false};
+  }
+  if (size.width <= 0 || size.height <= 0) {
+    control_reply_text(fd, 400, "Bad Request",
+                       "no size given. Use /ui/resize?w=1500&h=840.\n");
+    return;
+  }
+  if (control_command_guest_read(resize_on_guest_thread, &size) < 0) {
+    control_reply_text(fd, 504, "Gateway Timeout",
+                       "the guest did not reach an input poll within 10s\n");
+    return;
+  }
+  if (!size.done) {
+    control_reply_text(fd, 503, "Service Unavailable",
+                       "the window refused the size\n");
+    return;
+  }
+  control_reply_text(fd, 200, "OK", "the window is asked to be %dx%d\n",
+                     size.width, size.height);
 }
 
 /*

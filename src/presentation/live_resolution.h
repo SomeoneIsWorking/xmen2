@@ -2,6 +2,8 @@
 
 #include "settings.h"
 
+#include <cstdint>
+
 struct SDL_Window;
 
 namespace x2::presentation {
@@ -18,15 +20,19 @@ void live_resolution_select(x2::config::Settings *settings,
  * The output surface may have changed size (rotation, resize, the window
  * created at another size than predicted). Once a D3D8 device exists,
  * re-resolve the render size and apply it live when it differs; until then
- * the note is kept. Called from the event pump, between frames.
+ * the note is kept. Called from the event pump, between frames. A window
+ * dragged to a new size is followed once it has kept a size for
+ * kSurfaceSettleMs, not for every step of the drag.
  */
-void live_resolution_note_surface();
+inline constexpr std::uint64_t kSurfaceSettleMs = 120;
+void live_resolution_note_surface(std::uint64_t now_ms);
 
 /* The size the game renders at now: the live backbuffer once a device
    exists, else the resolved settings. */
 void live_resolution_rendered(const x2::config::Settings *settings,
                               unsigned *width, unsigned *height);
-void live_resolution_follow_surface(struct SDL_Window *window);
+void live_resolution_follow_surface(struct SDL_Window *window,
+                                    std::uint64_t now_ms);
 
 /*
  * Apply and persist one resolution change as a transaction.

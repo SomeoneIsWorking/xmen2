@@ -13,6 +13,21 @@ static int fail(char *why, int whyn, const char *operation) {
   return 0;
 }
 
+/* A size in pixels as the points SDL sizes a window in. */
+static int points(unsigned pixels, float density) {
+  return (int)((float)pixels / density + 0.5f);
+}
+
+/* Whether `window` is a framed window with exactly the settings' pixels. */
+static bool is_window_of(SDL_Window *window,
+                         const x2::config::Settings *settings) {
+  unsigned width = 0, height = 0;
+  const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
+  return !(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS)) &&
+         x2::presentation::window_pixel_size(window, &width, &height) &&
+         width == settings->width && height == settings->height;
+}
+
 static int set_exclusive_mode(SDL_Window *window, unsigned width,
                               unsigned height) {
   SDL_DisplayMode **modes;
@@ -50,6 +65,13 @@ int window_settings_apply(SDL_Window *window,
     return 1;
   }
   if (settings->window_mode == x2::config::WindowMode::Windowed) {
+    /* A window the player sized is where it should be already; placing it
+       again would pull it out from under the pointer. */
+    if (g_owns_geometry && is_window_of(window, settings)) {
+      if (why && whyn > 0)
+        snprintf(why, (size_t)whyn, "the window has that size");
+      return 1;
+    }
     if (!SDL_SetWindowFullscreen(window, false))
       return fail(why, whyn, "leaving fullscreen");
     if (!SDL_SetWindowFullscreenMode(window, NULL))
@@ -57,7 +79,12 @@ int window_settings_apply(SDL_Window *window,
     if (!SDL_SetWindowBordered(window, true) ||
         !SDL_SetWindowResizable(window, true))
       return fail(why, whyn, "restoring the window frame");
-    if (!SDL_SetWindowSize(window, (int)settings->width, (int)settings->height))
+    float density = SDL_GetWindowPixelDensity(window);
+    if (!(density > 0.0f))
+      density = 1.0f;
+    SDL_SetWindowMinimumSize(window, points(x2::config::kMinWidth, density),
+                             points(x2::config::kMinHeight, density));
+    if (!window_set_pixels(window, settings->width, settings->height))
       return fail(why, whyn, "setting the windowed resolution");
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED,
                           SDL_WINDOWPOS_CENTERED);
@@ -93,6 +120,14 @@ int window_settings_apply(SDL_Window *window,
              window_mode_name(settings->window_mode), settings->width,
              settings->height);
   return 1;
+}
+
+bool window_set_pixels(SDL_Window *window, unsigned width, unsigned height) {
+  float density = SDL_GetWindowPixelDensity(window);
+  if (!(density > 0.0f))
+    density = 1.0f;
+  return SDL_SetWindowSize(window, points(width, density),
+                           points(height, density));
 }
 
 int window_settings_owns_geometry() {

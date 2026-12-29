@@ -402,6 +402,8 @@ static void serve(x2::native::Socket fd) {
     x2::native::control_ui_key_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/click"))
     x2::native::control_ui_click_route(fd, query ? query : "");
+  else if (!strcmp(path, "/ui/resize"))
+    x2::native::control_ui_resize_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/text"))
     x2::native::control_ui_text_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/foreground"))
@@ -451,6 +453,7 @@ static void serve(x2::native::Socket fd) {
         "  GET /status       frames, guest time, frame timing\n"
         "  GET /key?name=X   press a key (&hold=<seconds>)\n"
         "  GET /ui/key?name=F2  press a key at the PORT's own UI\n"
+        "  GET /ui/resize?w=W&h=H  size the window as its edge does\n"
         "  GET /ui/click?x=X&y=Y  click at the PORT's own UI "
         "(&phase=down|up)\n"
         "  GET /ui/text?text=T  type T at the host window\n"

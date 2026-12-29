@@ -61,7 +61,8 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 
 ## What the port adds
 
-- **Widescreen and ultrawide**, at any resolution, windowed, borderless or full screen, with sharp text.
+- **Widescreen and ultrawide**, at any resolution, windowed, borderless or full screen, with sharp text. The picture
+  follows the window when you resize it.
 - **Online play again.** The 2005 servers are gone, so friends join with a code from Play Online, and
   games on the same network find each other from the main menu.
 - **Touch controls** on any touch screen, in the game's own style. They appear when a finger is

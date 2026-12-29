@@ -29,7 +29,7 @@ unsigned resolution_width_for(unsigned height, unsigned display_w,
 unsigned resolution_step_lines(unsigned lines, unsigned display_h,
                                int direction);
 
-/* "Native" for kRenderNative, "1080p" for 1080. Always NUL-terminates;
+/* "Auto" for kRenderNative, "1080p" for 1080. Always NUL-terminates;
    returns the number of characters written, or 0 when `buf` cannot hold the
    label. */
 size_t resolution_label(unsigned lines, char *buf, size_t size);

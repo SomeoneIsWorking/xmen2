@@ -17,6 +17,7 @@ namespace x2::presentation {
 namespace {
 
 bool g_surface_noted;
+std::uint64_t g_surface_noted_at;
 
 } // namespace
 
@@ -32,7 +33,10 @@ void live_resolution_select(x2::config::Settings *settings,
   x2::presentation::render_size_resolve(settings, window);
 }
 
-void live_resolution_note_surface() { g_surface_noted = true; }
+void live_resolution_note_surface(std::uint64_t now_ms) {
+  g_surface_noted = true;
+  g_surface_noted_at = now_ms;
+}
 
 void live_resolution_rendered(const x2::config::Settings *settings,
                               unsigned *width, unsigned *height) {
@@ -47,12 +51,15 @@ void live_resolution_rendered(const x2::config::Settings *settings,
   *height = settings->height;
 }
 
-void live_resolution_follow_surface(struct SDL_Window *window) {
+void live_resolution_follow_surface(struct SDL_Window *window,
+                                    std::uint64_t now_ms) {
   x2::config::Settings *settings = x2::config::settings_store();
   x2::config::Settings before;
   char why[256];
 
-  if (!g_surface_noted || !window || !x2::d3d8::d3d8_live_resolution_active())
+  if (!g_surface_noted || !window ||
+      now_ms - g_surface_noted_at < kSurfaceSettleMs ||
+      !x2::d3d8::d3d8_live_resolution_active())
     return;
   g_surface_noted = false;
   before = *settings;

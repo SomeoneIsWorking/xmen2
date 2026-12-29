@@ -55,6 +55,18 @@ int display_pixel_size(unsigned *width, unsigned *height) {
   return 0;
 }
 
+float display_pixel_density() {
+#ifdef X2_WITH_SDL
+  if (SDL_WasInit(SDL_INIT_VIDEO) || SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+    const SDL_DisplayMode *mode =
+        SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    if (mode && mode->pixel_density > 0.0f)
+      return mode->pixel_density;
+  }
+#endif
+  return 1.0f;
+}
+
 bool host_window_fills_display() {
 #ifdef X2_WITH_SDL
   const char *driver = SDL_GetCurrentVideoDriver();

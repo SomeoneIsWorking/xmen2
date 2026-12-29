@@ -12,6 +12,9 @@ int window_settings_apply(SDL_Window *window,
                           const x2::config::Settings *settings, char *why,
                           int whyn);
 
+/* Size the window in pixels, whatever the display's points are. */
+bool window_set_pixels(SDL_Window *window, unsigned width, unsigned height);
+
 /* Guest Win32 size/move calls describe the original 2005 window. Once the
    host settings policy owns presentation they must not overwrite it. */
 int window_settings_owns_geometry();
