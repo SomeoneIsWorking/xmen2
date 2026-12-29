@@ -595,6 +595,9 @@ LB uses the energy pack and LT calls the allies, a second delta the user chose (
 
 Gap: the entire preset and source policy also retain S006's physical-hardware gap.
 
+On a controller X uses, grabs or lifts what is in reach and attacks when there is nothing
+(`src/native/use_button_attack.cpp`, plan 0280). The team menu's party opens Details with A (issue 0279).
+
 ### S008 — Port settings and bindings in retail Options: partial
 
 Observed subset: Options is one screen of topics and pages (plan #218): Audio,
@@ -615,13 +618,13 @@ targets, updates the D3D8 backbuffer/depth descriptions and viewport, applies
 the title's retained display dimensions/aspect/pixel scales and window
 geometry, and persists only after all live presentation owners accept the
 change; focused tests prove success and each rollback path. The resolution
-control is Native (the default) or a height preset -- 720p, 1080p, 1440p,
+control is Auto (the default) or a height preset -- 720p, 1080p, 1440p,
 2160p -- whose width is derived from the screen's measured pixel aspect ratio
 rather than picked from a fixed 16:9 table, so a 16:10 or 21:9 panel gets a
 mode that fills it; presets taller than the display are not offered, and 720p
-always is. Native is the output surface's pixel size where the window is the
-display (Android, desktop borderless/fullscreen) and the window's size in a
-desktop window (`render_size.h`; `tools/live_case.py native-resolution`).
+always is. Auto is the window's own pixel size, followed as it changes: a
+dragged edge, full screen, display scaling, rotation (`render_size.h`;
+`tools/live_case.py native-resolution`).
 Where the host's window is the display there is no Window mode row and a
 resolution change never resizes the window. Advanced Options is gone. One
 owner now answers "display size in pixels" for the ladder, GetDeviceCaps and

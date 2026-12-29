@@ -11,6 +11,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
+#include "hero_card_text.hpp"
 #include "hud_portrait_position.h"
 #include "settings_store.h"
 #include "touch_menu_source.hpp"
@@ -702,6 +703,10 @@ static void sprite_submit(CPU *cpu) {
 static void text_submit(CPU *cpu) {
   ++g_text_calls;
   if (!g_scope.active) {
+    const uint32_t esp = cpu->reg[kX86pEsp];
+    const int32_t drop = x2::native::hero_card_text_drop(RD32(esp));
+    if (drop != 0)
+      WR32(esp + 12u, RD32(esp + 12u) - (uint32_t)drop);
     x86_guest_body(cpu, "XMen2.exe", TEXT_SUBMIT);
     return;
   }

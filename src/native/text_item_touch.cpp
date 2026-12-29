@@ -15,6 +15,7 @@
 #include "../input/touch_runtime.h"
 #include "../input/touch_targets.hpp"
 #include "automap_touch.hpp"
+#include "footer_text.hpp"
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_image_reader.hpp"
@@ -569,7 +570,7 @@ extern "C" void x2_override_005c61d0(CPU *cpu) {
     return;
   }
   g_text_item_touch.restore(*cpu, self);
-  x86_guest_body(cpu, "XMen2.exe", kTextDraw);
+  x2::native::footer_text_draw(cpu, self);
 }
 
 extern "C" void x2_override_005c6fb0(CPU *cpu) {

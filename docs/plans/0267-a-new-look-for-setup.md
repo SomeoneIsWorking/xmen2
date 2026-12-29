@@ -37,3 +37,6 @@ their ports:
 - `View::choose` with the system's window, and the built-in list where there is none.
 - Pad, keyboard, mouse and touch; safe areas; phone, tablet, Steam Deck and 21:9.
 - The wording of the `log` lines and `offscreen`/`capture`, which input tests wait on.
+
+Also asked for by avpe on 2026-12-29: an offscreen view does not start the gamepads, and the window stays hidden until its
+first picture is drawn.

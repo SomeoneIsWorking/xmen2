@@ -2413,6 +2413,9 @@ set(X2_NATIVE_SOURCES
     src/native/menu_item_tap.cpp
     src/native/menu_item_mouse_override.cpp
     src/native/menu_action.cpp
+    src/native/team_party_buttons.cpp
+    src/native/footer_text.cpp
+    src/native/use_button_attack.cpp
     src/native/world_map_footer.cpp
     src/native/world_map_footer_override.cpp
     src/native/input_probe.cpp
