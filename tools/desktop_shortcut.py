@@ -41,7 +41,8 @@ def entry(exec_line: str) -> str:
     return ("[Desktop Entry]\nType=Application\nName=X-Men Legends II\n"
             "Comment=Native X-Men Legends II port\n"
             f"Exec={exec_line}\nIcon={ENTRY_ID}\nCategories=Game;\nTerminal=false\n"
-            "StartupNotify=true\n")
+            "StartupNotify=true\n"
+            "X-OpenSU-BoxArt=ps2/X-Men Legends II - Rise of Apocalypse (USA)\n")
 
 
 def configured_install() -> Path:
