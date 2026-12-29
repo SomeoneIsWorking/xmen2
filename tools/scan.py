@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from live_cases_touch_map import LEVEL, past_opening_line
+from live_game import live_controls
 from live_harness import BINARY, DEFAULT_PORT, Case, RunOptions
 from live_menu import read_menu
 
@@ -35,6 +35,35 @@ LEVEL_MENUS = ("pda", "options", "options_controller", "team", "shop", "stash", 
                "region", "danger_room", "automap", "trivia", "image_viewer", "credits", "personal")
 REPORT_PREFIX = "menu touch gap:"
 IDLE_SECONDS = 3.0
+
+
+LEVEL = "act2/jungle/jungle1"
+
+
+def tap(case: Case, at: dict, hold: float = 0.3) -> bool:
+    down = case.http("/touch?x=%g&y=%g&phase=down" % (at["x"], at["y"]))
+    time.sleep(hold)
+    up = case.http("/touch?x=%g&y=%g&phase=up" % (at["x"], at["y"]))
+    return down[0] == 200 and up[0] == 200
+
+
+def past_opening_line(case: Case, timeout: float) -> bool:
+    """The level's opening line answered by a tap on its card, gameplay's
+    controls drawn."""
+    deadline = time.monotonic() + timeout
+    calm = 0
+    while time.monotonic() < deadline:
+        menu = read_menu(case)
+        shown = menu.get("conversation")
+        if shown and shown.get("accepts") and shown.get("responses"):
+            tap(case, shown["responses"][0]["tap"])
+            calm = 0
+        elif not shown and live_controls(case):
+            calm += 1
+            if calm >= 4:
+                return True
+        time.sleep(0.5)
+    return False
 
 
 def wait_menu_named(case: Case, name: str, timeout: float) -> bool:

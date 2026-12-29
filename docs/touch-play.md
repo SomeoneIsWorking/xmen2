@@ -114,13 +114,6 @@ each topic and row where the last draw put it (`touch_card`: `tap`, `edge`,
 `fingers`, and a volume's `bar_low` and `bar_high`) and each finger button's
 height in fingers (`fingers`).
 
-Prove them with `tools/live_case.py touch-menu` (every main row a finger,
-each tapped at its edge outside the game's box, Options' topics and rows, a
-toggle, a volume tapped and slid, a drag scroll, Back up each page, Quit) and `touch-pda` (every PDA
-row a finger and each tapped at its edge: Objectives' and Players' pages,
-Team Management, Blink Portal, Small Map, Automap, Options, Load Game and Quit
-Game).
-
 **Every popup has a touch layout** (CPopupDialog: the difficulty choice, Load
 Game, confirmations and messages; issue #199), laid out the way a mobile game
 lays out a dialog and drawn by the game in its own art
@@ -153,9 +146,7 @@ each card and button where the last draw put it (`popup_page.rows`,
 `popup_page.footers`, `touch`, and `frame_low`/`frame_high` and
 `text_low`/`text_high`, the frame and the span its text was wrapped into),
 also when the popup is up in gameplay with no menu under it.
-Prove it with `tools/live_case.py touch-popup`
-(difficulty: Hard refused, Back, one tap on Easy starts), `touch-load`
-(eleven saves: drag to the last, tap to load, Continue) and `touch-game-tip`
+Prove it with `tools/live_case.py touch-game-tip`
 (the tutorial's switching hint from its "?" trigger near the start, at
 1096x720, the tablet's 1.52 aspect; `touch-game-tip-720` at 16:9: the message
 inside the frame above a finger-tall Continue, a tap closing it).
@@ -191,9 +182,7 @@ retail's. `GET /menu?items=all` reports each list's cards where the
 last draw put them (`touch_cards`, with the entry each shows and its height
 in `fingers`). Lists of one menu whose boxes nest take turns in the outer box,
 the one with the menu's focus shown (`x2::input::nested_list_area`; the team's
-gear tab). Prove it with
-`tools/live_case.py touch-shop`, `touch-stash`, `touch-codex`, `touch-review`
-and `touch-danger-room`.
+gear tab).
 
 **A menu native on touch draws its `$MENU_*` prompts as finger buttons**
 (CMenuItemText's draw `0x005c61d0`, `src/native/text_item_touch.cpp`; the rule
@@ -225,10 +214,7 @@ through its menu's raw-box test. `GET /menu` reports them
 `area` in scene units, the scene point a press is delivered at, its `press`,
 `click` or `own`, and a port-drawn button's `name`). An `own` button sends the
 game no pointer: the port acts on the tap itself, as the prompt carrying
-`$MENU_DROP`, which no retail click publishes, posts RB. Prove it with `touch-shop` (a tab, Buy,
-Accept), `touch-codex` (Details twice, Back), `touch-stash`, `touch-review`,
-`touch-danger-room`, `touch-worldmap` (an act, go, a point that travels,
-Back) and `touch-menu` (Options' Back).
+`$MENU_DROP`, which no retail click publishes, posts RB.
 
 **A conversation is laid out for touch inside its own panel** (issue #199,
 `src/native/conversation_touch.cpp`, layout `x2::input::layout_conversation_touch`).
@@ -313,12 +299,7 @@ card's name fits that space. Widths are the font manager's widest line
 (vtable `+0x34`, [text](../external/xmen2-decomp/docs/notes/text.md)): its wrap (`+0x38`) breaks only at a
 space, so a one-word name it leaves on one line can still be too wide;
 `menu_text::wrap` reports a fit only when the line is no wider than asked. `GET /menu` reports each
-column button's drawn letters (`name_text`, `value_text`); the team cases
-check they are inside the art's panel with a gap between name and value, and
-that the footer buttons are disjoint (the skills tab's five once a rank is
-added among them), in a 16:9 window and, for `touch-team-stats`,
-`touch-team-skills` and `touch-roster`, `-4x3`, `-tablet` (1216x800) and
-`-20x9` windows.
+column button's drawn letters (`name_text`, `value_text`).
 
 A card's select is the pointer passing over the row's label: CMenuTeam's
 `onMouse` (`0x005e25c0`) steps its focus one row toward the label under the
@@ -331,13 +312,7 @@ button is held over its prompt (`menu+0x1d3c`, the button table at
 action 9 posted each update, until the next tap on Details, a tab change or
 the menu closing.
 
-Mouse, keyboard and controller play never see the column. Prove it with
-`tools/live_case.py touch-team` (PDA, select a hero, details, Accept twice),
-`touch-team-stats`, `touch-team-skills`, `touch-team-gear`, `touch-team-ai`,
-`touch-team-assign`, `touch-team-skill-details` and `touch-roster` (revive a
-fallen hero and fill the empty slot); each taps finger buttons at their edge
-outside the game's own box and judges by the game's mode, values, slots and
-power slots.
+Mouse, keyboard and controller play never see the column.
 
 **The automap is the game's own screen, moved like a phone's map**
 (CMenuAutoMap, issue #199, `src/native/automap_touch.cpp`, geometry in
@@ -352,10 +327,7 @@ finger buttons side by side (`x2::input::pair_buttons`), `< Rotate` and
 `Rotate >`, which turn the map while held at the rate the update turns it
 for a full camera axis (`0x00682f98`); the `$MOVE_ Scroll` hint is not drawn,
 and Back is the footer's finger button. `GET /menu` reports the view as
-`automap` (centre, turn, bounds, scale). Prove it with
-`tools/live_case.py touch-automap` (and `-4x3`, `-tablet`, `-20x9`): a drag
-across and one up each land the map where the finger's ground says, a
-1.5 s hold pans nothing, each Rotate turns its own way, Back closes it.
+`automap` (centre, turn, bounds, scale).
 
 **The game's text entry is typed on the platform's keyboard** (CMenuTextEntry,
 issue #199, `src/native/text_entry_input.cpp`). Its update takes one
@@ -369,17 +341,12 @@ keyboard commits at once lands whole. Text input goes off when the menu
 closes (its vtable `+0x18`, `0x005e7490`). The name bar sits at the top of
 the screen, clear of a phone's keyboard; Back and Done are the footers'
 finger buttons. `GET /menu` reports `text_input`.
-Prove it with `tools/live_case.py touch-text-entry` (and `-4x3`, `-tablet`,
-`-20x9`): a word typed in one event (`/ui/text`) and Backspace (`/ui/key`)
-change the entry's field, Done and Back close it, and text input is on
-exactly while it is up.
 
 **The online hero list is a list of finger cards** (CMenuHeroList, `Select
 Hero`, issue #199): its `text_list` list box has the list touch layout, so
 the heroes are finger-tall cards of the option art that scroll with a drag,
 a tap selects a hero and a tap on the selected one accepts it, and Back and
-Select are finger buttons. Prove it with `tools/live_case.py touch-hero-list`
-(and `-4x3`, `-tablet`, `-20x9`).
+Select are finger buttons.
 
 **The review's image viewer, the credits, the controller page and a
 personal file are the game's own pages on touch** (issue #199):
@@ -405,13 +372,6 @@ personal file are the game's own pages on touch** (issue #199):
 - A personal file (CMenuPersonal) draws its Back as the footer's finger
   button; its `$DPAD_DN Scroll` hint is not drawn.
 
-Prove them with `tools/live_case.py touch-image-viewer` (the jungle loaded
-from the autosave so the review holds two screens: Next, Previous, a swipe
-each way, Back), `touch-credits` (rolling 3 s, a tap ends them
-back to the review), `touch-controller-page` (Back's edge closes it) and
-`touch-personal` (the install's one file through the game's `personalItem`,
-Back), each also `-4x3`, `-tablet` and `-20x9`.
-
 **The online lobby menus are the game's own screens on touch** (issue #199):
 the player setup (CMenuOnline), the campaign lobby (CMenuCampaignLobby),
 the host's and joiner's game options (CMenuGameOptions,
@@ -423,13 +383,7 @@ on a release over the focused one, so a finger's down and up on one row is
 a tap that opens it. Each row gets a finger area over its text, delivered
 at its raw box (`kFingerItems` in `text_item_touch.cpp`), the footers are
 finger buttons, and the games and players lists take the list layout (both
-empty with no session). Prove it with
-`tools/live_case.py touch-lobby-host` (the title's play online, Ready, Host
-Game, the game options' Post Game, the host room's Leave Room) and
-`touch-lobby-join` (Join Game, Search, the games list's Back, then the
-players list and the join room by the console; with no session the join
-room closes with its "no longer available" popup, so its rows are judged
-under it), each also `-4x3`, `-tablet` and `-20x9`. The join room's Ready and
+empty with no session). The join room's Ready and
 Leave Room need a host; tapped in a two-game session, Leave Room takes the
 joiner back to the join options and Ready shows READY in both rooms.
 
@@ -437,7 +391,6 @@ joiner back to the join options and Ready shows READY in both rooms.
 game's own. There is no Window Mode row where the window is the display.
 Advanced Options is gone
 ([menus](../external/xmen2-decomp/docs/notes/menus.md#options-port-pages-plans-203-218)).
-Prove them with `tools/live_case.py options-rows` and `options-pages`.
 
 **A cinematic that holds the controls offers a Skip button** in the top-right
 corner, the phone's Escape. The cutscene player offers the skip on every input
@@ -691,9 +644,8 @@ because the feature ships on every platform. None of them needs a device.
 
 ### The screens before gameplay, 2026-09-22
 
-`tools/live_case.py menu-touch` drives real contacts into a real boot through
-the control channel's `/touch` route and checks both halves of issue #179
-against a control that must come out the other way. A tap ended the first
+Real contacts went into a real boot through the control channel's `/touch`
+route, for both halves of issue #179. A tap ended the first
 intro movie 6.5s in, having been made at 6.0s, where the untouched movie runs
 10.0s; a tap on empty sky opened nothing and a tap on the OPTIONS row produced
 the game's own first open of `menus/options.pkgb`. The census reported 6

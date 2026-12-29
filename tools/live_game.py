@@ -163,14 +163,6 @@ def live_message_band(case: Case) -> tuple[float, float, float, float] | None:
     return live_hud_box(case, "message-band")
 
 
-def tap_control(case: Case, rect, window: tuple[float, float]) -> bool:
-    """Tap the centre of a drawn control, in fractions of ITS surface."""
-    left, top, width, height = rect
-    return case.http("/touch?x=%g&y=%g" % ((left + width * 0.5) / window[0],
-                                           (top + height * 0.5) / window[1])
-                     )[0] == 200
-
-
 def live_stick(case: Case) -> tuple[tuple[float, float, float, float],
                                     tuple[float, float]] | None:
     """The movement ring the overlay is drawing, and its live deflection.

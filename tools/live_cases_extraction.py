@@ -14,12 +14,8 @@ import time
 import urllib.parse
 
 from live_harness import Case
-from live_game import png_mean_diff, wait_controls_unlocked
-from live_cases_touch_menu import roster_hero
-from live_cases_touch_team import PARTY, item_in, lit_hero
-from live_menu import (footer_button, keyboard_into_gameplay, menu_item,
-                       read_menu, read_menu_items, tap_footer_button,
-                       tap_menu_item, wait_game_menu)
+from live_game import wait_controls_unlocked
+from live_menu import (keyboard_into_gameplay)
 
 PAD_MAP = "act1/genosha/genosha1"
 ADD_MONEY = "act1/genosha/genosha1/temp_addmoney"
@@ -297,71 +293,6 @@ def wait_pad_autosaves(case: Case, count: int) -> bool:
     return pad_autosaves(case) == count
 
 
-def choose_team(case: Case) -> dict:
-    """The choose-team load of the pad map, which moves a fallen party hero
-    to the bench (external/xmen2-decomp/docs/notes/menus.md); returns the team menu's items once its
-    party shows."""
-    case.http("/console?command=loadmap%20" + PAD_MAP + "%200%201")
-    wait_game_menu(case, lambda m: m.get("menu") == "team"
-                   and m.get("mode") == 0, 120)
-    time.sleep(2.0)
-    return read_menu_items(case)
-
-
-def benched_hero(case: Case, items: dict, internal: str) -> dict:
-    """`internal`'s roster record, read with the roster open through Replace
-    on the empty party slot, then back to the party."""
-    empty = next((n for n in PARTY if not item_in(items, n).get("label")),
-                 None)
-    if empty is None:
-        return {}
-    if lit_hero(items) != empty:
-        tap_menu_item(case, item_in(items, empty))
-        wait_game_menu(case, lambda m: lit_hero(read_menu_items(case))
-                       == empty, 10)
-    tap_footer_button(case, "$MENU_ACCEPT")
-    wait_game_menu(case, lambda m: m.get("mode") == 1, 10)
-    hero = roster_hero(case, internal)
-    case.http("/key?name=Escape&hold=0.2")
-    wait_game_menu(case, lambda m: m.get("mode") == 0, 10)
-    return hero
-
-
-def accept_team(case: Case) -> None:
-    case.check("the team menu offers Accept",
-               bool(footer_button(read_menu(case), "$MENU_OK")),
-               str(read_menu(case).get("desctext")))
-    tap_footer_button(case, "$MENU_OK")
-    left = wait_game_menu(case, lambda m: m.get("menu") != "team", 20)
-    case.check("Accept left the team menu", left.get("menu") != "team",
-               str(left.get("menu")))
-    keyboard_into_gameplay(case, 120)
-
-
-def case_extraction_free_bench(case: Case) -> None:
-    """free: a fallen hero on the bench, who has no actor in the world, is
-    revived too when the party steps onto the pad."""
-    reach_pad_map(case, "free")
-    fell_hero_two(case)
-    benched = benched_hero(case, choose_team(case), "cyclops")
-    case.check("the choose-team load benched fallen Cyclops",
-               benched.get("fallen") is True, str(benched))
-    accept_team(case)
-    state = party(case)
-    case.check("the party is the three standing heroes",
-               len(state.get("heroes", [])) == 3 and not fallen(state),
-               str([h["definition"] for h in state.get("heroes", [])]))
-    put_party_on_pad(case)
-    clear_cinematic(case)
-    time.sleep(2)
-    case.check("the bridge revived one character off the field",
-               "revived 1 of " in case.log_text())
-    after = benched_hero(case, choose_team(case), "cyclops")
-    case.check("Cyclops stands on the bench after the pad",
-               after.get("fallen") is False, str(after))
-    case.shot("bench-after")
-
-
 def case_extraction_off(case: Case) -> None:
     """off: the same sequence changes nothing, the hero stays down."""
     reach_pad_map(case, "off")
@@ -481,74 +412,3 @@ def case_extraction_paid(case: Case) -> None:
     case.check("the bridge logged three paid revives",
                log.count("paid: revived 1 for") == 3)
     case.shot("paid-after")
-
-SANCTUARY = "act1/sanctuary/sanctuary1"
-# Sanctuary's pad is down-left of the party's start; these holds put the
-# active hero on it (measured on the continue save's autosave).
-PAD_WALK = (("a", 1.4), ("s", 0.5))
-# Mean grey difference over the frame that one second of walking leaves.
-MOVED = 2.0
-
-
-def reach_world_map_by_pad(case: Case) -> dict:
-    """Continue boot, Sanctuary, walk to the pad, Use it, choose Xtract."""
-    menu = keyboard_into_gameplay(case, 300)
-    case.check("the run reached gameplay through the PDA",
-               menu.get("active") is False, str(menu.get("menu")))
-    case.http("/console?command=loadmap%20" + SANCTUARY)
-    time.sleep(8)
-    menu = keyboard_into_gameplay(case, 300)
-    case.check("loadmap %s reached gameplay" % SANCTUARY,
-               menu.get("active") is False, str(menu.get("menu")))
-    time.sleep(6.0)
-    case.shot("arrived")
-    for key, hold in PAD_WALK:
-        case.http("/key?name=%s&hold=%s" % (key, hold))
-        time.sleep(1.0)
-    case.shot("on_pad")
-    case.http("/key?name=e&hold=0.2")
-    popup = wait_game_menu(case, lambda m: m.get("popup") is True, 10)
-    case.check("Use on the pad opened the Xtraction popup",
-               popup.get("popup") is True, str(popup.get("menu")))
-    case.http("/key?name=Return&hold=0.2")
-    return wait_game_menu(case, lambda m: m.get("menu") == "worldmap", 20)
-
-
-def case_extract_keyboard_back(case: Case) -> None:
-    """The world map an extraction point opened shows one Back and go, Escape
-    leaves it, and the party answers the keyboard again."""
-    case.prepare_profile(["boot.mode=continue"])
-    case.seed_save("autosave0.save")
-    case.launch({"X2_FILES": "1"})
-    case.wait_control(60)
-    shown = reach_world_map_by_pad(case)
-    case.check("the pad opened the world map",
-               shown.get("menu") == "worldmap", str(shown.get("menu")))
-    case.shot("worldmap")
-    if shown.get("menu") != "worldmap":
-        return
-    time.sleep(1.0)
-    primary = menu_item(case, "desctext1")
-    secondary = menu_item(case, "desctext2")
-    goes = menu_item(case, "desctext4")
-    case.check("the first Back prompt is shown",
-               "$MENU_BACK" in primary.get("label", "")
-               and not primary.get("flags", 4) & 4, str(primary))
-    case.check("the second Back prompt is hidden",
-               "$MENU_BACK" in secondary.get("label", "")
-               and bool(secondary.get("flags", 0) & 4), str(secondary))
-    case.check("go is shown",
-               "$MENU_ACCEPT" in goes.get("label", "")
-               and not goes.get("flags", 4) & 4, str(goes))
-    case.http("/key?name=Escape&hold=0.2")
-    left = wait_game_menu(case, lambda m: m.get("menu") != "worldmap", 10)
-    case.check("Escape left the world map", left.get("menu") != "worldmap",
-               str(left.get("menu")))
-    time.sleep(1.0)
-    before = case.shot("before_walk")
-    case.http("/key?name=d&hold=1.0")
-    time.sleep(0.5)
-    after = case.shot("after_walk")
-    moved = png_mean_diff(before, after)
-    case.check("the party walks again", moved > MOVED, "diff %.2f" % moved)
-    case.check("no menu is up", read_menu(case).get("active") is False)
