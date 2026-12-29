@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef O_BINARY
+#define O_BINARY 0
+#endif
+
 typedef struct {
   unsigned long long frames;
   int sample_rate;
@@ -118,8 +122,8 @@ int main(int argc, char **argv) {
   sink.userdata = &audio;
   sink.queue_stereo_f32 = count_audio;
   sink.queued_seconds = empty_audio_queue;
-  player = x2::media::fmv_open(open(path, O_RDONLY), path, &sink, error,
-                               sizeof(error));
+  player = x2::media::fmv_open(open(path, O_RDONLY | O_BINARY), path, &sink,
+                               error, sizeof(error));
   if (!player) {
     fprintf(stderr, "FMV decode: FAILED -- %s\n", error);
     return 1;

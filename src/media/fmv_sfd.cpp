@@ -131,59 +131,68 @@ void fmv_sfd_close(FmvSfd *sfd) {
     return;
   av_packet_free(&sfd->bootstrap_audio);
   av_packet_free(&sfd->bootstrap_video);
+  av_packet_free(&sfd->video_input);
   av_parser_close(sfd->video_parser);
   sfd->manual = 0;
 }
 
-int fmv_sfd_send_video(FmvSfd *sfd, AVCodecContext *codec,
-                       const AVPacket *packet, FmvSfdSendPacket send,
-                       void *userdata) {
-  const uint8_t *input = packet->data;
-  int remaining = packet->size;
-  if (!sfd->video_parser)
-    return send(userdata, packet);
-  while (remaining > 0) {
+int fmv_sfd_give_video(FmvSfd *sfd, const AVPacket *packet) {
+  if (!sfd->video_input)
+    sfd->video_input = av_packet_alloc();
+  if (!sfd->video_input)
+    return AVERROR(ENOMEM);
+  sfd->video_input_read = 0;
+  return av_packet_ref(sfd->video_input, packet);
+}
+
+int fmv_sfd_next_video(FmvSfd *sfd, AVCodecContext *codec, AVPacket *picture) {
+  AVPacket *input = sfd->video_input;
+  while (input && sfd->video_input_read < input->size) {
     uint8_t *output = NULL;
     int output_size = 0;
     const int consumed =
-        av_parser_parse2(sfd->video_parser, codec, &output, &output_size, input,
-                         remaining, packet->pts, packet->dts, packet->pos);
+        av_parser_parse2(sfd->video_parser, codec, &output, &output_size,
+                         input->data + sfd->video_input_read,
+                         input->size - sfd->video_input_read, input->pts,
+                         input->dts, input->pos);
     if (consumed < 0)
       return consumed;
-    input += consumed;
-    remaining -= consumed;
+    sfd->video_input_read += consumed;
     if (output_size > 0) {
-      AVPacket parsed = *packet;
-      parsed.data = output;
-      parsed.size = output_size;
-      const int result = send(userdata, &parsed);
+      av_packet_unref(picture);
+      const int result = av_packet_copy_props(picture, input);
       if (result < 0)
         return result;
+      picture->data = output;
+      picture->size = output_size;
+      return 1;
     }
     if (consumed == 0)
       break;
   }
+  if (input)
+    av_packet_unref(input);
+  sfd->video_input_read = 0;
   return 0;
 }
 
-int fmv_sfd_flush_video(FmvSfd *sfd, AVCodecContext *codec,
-                        FmvSfdSendPacket send, void *userdata) {
+int fmv_sfd_last_video(FmvSfd *sfd, AVCodecContext *codec, AVPacket *picture) {
   uint8_t *output = NULL;
   int output_size = 0;
-  int result;
-  if (!sfd->video_parser)
+  if (!sfd->video_parser || sfd->video_ended)
     return 0;
-  result = av_parser_parse2(sfd->video_parser, codec, &output, &output_size,
-                            NULL, 0, AV_NOPTS_VALUE, AV_NOPTS_VALUE, -1);
+  sfd->video_ended = 1;
+  const int result =
+      av_parser_parse2(sfd->video_parser, codec, &output, &output_size, NULL, 0,
+                       AV_NOPTS_VALUE, AV_NOPTS_VALUE, -1);
   if (result < 0)
     return result;
-  if (output_size > 0) {
-    AVPacket parsed = {0};
-    parsed.data = output;
-    parsed.size = output_size;
-    return send(userdata, &parsed);
-  }
-  return 0;
+  if (output_size <= 0)
+    return 0;
+  av_packet_unref(picture);
+  picture->data = output;
+  picture->size = output_size;
+  return 1;
 }
 
 } // namespace x2::media

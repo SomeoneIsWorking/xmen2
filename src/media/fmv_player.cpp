@@ -44,6 +44,8 @@ struct FmvPlayer {
   struct SwsContext *scaler;
   AVFrame *frame;
   AVPacket *packet;
+  /* One picture out of a packet, its data the splitter's. */
+  AVPacket *picture;
   int video_stream;
   int audio_stream;
   int width;
@@ -229,8 +231,21 @@ int send_video_packet(FmvPlayer *player, const AVPacket *packet) {
   result = receive_video(player);
   return result < 0 ? result : 0;
 }
-int send_video_payload(void *userdata, const AVPacket *packet) {
-  return send_video_packet((FmvPlayer *)userdata, packet);
+/* A packet of the file may hold many pictures; an unsplit one waits in the
+   splitter, so that the decoder gets a picture only while a frame has room. */
+int take_video_packet(FmvPlayer *player, const AVPacket *packet) {
+  return player->sfd.video_parser ? fmv_sfd_give_video(&player->sfd, packet)
+                                  : send_video_packet(player, packet);
+}
+int send_split_video(FmvPlayer *player) {
+  if (!player->sfd.video_parser)
+    return 0;
+  const int split =
+      fmv_sfd_next_video(&player->sfd, player->video_codec, player->picture);
+  if (split <= 0)
+    return split;
+  const int result = send_video_packet(player, player->picture);
+  return result < 0 ? result : 1;
 }
 FmvFlushResult send_decoder_flush(FmvPlayer *player, AVCodecContext *codec) {
   int result = avcodec_send_packet(codec, NULL);
@@ -274,14 +289,17 @@ int pump(FmvPlayer *player, double playback_seconds) {
       continue;
     }
     if (player->sfd.bootstrap_video) {
-      result = fmv_sfd_send_video(&player->sfd, player->video_codec,
-                                  player->sfd.bootstrap_video,
-                                  send_video_payload, player);
+      result = take_video_packet(player, player->sfd.bootstrap_video);
       av_packet_free(&player->sfd.bootstrap_video);
       if (result < 0)
         return result;
       continue;
     }
+    result = send_split_video(player);
+    if (result < 0)
+      return result;
+    if (result > 0)
+      continue;
     result = av_read_frame(player->format, player->packet);
     if (result == AVERROR_EOF) {
       player->eof = 1;
@@ -290,8 +308,7 @@ int pump(FmvPlayer *player, double playback_seconds) {
     if (result < 0)
       return result;
     if (player->packet->stream_index == player->video_stream)
-      result = fmv_sfd_send_video(&player->sfd, player->video_codec,
-                                  player->packet, send_video_payload, player);
+      result = take_video_packet(player, player->packet);
     else if (player->packet->stream_index == player->audio_stream)
       result =
           fmv_audio_decode_send_packet(player->audio_decode, player->packet);
@@ -302,8 +319,12 @@ int pump(FmvPlayer *player, double playback_seconds) {
       return result;
   }
   if (player->eof) {
-    result = fmv_sfd_flush_video(&player->sfd, player->video_codec,
-                                 send_video_payload, player);
+    if (player->video_count == VIDEO_QUEUE_CAPACITY)
+      return 0;
+    result =
+        fmv_sfd_last_video(&player->sfd, player->video_codec, player->picture);
+    if (result > 0)
+      result = send_video_packet(player, player->picture);
     if (result < 0)
       return result;
     int video_result =
@@ -420,10 +441,11 @@ FmvPlayer *fmv_open(int descriptor, const char *name,
       fmv_audio_decode_create(audio_codec, &player->sink, &result);
   player->frame = av_frame_alloc();
   player->packet = av_packet_alloc();
+  player->picture = av_packet_alloc();
   player->current_bgra =
       (uint8_t *)av_malloc((size_t)player->width * player->height * 4u);
   if (!player->scaler || !player->audio_decode || !player->frame ||
-      !player->packet || !player->current_bgra) {
+      !player->packet || !player->picture || !player->current_bgra) {
     if (result < 0)
       error_text(error, error_size, "audio conversion", result);
     else
@@ -446,6 +468,7 @@ void fmv_close(FmvPlayer *player) {
   free_video_queue(player);
   av_free(player->current_bgra);
   av_packet_free(&player->packet);
+  av_packet_free(&player->picture);
   fmv_sfd_close(&player->sfd);
   av_frame_free(&player->frame);
   fmv_audio_decode_close(player->audio_decode);
