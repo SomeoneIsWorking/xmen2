@@ -40,3 +40,6 @@ their ports:
 
 Also asked for by avpe on 2026-12-29: an offscreen view does not start the gamepads, and the window stays hidden until its
 first picture is drawn.
+
+Asked for by fedora on 2026-12-29: setup-ui's own file list cannot leave drive C: on Windows. From a drive's root it needs a
+way up to a list of the drives (`src/file_list.cpp`, `FileList::enter` and `parent`).
