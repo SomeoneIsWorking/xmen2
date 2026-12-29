@@ -43,6 +43,7 @@ scratch/run/live.json.
     tools/live_case.py native-resolution      # Native is the output size; 720p is not
     tools/live_case.py options-rows           # the port's settings on Options' pages
     tools/live_case.py options-pages          # a player's devices, keys and buttons in Options
+    tools/live_case.py menu-open              # what opening the X-Men menu and Options costs
     tools/live_case.py friend-by-code         # two networks: a code, a hosted game, the friend in it
     tools/live_case.py lan-join-untouched     # two instances, the joiner with no key ever pressed
     tools/live_case.py updates-page           # a new version named, and why this build is not replaced
@@ -137,6 +138,7 @@ from live_cases_use_prompt import case_touch_use_prompt
 from live_cases_touch_money import case_touch_money
 from live_cases_touch_cluster import SHAPES as CLUSTER_SHAPES, case_touch_cluster
 from live_cases_devices import case_devices
+from live_cases_menu_open import case_menu_open
 from live_cases_friend import case_friend_by_code
 from live_cases_hero_skins import case_hero_skins
 from live_cases_options_pages import case_options_pages
@@ -237,6 +239,7 @@ CASES.update({
     "native-resolution": case_native_resolution,
     "options-rows": case_options_rows,
     "devices": case_devices,
+    "menu-open": case_menu_open,
     "options-pages": case_options_pages,
     "updates-page": case_updates_page,
     "lan-join-untouched": case_lan_join_untouched,
