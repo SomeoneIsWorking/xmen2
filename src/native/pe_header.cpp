@@ -8,6 +8,10 @@
 
 namespace x2::native {
 
+// The setup screen shows it to the player.
+static constexpr const char *kNotAProgram =
+    "This XMen2.exe is damaged or is not the game.";
+
 static int refuse(char *reason, unsigned capacity, const char *message) {
   if (reason && capacity)
     snprintf(reason, capacity, "%s", message);
@@ -39,48 +43,45 @@ int pe32_validate_file(const char *path, char *reason,
   if (reason && reason_capacity)
     reason[0] = 0;
   if (!path || !*path)
-    return refuse(reason, reason_capacity, "Executable path is empty.");
+    return refuse(reason, reason_capacity, "No XMen2.exe was selected.");
   file = x2::native::host_fopen(path, "rb");
   if (!file)
-    return refuse(reason, reason_capacity, "Executable cannot be opened.");
+    return refuse(reason, reason_capacity, "This XMen2.exe cannot be read.");
   if (fseek(file, 0, SEEK_END) != 0 || (file_size = ftell(file)) < 64 ||
       !read_at(file, 0, dos, sizeof dos)) {
     fclose(file);
-    return refuse(reason, reason_capacity,
-                  "Executable is too small for a DOS header.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   if (dos[0] != 'M' || dos[1] != 'Z') {
     fclose(file);
-    return refuse(reason, reason_capacity, "Executable has no DOS signature.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   pe_offset = little32(dos + 0x3c);
   if ((uint64_t)pe_offset + sizeof header > (uint64_t)file_size ||
       !read_at(file, (long)pe_offset, header, sizeof header)) {
     fclose(file);
-    return refuse(reason, reason_capacity, "Executable has no PE header.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   if (memcmp(header, "PE\0\0", 4) != 0) {
     fclose(file);
-    return refuse(reason, reason_capacity, "Executable has no PE signature.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   machine = little16(header + 4);
   optional_size = little16(header + 20);
   if (machine != 0x014c) {
     fclose(file);
-    return refuse(reason, reason_capacity,
-                  "Executable is not an x86 PE image.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   if (optional_size < 2 ||
       (uint64_t)pe_offset + 24u + optional_size > (uint64_t)file_size ||
       !read_at(file, (long)pe_offset + 24, optional_magic,
                sizeof optional_magic)) {
     fclose(file);
-    return refuse(reason, reason_capacity,
-                  "Executable has an incomplete PE32 header.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   }
   fclose(file);
   if (little16(optional_magic) != 0x010b)
-    return refuse(reason, reason_capacity, "Executable is not a PE32 image.");
+    return refuse(reason, reason_capacity, kNotAProgram);
   return 1;
 }
 

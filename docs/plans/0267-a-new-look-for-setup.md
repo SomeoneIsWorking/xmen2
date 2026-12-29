@@ -41,5 +41,9 @@ their ports:
 Also asked for by avpe on 2026-12-29: an offscreen view does not start the gamepads, and the window stays hidden until its
 first picture is drawn.
 
-Asked for by fedora on 2026-12-29: setup-ui's own file list cannot leave drive C: on Windows. From a drive's root it needs a
-way up to a list of the drives (`src/file_list.cpp`, `FileList::enter` and `parent`).
+The list goes up from a drive's root to the list of drives on Windows since setup-ui 38dcec3.
+
+## Seen
+
+On 2026-12-29 in the real window on Linux, 1600x900: add your game, a refusal, the ZIP unpacking with its bar, and the game
+starting by itself afterwards. Not seen: Android's page on a device, and Windows. The desktop window is always wide.
