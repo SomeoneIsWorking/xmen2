@@ -1,0 +1,29 @@
+{
+  "opened": {"1": 0.306, "2": 0.693, "3": 0.693, "4": 0.693, "5": 0.693, "6": 0.693},
+  "prompt_scale": 1.7,
+  "heroes": [
+    {"name": "Magneto", "level": 8, "health": 1.0, "energy": 1.0},
+    {"name": "Cyclops", "level": 8, "health": 1.0, "energy": 1.0},
+    {"name": "Bishop", "level": 7, "health": 1.0, "energy": 0.5},
+    {"name": "Iceman", "level": 7, "health": 1.0, "energy": 1.0}
+  ],
+  "text": {
+    "desctext4": "(A) Details", "desctext5": "(B) Accept",
+    "pot_health_value": "10", "pot_energy_value": "10", "money_value": "3519",
+    "name": "Magneto", "level": "8",
+    "TEAM_XP": "XP", "TEAM_REMAININGPOINTS": "Remaining points",
+    "TEAM_STAT_BODY": "Body", "TEAM_STAT_FOCUS": "Focus",
+    "TEAM_STAT_STRIKE": "Strike", "TEAM_STAT_SPEED": "Speed",
+    "TEAM_STAT_HP": "HP", "TEAM_STAT_EP": "EP", "TEAM_STAT_DMG": "DMG",
+    "TEAM_STAT_ATK": "ATK", "TEAM_STAT_DEF": "DEF",
+    "RES_ENERGY": " ", "RES_MENTAL": " ", "RES_RADIATION": " ",
+    "RES_ELEMENTAL": " ",
+    "health": "128/131", "energy": "148/152", "damage": "5-7, 7-11",
+    "attack": "82", "defense": "91", "body": "22", "focus": "45",
+    "strike": "23", "speed": "22", "resist_energy": "25",
+    "resist_mental": "35", "resist_radiation": "25", "resist_elemental": "25",
+    "points_stats": "0", "points_skills": "0",
+    "TEAM_OPTION1": "Stats", "TEAM_OPTION2": "Skills",
+    "TEAM_OPTION3": "Gear", "TEAM_OPTION4": "AI"
+  }
+}
