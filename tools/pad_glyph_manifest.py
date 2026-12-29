@@ -39,7 +39,7 @@ import port_assets                                             # noqa: E402
 
 
 def load() -> tuple[int, str, list[str], dict[str, str], str, str,
-                    list[str], list[int]]:
+                    list[str], list[int], dict[str, str]]:
     data = json.loads(MANIFEST.read_text())
     first = data.get("first_codepoint")
     reserved = data.get("retail_font_codepoints")
@@ -70,7 +70,14 @@ def load() -> tuple[int, str, list[str], dict[str, str], str, str,
     # Every name must exist in the SHARED set. This is the check that catches a
     # rename over there before it publishes a blank prompt here.
     available = set(port_assets.names(set_name))
-    missing = [name for name in icons if name not in available]
+    # An icon drawn with the shared glyph of another name: the buttons a pad of
+    # today marks with two squares and three lines are Back and Start here.
+    art = data.get("art", {})
+    strangers = [name for name in art if name not in icons]
+    if strangers:
+        raise ValueError(f"glyphs.json gives art to unknown icon(s) {strangers!r}")
+    missing = [name for name in (art.get(icon, icon) for icon in icons)
+               if name not in available]
     if missing:
         raise ValueError(f"the shared set {set_name!r} has no glyph(s) "
                          f"{missing!r}. It has: {', '.join(sorted(available))}")
@@ -95,7 +102,7 @@ def load() -> tuple[int, str, list[str], dict[str, str], str, str,
     if first < 0 or first + len(icons) + 1 + len(keycap_parts) + len(reserved) > 256:
         raise ValueError("glyph codepoints do not fit in the game's one-byte text path")
     return (first, set_name, icons, picture, keyboard_set, keyboard_source,
-            keycap_parts, reserved)
+            keycap_parts, reserved, art)
 
 
 # The first byte past the Windows-1252 punctuation area; see the module doc.
@@ -114,7 +121,7 @@ def assign_codepoints(first: int, count: int, reserved: list[int]) -> list[int]:
 
 
 (FIRST_CODEPOINT, SET_NAME, PAD_ICONS, PICTURE, KEYBOARD_SET, KEYBOARD_SOURCE,
- KEYCAP_PARTS, RETAIL_FONT_CODEPOINTS) = load()
+ KEYCAP_PARTS, RETAIL_FONT_CODEPOINTS, ICON_ART) = load()
 ICONS = [*PAD_ICONS, PICTURE["name"]]
 _CODEPOINTS = assign_codepoints(FIRST_CODEPOINT, len(ICONS) + len(KEYCAP_PARTS),
                                 RETAIL_FONT_CODEPOINTS)
@@ -129,7 +136,8 @@ if LAST_CODEPOINT >= PRIVATE_END:
 
 def svg_paths() -> list[Path]:
     """Where the icons' art actually is, in codepoint order."""
-    return [port_assets.path(SET_NAME, name) for name in PAD_ICONS]
+    return [port_assets.path(SET_NAME, ICON_ART.get(name, name))
+            for name in PAD_ICONS]
 
 
 def picture_paths() -> list[Path]:
