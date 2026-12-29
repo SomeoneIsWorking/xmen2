@@ -163,9 +163,9 @@ int install_archive_prepare_to(const char *archive,
   }
 
   std::filesystem::path prepared_executable;
-  if (!lucent::zip::extract_install_unpublished(
-          archive, preparing, "XMen2.exe", prepared_executable, error,
-          kInstallLimits, progress)) {
+  if (!lucent::zip::extract_install_unpublished(archive, preparing, "XMen2.exe",
+                                                prepared_executable, error,
+                                                kInstallLimits, progress)) {
     std::string cleanup_error;
     clean_tree(preparing, cleanup_error);
     if (!cleanup_error.empty())

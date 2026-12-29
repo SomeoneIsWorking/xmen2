@@ -26,8 +26,8 @@ inline void u32(std::vector<unsigned char> &bytes, unsigned value) {
 }
 
 inline void entry(std::vector<unsigned char> &archive,
-           std::vector<unsigned char> &central, std::string_view name,
-           std::string_view content) {
+                  std::vector<unsigned char> &central, std::string_view name,
+                  std::string_view content) {
   const unsigned crc =
       crc32(0, reinterpret_cast<const Bytef *>(content.data()), content.size());
   const unsigned local_offset = archive.size();
@@ -65,9 +65,9 @@ inline void entry(std::vector<unsigned char> &archive,
   central.insert(central.end(), name.begin(), name.end());
 }
 
-inline void write_archive(
-    const std::filesystem::path &path,
-    const std::vector<std::pair<std::string, std::string>> &files) {
+inline void
+write_archive(const std::filesystem::path &path,
+              const std::vector<std::pair<std::string, std::string>> &files) {
   std::vector<unsigned char> archive;
   std::vector<unsigned char> central;
   for (const auto &[name, content] : files)

@@ -161,13 +161,14 @@ int directory_from_selection(const char *selection, char *directory,
   }
 
   char executable[X2_INSTALL_PATH_SIZE];
-  const int extracted = archive_destination
-                            ? x2::native::install_archive_prepare_to(
-                                  selection, archive_destination, executable,
-                                  sizeof executable, reason, reason_capacity, progress)
-                            : x2::native::install_archive_prepare(
-                                  selection, executable, sizeof executable,
-                                  reason, reason_capacity, progress);
+  const int extracted =
+      archive_destination
+          ? x2::native::install_archive_prepare_to(
+                selection, archive_destination, executable, sizeof executable,
+                reason, reason_capacity, progress)
+          : x2::native::install_archive_prepare(selection, executable,
+                                                sizeof executable, reason,
+                                                reason_capacity, progress);
   if (!extracted || !install_picker_directory_from_executable(
                         executable, directory, capacity)) {
     if (!reason[0])
@@ -190,7 +191,8 @@ int install_picker_resolve_selection(const char *selection,
   directory[0] = 0;
   reason[0] = 0;
   return directory_from_selection(selection, directory, capacity, reason,
-                                  reason_capacity, archive_destination, progress);
+                                  reason_capacity, archive_destination,
+                                  progress);
 }
 
 int install_picker_saved_directory(char *directory, unsigned capacity) {

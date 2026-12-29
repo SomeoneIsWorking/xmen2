@@ -14,17 +14,16 @@ InstallJudging::~InstallJudging() {
     thread_.join();
 }
 
-void InstallJudging::start(std::string selection,
-                           std::string unpack_to) {
+void InstallJudging::start(std::string selection, std::string unpack_to) {
   if (running())
     return;
   done_ = false;
   written_ = 0;
   total_ = 0;
   verdict_ = {};
-  thread_ = std::thread{
-      [this, chosen = std::move(selection),
-                         place = std::move(unpack_to)] { judge(chosen, place); }};
+  thread_ =
+      std::thread{[this, chosen = std::move(selection),
+                   place = std::move(unpack_to)] { judge(chosen, place); }};
 }
 
 void InstallJudging::judge(const std::string &selection,
@@ -37,12 +36,10 @@ void InstallJudging::judge(const std::string &selection,
     written_ = written;
     total_ = total;
   };
-  if (install_picker_resolve_selection(selection.c_str(),
-                                       unpack_to.empty() ? nullptr
-                                                         : unpack_to.c_str(),
-                                       directory.data(), directory.size(),
-                                       reason.data(), reason.size(),
-                                       unpacked)) {
+  if (install_picker_resolve_selection(
+          selection.c_str(), unpack_to.empty() ? nullptr : unpack_to.c_str(),
+          directory.data(), directory.size(), reason.data(), reason.size(),
+          unpacked)) {
     verdict_.directory = directory.data();
   } else {
     verdict_.refusal = reason[0]

@@ -127,10 +127,9 @@ AndroidInstallDevice::AndroidInstallDevice() {
   JavaCall java;
   if (!java.env())
     return;
-  jobject setup =
-      java.object(static_cast<jobject>(SDL_GetAndroidActivity()),
-                  "installSetup",
-                  "()Lcom/someoneisworking/xmen2/XMen2InstallSetup;");
+  jobject setup = java.object(
+      static_cast<jobject>(SDL_GetAndroidActivity()), "installSetup",
+      "()Lcom/someoneisworking/xmen2/XMen2InstallSetup;");
   if (setup)
     setup_ = java.env()->NewGlobalRef(setup);
 }
@@ -153,9 +152,9 @@ InstallDevice::Found AndroidInstallDevice::find() {
   if (!debug.empty() && judge(debug, found))
     return found;
 
-  jobject tree = java.object(
-      setup_, "folder",
-      "()Lio/github/someoneisworking/android/AndroidDocumentTree;");
+  jobject tree =
+      java.object(setup_, "folder",
+                  "()Lio/github/someoneisworking/android/AndroidDocumentTree;");
   if (tree) {
     found.folder = true;
     std::unique_ptr<HostFileTree> files =
@@ -168,8 +167,7 @@ InstallDevice::Found AndroidInstallDevice::find() {
     const std::string root = kAndroidDocumentTreeRoot;
     const std::string executable = root + kGame + "/XMen2.exe";
     struct stat info{};
-    if (host_stat(executable.c_str(), &info) == 0 &&
-        judge(executable, found)) {
+    if (host_stat(executable.c_str(), &info) == 0 && judge(executable, found)) {
       found.saves = root + kSaves;
       call("discardRetiredInstall");
       return found;
@@ -237,8 +235,8 @@ void AndroidInstallDevice::notify(const std::string &text, std::uint64_t copied,
   JavaCall java;
   if (java.env())
     java.run(setup_, "notifyProgress", "(Ljava/lang/String;JJ)V",
-             java.env()->NewStringUTF(text.c_str()),
-             static_cast<jlong>(copied), static_cast<jlong>(total));
+             java.env()->NewStringUTF(text.c_str()), static_cast<jlong>(copied),
+             static_cast<jlong>(total));
 }
 
 } // namespace x2::native
