@@ -1,22 +1,26 @@
 #include "player_input.h"
 #include "../native/x2_log.h"
+#include "device_start.hpp"
+#include "driven_menus.hpp"
 
+#include "../gpu/gpu_device.h"
+#include "binding_capture.hpp"
 #include "dinput8_controller_slots.h"
 #include "dinput_pad.h"
 #include "dinput_pad_virtual.h"
+#include "gameplay_control.h"
 #include "input_bindings.h"
 #include "pad_binding_rows.hpp"
 #include "player_participation.h"
 #include "player_participation_policy.h"
+#include "player_seats.hpp"
 #include "retail_front_end.hpp"
 #include "settings_store.h"
-#include "touch_runtime.h"
-#include "transient_controller_assignment.h"
 #include "x86rt.h"
 
+#include <array>
 #include <stdio.h>
 #include <string.h>
-#include <string>
 
 namespace x2::input {
 
@@ -33,20 +37,13 @@ Binding g_keyboard_base[INPUT_BINDING_ROWS];
 x2::config::Settings g_last;
 int g_have_base;
 int g_have_last;
-int g_last_pad[INPUT_PLAYERS] = {-2, -2, -2, -2};
-int g_last_controller_slot[INPUT_PLAYERS] = {-2, -2, -2, -2};
-int g_last_keyboard[INPUT_PLAYERS] = {-2, -2, -2, -2};
-int g_last_source_gamepad[INPUT_PLAYERS];
+std::array<int, INPUT_PLAYERS> g_last_pad{-2, -2, -2, -2};
+std::array<int, INPUT_PLAYERS> g_last_controller_slot{-2, -2, -2, -2};
+std::array<int, INPUT_PLAYERS> g_last_keyboard{-2, -2, -2, -2};
 /* The controller layout last published for each player. */
 x2::config::PadProfile g_last_layout[INPUT_PLAYERS];
-unsigned char g_last_keyboard_state[256];
 x2::input::PlayerParticipationPolicy g_participation;
 int g_have_participation;
-
-#define PAUSE_ROW 17u
-#define DI_JOYSTATE_BUTTONS 48u
-/* The physical code of button 0 (pad_binding_rows.hpp). */
-constexpr uint32_t kFirstButton = 0x15u;
 
 int capture_keyboard_base(void) {
   unsigned row;
@@ -63,83 +60,6 @@ int capture_keyboard_base(void) {
   return 1;
 }
 
-void resolve_pads(const x2::config::Settings *settings,
-                  int out[INPUT_PLAYERS]) {
-  int claimed[DINPUT_PAD_MAX] = {0};
-  unsigned player;
-  int pad;
-
-  for (player = 0; player < INPUT_PLAYERS; player++)
-    out[player] = -1;
-  /* A process-lifetime assignment names one exact live instance. It wins
-     over persisted reservations even while disconnected, so slot reuse or
-     a different stored controller cannot make the player roam. */
-  for (player = 0; player < INPUT_PLAYERS; player++) {
-    if (x2::input::transient_controller_has_assignment(player)) {
-      pad = x2::input::transient_controller_resolve(player);
-      if (pad >= 0 && !claimed[pad]) {
-        out[player] = pad;
-        claimed[pad] = 1;
-      }
-    }
-  }
-  for (player = 0; player < INPUT_PLAYERS; player++) {
-    const char *id = settings_player_controller(settings, player);
-    if (x2::input::transient_controller_has_assignment(player))
-      continue;
-    if (!id)
-      continue;
-    pad = dinput_pad_for_persistent_id(id);
-    if (pad >= 0 && !claimed[pad]) {
-      out[player] = pad;
-      claimed[pad] = 1;
-    }
-  }
-}
-
-/* Persistent ids of the real pads seen on the previous sync, by slot. */
-std::string g_seen_pads[DINPUT_PAD_MAX];
-
-/* No reservation of any kind: no session or stored controller (even an
-   absent one, which still waits for its own identity) and, for P2-P4, no
-   keyboard. */
-bool player_is_vacant(const x2::config::Settings *settings, unsigned player) {
-  return !x2::input::transient_controller_has_assignment(player) &&
-         settings_player_controller(settings, player) == nullptr &&
-         (player == 0u || settings_player_keyboard(settings, player) < 0);
-}
-
-/* A real pad that ARRIVES -- connected, or present at startup -- and that no
-   assignment names is given to the first vacant player as a session
-   assignment, so a phone's pad, or a second player's, works without opening
-   the assignment screen. Only on arrival: choosing None for it afterwards
-   sticks for the session. */
-void assign_arrived_pads(const x2::config::Settings *settings) {
-  int claimed[DINPUT_PAD_MAX] = {0};
-  std::string present[DINPUT_PAD_MAX];
-  int pad;
-  while ((pad = dinput_pad_first_physical(claimed)) >= 0) {
-    claimed[pad] = 1;
-    const char *id = dinput_pad_persistent_id(pad);
-    present[pad] = id ? id : "";
-    const bool has_arrived = present[pad] != g_seen_pads[pad];
-    const bool is_named =
-        x2::input::transient_controller_player_for_pad(pad) >= 0 ||
-        settings_controller_player(settings, id) !=
-            x2::config::kSettingsUnassigned;
-    if (!has_arrived || is_named)
-      continue;
-    for (unsigned player = 0; player < INPUT_PLAYERS; player++) {
-      if (player_is_vacant(settings, player)) {
-        x2::input::transient_controller_assign_on_arrival(pad, player);
-        break;
-      }
-    }
-  }
-  for (pad = 0; pad < DINPUT_PAD_MAX; pad++)
-    g_seen_pads[pad] = present[pad];
-}
-
 /* The buttons `player`'s controller follows. The menus read the same working
    set a fight does, so while one is up it holds the menus' buttons: A
    chooses and B goes back whatever they do in a fight. The drawn touch controls
@@ -148,9 +68,7 @@ void assign_arrived_pads(const x2::config::Settings *settings) {
    the four powers are on the buttons they are drawn on. */
 x2::config::PadProfile pad_layout(const x2::config::Settings &settings,
                                   unsigned player, int pad, bool in_menu) {
-  const bool touch = pad >= 0 && x2::input::touch_runtime_active() != 0 &&
-                     pad == dinput_pad_virtual_slot();
-  if (touch) {
+  if (player == 0u && player_seats().touch_plays()) {
     return {};
   }
   if (in_menu) {
@@ -158,55 +76,42 @@ x2::config::PadProfile pad_layout(const x2::config::Settings &settings,
   }
   const x2::config::PadProfile &own = settings.pad_profile[player];
   const uint32_t power = pad_binding_code(own, kPowerRow);
-  const bool casting = pad >= 0 && power >= kFirstButton &&
+  const bool casting = pad >= 0 && power >= kPadFirstButton &&
                        dinput_pad_button_uncounted(
-                           pad, static_cast<int>(power - kFirstButton)) != 0;
+                           pad, static_cast<int>(power - kPadFirstButton)) != 0;
   return casting ? pad_power_layout(own) : own;
 }
 
-int keyboard_code(const x2::config::Settings *settings, int profile_index,
-                  unsigned row, uint32_t *code) {
-  const x2::config::KeyboardProfile *profile;
-  uint32_t kind;
-
-  if (!settings || profile_index < 0 || row >= INPUT_BINDING_ROWS)
-    return 0;
-  profile = &settings->keyboard_profile[profile_index];
-  kind = g_keyboard_base[row].kind;
-  *code = g_keyboard_base[row].code;
-  if (profile->keyboard_set[row]) {
-    kind = profile->keyboard[row] ? 1u : 0u;
-    *code = profile->keyboard[row];
-  }
-  return kind == 1u;
-}
-
-uint8_t eligibility_mask(const x2::config::Settings *settings,
-                         const int keyboard[INPUT_PLAYERS]) {
-  uint8_t eligible = 0;
-  unsigned player;
-  for (player = 0; player < INPUT_PLAYERS; player++)
-    if (keyboard[player] >= 0 ||
-        x2::input::transient_controller_has_assignment(player) ||
-        settings_player_controller(settings, player))
-      eligible |= (uint8_t)(1u << player);
-  return eligible;
-}
-
-void sync_participation(CPU *cpu, const x2::config::Settings *settings,
-                        const int keyboard[INPUT_PLAYERS]) {
+/* `joins`: players whose device pressed Start. */
+void sync_participation(CPU *cpu, std::uint8_t joins) {
   x2::input::PlayerParticipationTransition transition;
-  uint8_t eligible;
   if (!g_have_participation) {
     x2::input::player_participation_policy_init(&g_participation);
     g_have_participation = 1;
   }
-  eligible = eligibility_mask(settings, keyboard);
+  const std::uint8_t eligible = player_seats().holders();
   x2::input::player_participation_policy_configure(&g_participation, eligible);
+  for (unsigned player = 0; player < INPUT_PLAYERS; player++) {
+    if ((joins >> player) & 1u) {
+      x2::input::player_participation_policy_note_start(&g_participation,
+                                                        player, 1);
+      x2::input::player_participation_policy_note_start(&g_participation,
+                                                        player, 0);
+    }
+  }
   transition = x2::input::player_participation_policy_consume(&g_participation);
   x2::native::player_participation_apply(cpu, transition.join,
                                          transition.leave);
   x2::native::player_participation_enforce_eligibility(cpu, eligible);
+}
+
+DeviceStartFrame start_frame(const CPU &cpu, bool in_menu) {
+  const x2::native::PlayersInGame players =
+      x2::native::player_participation_now(&cpu);
+  return {.playing = players.seats,
+          .in_play = !in_menu && !players.network &&
+                     x2_gameplay_control_active(gpu_frames_presented()) != 0,
+          .taken = binding_capture_active() || menus_driven()};
 }
 
 void publish_player(CPU *cpu, const x2::config::Settings *settings,
@@ -251,9 +156,7 @@ void publish_player(CPU *cpu, const x2::config::Settings *settings,
 
 void player_input_sync(CPU *cpu) {
   x2::config::Settings *settings;
-  int pad[INPUT_PLAYERS];
-  int controller_slot[INPUT_PLAYERS];
-  int keyboard[INPUT_PLAYERS];
+  std::array<int, INPUT_PLAYERS> controller_slot{};
   x2::config::PadProfile layout[INPUT_PLAYERS];
   unsigned player;
   int changed;
@@ -264,53 +167,42 @@ void player_input_sync(CPU *cpu) {
   if (!g_have_base && !capture_keyboard_base())
     return;
   settings = x2::config::settings_store();
-  assign_arrived_pads(settings);
-  resolve_pads(settings, pad);
+  player_seats().refresh(*settings);
+  const bool in_menu = x2::retail::FrontEnd::active_menu_object(*cpu) != 0u;
+  const std::uint8_t joins =
+      device_start_service(*cpu, *settings, start_frame(*cpu, in_menu));
+  const auto pad = player_seats().pads();
+  const auto keyboard = player_seats().keyboards();
   for (player = 0; player < INPUT_PLAYERS; player++) {
     controller_slot[player] =
         pad[player] < 0
             ? -1
             : x2::native::dinput8_controller_slot_for_host_pad(pad[player]);
-    keyboard[player] = settings_player_keyboard(settings, player);
-    if (player > 0u && x2::input::transient_controller_has_assignment(player))
-      keyboard[player] = -1;
   }
   changed = !g_have_last || memcmp(&g_last, settings, sizeof g_last) != 0 ||
-            memcmp(g_last_pad, pad, sizeof pad) != 0 ||
-            memcmp(g_last_controller_slot, controller_slot,
-                   sizeof controller_slot) != 0 ||
-            memcmp(g_last_keyboard, keyboard, sizeof keyboard) != 0;
-  const bool in_menu = x2::retail::FrontEnd::active_menu_object(*cpu) != 0u;
+            g_last_pad != pad || g_last_controller_slot != controller_slot ||
+            g_last_keyboard != keyboard;
   for (player = 0; player < INPUT_PLAYERS; player++) {
     layout[player] = pad_layout(*settings, player, pad[player], in_menu);
   }
   changed |= memcmp(g_last_layout, layout, sizeof layout) != 0;
   if (!changed) {
-    sync_participation(cpu, settings, keyboard);
+    sync_participation(cpu, joins);
     return;
   }
   for (player = 0; player < INPUT_PLAYERS; player++) {
-    if (g_have_last && (g_last_pad[player] != pad[player] ||
-                        g_last_keyboard[player] != keyboard[player]))
-      x2::input::player_participation_policy_note_start(&g_participation,
-                                                        player, 0);
     publish_player(cpu, settings, player, keyboard[player],
                    controller_slot[player], layout[player]);
-    if (pad[player] >= 0 && keyboard[player] < 0)
-      g_last_source_gamepad[player] = 1;
-    else if (keyboard[player] >= 0 && pad[player] < 0)
-      g_last_source_gamepad[player] = 0;
   }
-  const bool moved = !g_have_last || memcmp(g_last_pad, pad, sizeof pad) != 0 ||
-                     memcmp(g_last_controller_slot, controller_slot,
-                            sizeof controller_slot) != 0;
+  const bool moved = !g_have_last || g_last_pad != pad ||
+                     g_last_controller_slot != controller_slot;
   g_last = *settings;
   memcpy(g_last_layout, layout, sizeof layout);
-  memcpy(g_last_pad, pad, sizeof pad);
-  memcpy(g_last_controller_slot, controller_slot, sizeof controller_slot);
-  memcpy(g_last_keyboard, keyboard, sizeof keyboard);
+  g_last_pad = pad;
+  g_last_controller_slot = controller_slot;
+  g_last_keyboard = keyboard;
   g_have_last = 1;
-  sync_participation(cpu, settings, keyboard);
+  sync_participation(cpu, joins);
   if (!moved) {
     return;
   }
@@ -325,95 +217,7 @@ void player_input_sync(CPU *cpu) {
 int player_input_uses_gamepad(unsigned player) {
   return g_have_last && player < INPUT_PLAYERS &&
          g_last_controller_slot[player] >= 0 &&
-         (g_last_keyboard[player] < 0 || g_last_source_gamepad[player]);
-}
-
-void player_input_note_keyboard_state(const unsigned char *state,
-                                      unsigned bytes) {
-  unsigned player;
-  if (!state || !g_have_last)
-    return;
-  for (player = 0; player < INPUT_PLAYERS; player++) {
-    int profile_index = g_last_keyboard[player];
-    unsigned row;
-    if (profile_index < 0)
-      continue;
-    for (row = 0; row < INPUT_BINDING_ROWS; row++) {
-      const x2::config::KeyboardProfile *profile =
-          &g_last.keyboard_profile[profile_index];
-      uint32_t kind = g_keyboard_base[row].kind;
-      uint32_t code = g_keyboard_base[row].code;
-      if (profile->keyboard_set[row]) {
-        kind = profile->keyboard[row] ? 1u : 0u;
-        code = profile->keyboard[row];
-      }
-      if (kind == 1u && code < bytes && (state[code] & 0x80u)) {
-        g_last_source_gamepad[player] = 0;
-        break;
-      }
-    }
-  }
-
-  if (g_have_participation) {
-    for (player = 0; player < INPUT_PLAYERS; player++) {
-      uint32_t code;
-      unsigned other;
-      int ambiguous = 0;
-      if (!keyboard_code(&g_last, g_last_keyboard[player], PAUSE_ROW, &code) ||
-          code >= bytes || code >= 256u)
-        continue;
-      if (!(state[code] & 0x80u)) {
-        x2::input::player_participation_policy_note_start(&g_participation,
-                                                          player, 0);
-        continue;
-      }
-      if (g_last_keyboard_state[code] & 0x80u)
-        continue;
-      for (other = 0; other < INPUT_PLAYERS; other++) {
-        uint32_t other_code;
-        if (other == player || !keyboard_code(&g_last, g_last_keyboard[other],
-                                              PAUSE_ROW, &other_code))
-          continue;
-        if (other_code == code) {
-          ambiguous = 1;
-          break;
-        }
-      }
-      if (!ambiguous)
-        x2::input::player_participation_policy_note_start(&g_participation,
-                                                          player, 1);
-    }
-  }
-  memcpy(g_last_keyboard_state, state,
-         bytes < sizeof g_last_keyboard_state ? bytes
-                                              : sizeof g_last_keyboard_state);
-}
-
-void player_input_note_gamepad_activity(int pad) {
-  unsigned player;
-  for (player = 0; player < INPUT_PLAYERS; player++)
-    if (g_have_last && g_last_pad[player] == pad &&
-        g_last_controller_slot[player] >= 0)
-      g_last_source_gamepad[player] = 1;
-}
-
-void player_input_note_gamepad_state(int pad, const unsigned char *state,
-                                     unsigned bytes) {
-  unsigned player;
-
-  if (!state || pad < 0 || pad >= DINPUT_PAD_MAX)
-    return;
-  for (player = 0; player < INPUT_PLAYERS; player++) {
-    if (!g_have_last || g_last_pad[player] != pad)
-      continue;
-    const uint32_t code = pad_binding_code(g_last_layout[player], PAUSE_ROW);
-    const unsigned button = code - kFirstButton;
-    if (code < kFirstButton || DI_JOYSTATE_BUTTONS + button >= bytes)
-      continue;
-    x2::input::player_participation_policy_note_start(
-        &g_participation, player,
-        (state[DI_JOYSTATE_BUTTONS + button] & 0x80u) != 0);
-  }
+         (g_last_keyboard[player] < 0 || player_seats().plays_with_pad(player));
 }
 
 int player_input_pad_is_active_source(int pad) {
@@ -421,7 +225,7 @@ int player_input_pad_is_active_source(int pad) {
   for (player = 0; player < INPUT_PLAYERS; player++)
     if (g_have_last && g_last_pad[player] == pad &&
         g_last_controller_slot[player] >= 0)
-      return g_last_keyboard[player] < 0 || g_last_source_gamepad[player];
+      return player_input_uses_gamepad(player);
   return 0;
 }
 
@@ -432,6 +236,19 @@ int player_input_game_keyboard_binding(unsigned row, uint32_t *kind,
   *kind = g_keyboard_base[row].kind;
   *code = g_keyboard_base[row].code;
   return 1;
+}
+
+uint32_t player_input_key(const x2::config::Settings &settings, unsigned set,
+                          unsigned row) {
+  if (!g_have_base || set >= x2::config::kSettingsKeyboardProfiles ||
+      row >= INPUT_BINDING_ROWS) {
+    return 0u;
+  }
+  const x2::config::KeyboardProfile &keys = settings.keyboard_profile[set];
+  if (keys.keyboard_set[row]) {
+    return keys.keyboard[row];
+  }
+  return g_keyboard_base[row].kind == 1u ? g_keyboard_base[row].code : 0u;
 }
 
 int player_input_resolved_pad(unsigned player) {

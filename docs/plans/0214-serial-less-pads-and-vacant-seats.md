@@ -31,6 +31,9 @@ assignment screen.
 
 ## Landed (2026-12-15)
 
+Since [plan 266](0266-which-device-plays-for-whom.md) only player one gets a pad on arrival, and Start on any other
+asks who plays with it.
+
 - b31150d0 (Tiago) is the PR's commit without its `touch_pad.cpp` hunk. That hunk
   stopped touch claiming player one whenever a physical pad was connected,
   against the touch rule in `AGENTS.md`.

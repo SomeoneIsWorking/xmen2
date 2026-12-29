@@ -104,6 +104,26 @@ static uint32_t participation_manager(const CPU *cpu) {
 
 namespace x2::native {
 
+PlayersInGame player_participation_now(const CPU *cpu) {
+  PlayersInGame out = {0u, false};
+  const uint32_t manager = cpu ? participation_manager(cpu) : 0u;
+  if (!manager)
+    return out;
+  const x2::input::PlayerSeatMap map = read_seat_map(cpu);
+  for (unsigned player = 0; player < x2::input::kParticipationPlayers;
+       player++) {
+    const int32_t controller = map.controller_of_player[player];
+    if (controller < 0 ||
+        controller >= (int32_t)x2::input::kParticipationPlayers ||
+        !(uint8_t)thiscall_player(cpu, manager, PARTICIPATION_ACTIVE, player))
+      continue;
+    out.seats |= (uint8_t)(1u << controller);
+    if (!((map.local_controllers >> controller) & 1u))
+      out.network = true;
+  }
+  return out;
+}
+
 void player_participation_apply(CPU *cpu, uint8_t join_seats,
                                 uint8_t leave_seats) {
   uint32_t manager;

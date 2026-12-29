@@ -1,30 +1,24 @@
 ---
 id: 222
-title: a held button with the D-pad uses potions and calls allies
-status: planned
+title: The energy pack on LB, and Call Allies on LT
+status: done
 state_items: [S007, S008]
 tags: input,controller
 created: 2026-12-22
+updated: 2026-12-29
 ---
 
-# 0222 — D-pad chords for potions and Call Allies
+# 0222: the shoulder buttons
 
-## The request
-
-Raised by the user on 2026-12-22 (Fedora PC) as a thought they have been having: the health potion on
-R1 and the energy potion on L2 are awkward. They would like new chords, one held button with the
-D-pad, for the potions and for Call Allies.
+On 2026-12-22 the user found the potions on R1 and L2 awkward and thought of chords with the D-pad for them. On
+2026-12-29 they decided against chords for potions, as there are enough buttons: L1 and L2 change places, and L2 calls
+the allies. Chords for something else stay possible.
 
 ## Design
 
-- One held button turns the D-pad into the item pad, the way Use Powers turns A, B, X and Y into the
-  power wheel. Proposed: L1 held, up for health, down for energy, left or right for Call Allies.
-- While it is held the D-pad does not switch heroes. Released, it does as before.
-- The potions leave R1 and L2, which become free for the Buttons page.
-- The chord has directions, so its D-pad half is not remappable; the held button is a row on the
-  Buttons page (plan 218), under the same rules as Use Powers.
-- The HUD's potion prompts show the chord.
-
-## Open
-
-- Which button is held, and whether R1 and L2 keep the potions as well. The user's call.
+- LB uses the energy pack, RB the health pack as before, LT calls the allies. The console had the energy pack on LT and
+  no button for Call Allies. `layout_code` in `src/input/pad_binding_rows.cpp` holds the two changes; the console's own
+  table stays as recovered.
+- A player who had put something on LB keeps it, and the energy pack stays on LT for them.
+- Menus keep LT and LB as they were: turn back, and the action before.
+- The touch energy button presses LB.

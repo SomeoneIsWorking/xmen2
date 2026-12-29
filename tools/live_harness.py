@@ -88,6 +88,9 @@ class Case:
         env["X2_SAVE_DIR"] = str(self.profile)
         env["X2_LOG_DIR"] = str(self.profile / "logs")
         env["SDL_AUDIODRIVER"] = "dummy"
+        # Only the port's own virtual pad: a controller another program plugs
+        # in here, a test's or a player's, would press buttons in this run.
+        env["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"] = "0x045e/0x028e"
         cmd = [*self.options.runner, str(binary), "--d3d8", "--control=%d" % self.port, *args]
         # --set is the binary's highest-precedence cvar source, above
         # x2native-runtime.conf and the X2_* environment. It is NOT the same

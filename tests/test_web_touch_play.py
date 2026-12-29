@@ -39,9 +39,8 @@ EVERYTHING_TO_THE_POINTER = (
     "window, rotation or layout change",
     "log     [touch] [HB] published to the pad: 0 button change(s) (0 refused), "
     "0 axis change(s) (0 refused)",
-    "log     [touch] [HB] a controller chosen in this run already holds player "
-    "one (3 time(s) asked), so the touch pad was not claimed for it -- if "
-    "nothing moves, THAT controller is what the guest is reading",
+    "log     [touch] [HB] player one plays with a controller of their own (3 "
+    "time(s) asked), and no drawn control was touched",
 )
 
 # The two cases where the drop count is non-zero. They are different faults and
@@ -113,7 +112,7 @@ class CensusReaderTest(unittest.TestCase):
         self.assertEqual(census.gate, "never-seen")
         self.assertEqual(census.zones, 0)
         self.assertEqual(census.buttons, 0)
-        self.assertEqual(census.player_one, "held-by-transient")
+        self.assertEqual(census.player_one, "held-by-pad")
 
     def test_the_two_runs_are_told_apart_by_the_gate_and_the_pad(self):
         """The whole point: both saw 32 contacts. Only the gate, the zone
@@ -183,15 +182,9 @@ class CensusReaderTest(unittest.TestCase):
 
 PLAYER_ONE_LINES = {
     "claimed": "log     [touch] [HB] the touch pad was claimed for player one",
-    "refused": "log     [touch] [HB] the touch pad was REFUSED -- touch cannot "
-               "reach gameplay in this run",
-    "held-by-transient":
-        "log     [touch] [HB] a controller chosen in this run already holds "
-        "player one (3 time(s) asked), so the touch pad was not claimed for it",
-    "held-by-setting":
-        "log     [touch] [HB] a stored controller reservation holds player one "
-        "(2 time(s) asked), so the touch pad was not claimed for it -- clear it "
-        "in the settings to play by touch",
+    "held-by-pad":
+        "log     [touch] [HB] player one plays with a controller of their own "
+        "(3 time(s) asked), and no drawn control was touched",
     "no-slot":
         "log     [touch] [HB] the touch pad had no inventory slot when player "
         "one was asked for (5 time(s)), so nothing was claimed and touch cannot "

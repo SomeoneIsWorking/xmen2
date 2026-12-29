@@ -13,8 +13,8 @@
 namespace x2::input {
 namespace {
 
-/* The one place an action becomes pad buttons. Derived from the Xbox release
-   bindings in src/native/xbox_defaults.cpp, never invented per screen. A
+/* The one place an action becomes pad buttons. The buttons are the
+   port's layout (pad_binding_rows.cpp), never invented per screen. A
    power is RT with the face button its slot pairs with (FUN_004fc970's table at
    0x006dc37c: slots 0..3 are LowAttack, HighAttack, Guard, Jump -- A, B, X,
    Y), pressed together as the retail ring teaches. */
@@ -33,7 +33,7 @@ constexpr std::array<ActionButtons, 17> kActionButtons = {{
     {TouchAction::Power2, {"righttrigger", "b"}, 2},
     {TouchAction::Power3, {"righttrigger", "x"}, 2},
     {TouchAction::Power4, {"righttrigger", "y"}, 2},
-    {TouchAction::EnergyPack, {"lefttrigger"}, 1},
+    {TouchAction::EnergyPack, {"leftshoulder"}, 1},
     {TouchAction::HealthPack, {"rightshoulder"}, 1},
     {TouchAction::NextHero, {"up"}, 1},
     {TouchAction::PreviousHero, {"down"}, 1},
@@ -194,7 +194,7 @@ void PadPublisher::publish(std::span<const ActionEvent> events) {
      player resolves to is one the guest never polls -- measured in a browser
      as 48 contacts published to a pad read zero times. */
   touch_pad::ensure();
-  touch_pad::claim_player_one();
+  touch_pad::claim_player_one(true);
   for (const auto &event : events) {
     publish_button(event);
   }

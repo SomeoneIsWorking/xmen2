@@ -1,6 +1,5 @@
 #include "settings.h"
 #include "host_files.h"
-#include "input_assignments.h"
 #include "platform_posix.h"
 
 #include <ctype.h>
@@ -390,6 +389,11 @@ int parse_line(ParseState *state, char *line) {
   return 0;
 }
 
+int input_owner_valid(int player) {
+  return player == kSettingsUnassigned ||
+         (player >= 0 && player < (int)kSettingsPlayers);
+}
+
 int settings_valid(const Settings *settings) {
   unsigned i, j;
   if (!x2_hud_settings_valid(&settings->hud))
@@ -428,7 +432,7 @@ int settings_valid(const Settings *settings) {
           (a->player >= 0 && a->player == settings->controller[j].player))
         return 0;
   }
-  return input_assignments_valid(settings);
+  return 1;
 }
 
 int migrate_legacy(ParseState *state) {
@@ -464,12 +468,17 @@ int migrate_legacy(ParseState *state) {
           return 0;
         settings->keyboard_profile[profile] = original[legacy->profile];
       }
-      if (!settings_assign_keyboard(settings, profile, (int)i))
-        return 0;
+      settings->keyboard_player[profile] = (int8_t)i;
     }
-    if (legacy->device == LEGACY_GAMEPAD &&
-        !settings_assign_controller(settings, legacy->id, (int)i))
-      return 0;
+    if (legacy->device == LEGACY_GAMEPAD) {
+      /* One controller named for two players is the later one's. */
+      for (ControllerAssignment &other : settings->controller)
+        if (strcmp(other.id, legacy->id) == 0)
+          other = {.id = {}, .player = kSettingsUnassigned};
+      snprintf(settings->controller[i].id, sizeof settings->controller[i].id,
+               "%s", legacy->id);
+      settings->controller[i].player = (int8_t)i;
+    }
   }
   return 1;
 }

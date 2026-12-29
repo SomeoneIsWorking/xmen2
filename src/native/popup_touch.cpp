@@ -17,6 +17,7 @@
 #include "menu_scene.hpp"
 #include "menu_text.hpp"
 #include "popup_dialog.hpp"
+#include "popup_rows.hpp"
 #include "popup_touch_drawn.hpp"
 #include "touch_menu_source.hpp"
 #include "x86rt.h"
@@ -501,7 +502,7 @@ extern "C" void x2_override_005ea9e0(CPU *cpu) {
     return;
   }
   g_popup_touch.restore_frame(*cpu, popup);
-  x86_guest_body(cpu, "XMen2.exe", exe::PopupDialog_Draw);
+  x2::native::popup_rows_draw(cpu);
 }
 
 extern "C" void x2_override_005ea2c0(CPU *cpu) {
@@ -515,7 +516,7 @@ extern "C" void x2_override_005ea2c0(CPU *cpu) {
     cpu->reg[kX86pEsp] += 4u + 20u;
     return;
   }
-  x86_guest_body(cpu, "XMen2.exe", exe::PopupDialog_OnMouse);
+  x2::native::popup_rows_pointer(cpu);
 }
 
 extern "C" void x2_override_005e9070(CPU *cpu) {

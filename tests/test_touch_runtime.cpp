@@ -39,16 +39,17 @@
 #include "cutscene_skip.h"
 #include "dinput_pad.h"
 #include "dinput_pad_virtual.h"
+#include "dinput_system.h"
 #include "directinput_controller_sample.h"
 #include "gameplay_control.h"
 #include "guest_clock.h"
+#include "player_seats.hpp"
 #include "settings.h"
 #include "settings_store.h"
 #include "touch_census.h"
 #include "touch_inject.h"
 #include "touch_runtime.h"
 #include "touch_source.h"
-#include "transient_controller_assignment.h"
 
 #include "touch_controls.h"
 
@@ -65,6 +66,9 @@ const char *save_dir(void) { return X2_TEST_TOUCH_RUNTIME_ROOT; }
    it as frames would. */
 unsigned long g_frame = 1u;
 unsigned long gpu_frames_presented(void) { return g_frame; }
+
+/* A phone: the drawn controls and no keyboard. */
+int dinput_system_keyboard_present(void) { return 0; }
 
 namespace {
 
@@ -294,13 +298,13 @@ int main() {
    * follows -- the claim, the presses, the axes, the guest's own buffer --
    * is made in its presence.
    */
-  check(settings_assign_controller(x2::config::settings_store(),
-                                   "a-pad-that-is-not-here", 0) != 0,
-        "a stale reservation for an absent controller is stored",
-        "the ordinary state of a phone that once saw a Bluetooth pad");
-  check(settings_player_controller(x2::config::settings_store(), 0) != nullptr,
-        "and player one's stored reservation names it",
-        "so the run below is made under one");
+  x2::config::settings_store()->controller[0] = {.id = "a-pad-that-is-not-here",
+                                                 .player = 0};
+  x2::input::player_seats().refresh(*x2::config::settings_store());
+  check(
+      x2::input::player_seats().device(0, x2::input::Kind::gamepad).has_value(),
+      "player one's stored controller is one that is not here",
+      "so the run below is made under one");
   x2::input::touch_runtime_window(window);
 
   /* The census's OTHER branch, printed before anything has been touched.
@@ -396,7 +400,7 @@ int main() {
             std::to_string(static_cast<int>(jump_y)));
   check(button_down(pad, "y"), "Jump reaches the pad the game reads",
         "gamepad button y is down");
-  check(x2::input::transient_controller_has_assignment(0) != 0,
+  check(x2::input::player_seats().pads()[0] == dinput_pad_virtual_slot(),
         "the touch pad is claimed by player one despite the stale reservation",
         "the reserved controller is not here, so it holds nothing");
 
@@ -603,8 +607,7 @@ int main() {
             std::to_string(census.axes_refused) + " refused");
   check(census.player_one_claimed == 1,
         "the census recorded the player-one claim exactly once",
-        std::to_string(census.player_one_claimed) + " claim(s), " +
-            std::to_string(census.player_one_refused) + " refusal(s)");
+        std::to_string(census.player_one_claimed) + " claim(s)");
   check(census.cancelled_window_gone > 0,
         "the census recorded the focus-loss cancel under that cause",
         std::to_string(census.cancelled_window_gone) + " for a lost window, " +

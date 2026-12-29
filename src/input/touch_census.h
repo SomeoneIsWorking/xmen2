@@ -54,10 +54,8 @@ struct TouchCensus {
    * two of the three cases did not exist.
    */
   unsigned long player_one_claimed;
-  unsigned long player_one_refused;
-  unsigned long player_one_held_by_transient; /* a pad chosen this run */
-  unsigned long player_one_held_by_setting;   /* a stored reservation */
-  unsigned long player_one_no_slot;           /* the pad is not open yet */
+  unsigned long player_one_held_by_pad; /* player one's own controller */
+  unsigned long player_one_no_slot;     /* the pad is not open yet */
   /*
    * Why a held zone was let go, counted apart.
    *

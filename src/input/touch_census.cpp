@@ -126,21 +126,13 @@ void touch_census_report(const char *tag, int has_window, int touch_devices,
                   "%lu axis change(s) (%lu refused)",
                   prefix, g_census.buttons_published, g_census.buttons_refused,
                   g_census.axes_published, g_census.axes_refused);
-  if (g_census.player_one_claimed == 0 && g_census.player_one_refused == 0) {
-    /* Say which of the three it was, by the count that was actually taken. */
-    if (g_census.player_one_held_by_transient) {
+  if (g_census.player_one_claimed == 0) {
+    /* Say which it was, by the count that was actually taken. */
+    if (g_census.player_one_held_by_pad) {
       lucent_log_info("touch",
-                      "%sa controller chosen in this run already holds player "
-                      "one (%lu time(s) asked), so the touch pad was not "
-                      "claimed for it -- if nothing moves, THAT controller is "
-                      "what the guest is reading",
-                      prefix, g_census.player_one_held_by_transient);
-    } else if (g_census.player_one_held_by_setting) {
-      lucent_log_info("touch",
-                      "%sa stored controller reservation holds player one (%lu "
-                      "time(s) asked), so the touch pad was not claimed for it "
-                      "-- clear it in the settings to play by touch",
-                      prefix, g_census.player_one_held_by_setting);
+                      "%splayer one plays with a controller of their own (%lu "
+                      "time(s) asked), and no drawn control was touched",
+                      prefix, g_census.player_one_held_by_pad);
     } else if (g_census.player_one_no_slot) {
       lucent_log_info("touch",
                       "%sthe touch pad had no inventory slot when player one "
@@ -155,11 +147,8 @@ void touch_census_report(const char *tag, int has_window, int touch_devices,
                       prefix);
     }
   } else {
-    lucent_log_info("touch", "%sthe touch pad was %s for player one", prefix,
-                    g_census.player_one_claimed
-                        ? "claimed"
-                        : "REFUSED -- touch cannot reach "
-                          "gameplay in this run");
+    lucent_log_info("touch", "%sthe touch pad was claimed for player one",
+                    prefix);
   }
 }
 

@@ -16,6 +16,12 @@ namespace x2::native {
 void port_option_show_seat(unsigned seat);
 unsigned port_option_seat();
 
+/* The row stands for something now; a row of the Devices page may not. */
+bool port_option_shown(const PortOptionRow &row);
+/* Its label, or the name of the device it stands for. */
+std::string port_option_label(const PortOptionRow &row);
+/* The device it stands for was used just now. */
+bool port_option_in_use(const PortOptionRow &row);
 /* A port row's value in words; a game setting's is read off its own item
    (options_screen.hpp). */
 std::string port_option_value(const PortOptionRow &row);

@@ -165,7 +165,7 @@ void TouchRuntime::ready_pad() {
      press that claims it is lost while player one resolves. */
   if (window_ != nullptr && active()) {
     touch_pad::ensure();
-    touch_pad::claim_player_one();
+    touch_pad::claim_player_one(x2::input::touch_source_is_touch() != 0);
   }
 }
 

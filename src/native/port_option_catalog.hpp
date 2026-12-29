@@ -23,12 +23,14 @@ enum class PortPage {
   Gameplay,
   /* New versions of the port (game_update.hpp). */
   Updates,
+  /* Every keyboard and controller, and the player it plays for. */
+  Devices,
   /* One player's devices, and that player's keys and buttons. */
   Seat,
   Keys,
   Buttons
 };
-inline constexpr std::size_t kPortPages = 11u;
+inline constexpr std::size_t kPortPages = 12u;
 
 enum class PortRowKind {
   /* Opens `opens`. */
@@ -77,8 +79,13 @@ struct PortOptionRow {
 
 /* The keys of numbered rows. */
 inline constexpr std::string_view kPlayerRowKey = "player_";
+inline constexpr std::string_view kDeviceRowKey = "device_";
 inline constexpr std::string_view kKeyBindingRowKey = "binding_";
 inline constexpr std::string_view kPadBindingRowKey = "pad_";
+/* The most devices the page lists: eight controllers and the four keyboards.
+   Its rows stand for the devices there are, in order; the rest are not shown
+   (port_option_shown). */
+inline constexpr unsigned kDeviceRows = 12u;
 /* The number after `prefix` in `key`, or -1. */
 int port_row_number(std::string_view key, std::string_view prefix);
 

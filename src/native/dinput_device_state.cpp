@@ -4,6 +4,7 @@
 #include "guest_memory.h"
 
 #include "../input/binding_capture.hpp"
+#include "../input/device_start.hpp"
 #include "../input/driven_menus.hpp"
 #include "dinput8_hotplug.h"
 #include "dinput_fifo.h"
@@ -16,7 +17,6 @@
 #include "guest_clock.h"
 #include "input_record.h"
 #include "joystick_neutral.h"
-#include "player_input.h"
 
 #include "stdcall_import.h"
 #include <stdio.h>
@@ -30,26 +30,6 @@ namespace x2::native {
 #define DIERR_INPUTLOST 0x8007001Eu
 
 static void ret_get_state(CPU *C, uint32_t result) { ret_com(C, result, 2); }
-
-static int joystick_active(uint32_t out, uint32_t bytes, int32_t lo,
-                           int32_t hi) {
-  int32_t mid = lo + (hi - lo) / 2;
-  int32_t threshold = (hi - lo) / 10;
-  uint32_t i;
-  if (bytes < 49u)
-    return 0;
-  for (i = 0; i < 6u; i++) {
-    int32_t value = (int32_t)RD32(out + i * 4u);
-    if (value < mid - threshold || value > mid + threshold)
-      return 1;
-  }
-  if (RD32(out + 32u) != 0xFFFFFFFFu)
-    return 1;
-  for (i = 48u; i < bytes && i < 80u; i++)
-    if (*((unsigned char *)guest_memory_pointer(out + i)) & 0x80u)
-      return 1;
-  return 0;
-}
 
 static void write_neutral(const DInputDevice *device, uint32_t out,
                           uint32_t bytes) {
@@ -125,15 +105,14 @@ void dinput_device_get_state(CPU *C, DInputDevice *device) {
       write_neutral(device, out, bytes);
       dinput_fifo_write_channel(out, bytes, x2::input::kDrivenMenusChannel);
     }
-    x2::input::player_input_note_keyboard_state(
-        guest_memory_as<const unsigned char>(out), bytes);
+    x2::input::device_start_keyboard(guest_memory_as<unsigned char>(out),
+                                     bytes);
   } else if (device->kind == DINPUT_DEV_JOYSTICK) {
     x2::native::dinput_joystick_state(pad, device->axis_lo, device->axis_hi,
                                       out, bytes);
-    if (joystick_active(out, bytes, device->axis_lo, device->axis_hi))
-      x2::input::player_input_note_gamepad_activity(pad);
-    x2::input::player_input_note_gamepad_state(
-        pad, guest_memory_as<const unsigned char>(out), bytes);
+    if (x2::input::device_start_withholds(
+            pad, guest_memory_as<const unsigned char>(out), bytes))
+      write_neutral(device, out, bytes);
   } else {
     dinput_system_mouse_state(out, bytes);
   }

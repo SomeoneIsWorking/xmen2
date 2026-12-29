@@ -139,6 +139,14 @@ int dinput_system_available(void) {
 #endif
 }
 
+int dinput_system_keyboard_present(void) {
+#ifdef X2_WITH_SDL
+  return SDL_HasKeyboard();
+#else
+  return 0;
+#endif
+}
+
 unsigned long dinput_system_blind_reads(void) { return g_blind_reads; }
 
 static void say_blind(const char *what) {

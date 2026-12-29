@@ -25,9 +25,10 @@ void prepare_for_host();
 /* Attach the pad if it is not attached; counted, reported once on failure. */
 void ensure();
 
-/* Fill player one's vacancy with the pad, if a real controller has not
-   already claimed it. Retried until a slot exists. */
-void claim_player_one();
+/* Player one plays with the pad: once a control is `touched`, and before
+   that, so that the first tap counts, while player one has no controller of
+   their own (player_seats.hpp). Retried until a slot exists. */
+void claim_player_one(bool touched);
 
 /* Touch devices this host reported when asked, or -1 if it never was. */
 int host_devices();

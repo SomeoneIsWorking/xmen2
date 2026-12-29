@@ -78,14 +78,19 @@ void control_ui_key_route(x2::native::Socket fd, const char *query) {
 }
 
 /*
- * Click at the window: a pointer move, press and release in SDL's queue.
+ * Click at the window: a pointer move, press and release in SDL's queue, or
+ * the press and the release as two requests, for a menu that ignores a click
+ * shorter than a frame, or one released in the frame the pointer moves in.
  */
 void control_ui_click_route(x2::native::Socket fd, const char *query) {
-  char xs[16] = "", ys[16] = "";
+  char xs[16] = "", ys[16] = "", phase[8] = "";
   SDL_Event event;
   Uint64 now;
   float x, y;
 
+  control_query_arg(query, "phase", phase, sizeof phase);
+  const bool presses = strcmp(phase, "up") != 0;
+  const bool releases = strcmp(phase, "down") != 0;
   if (!control_query_arg(query, "x", xs, sizeof xs) ||
       !control_query_arg(query, "y", ys, sizeof ys)) {
     control_reply_text(fd, 400, "Bad Request",
@@ -103,7 +108,7 @@ void control_ui_click_route(x2::native::Socket fd, const char *query) {
   event.motion.which = SDL_TOUCH_MOUSEID + 1u; /* not the touch synthetic */
   event.motion.x = x;
   event.motion.y = y;
-  if (!SDL_PushEvent(&event)) {
+  if (presses && !SDL_PushEvent(&event)) {
     control_reply_text(fd, 503, "Service Unavailable",
                        "SDL refused the pointer move: %s\n", SDL_GetError());
     return;
@@ -117,7 +122,7 @@ void control_ui_click_route(x2::native::Socket fd, const char *query) {
   event.button.clicks = 1;
   event.button.x = x;
   event.button.y = y;
-  if (!SDL_PushEvent(&event)) {
+  if (presses && !SDL_PushEvent(&event)) {
     control_reply_text(fd, 503, "Service Unavailable",
                        "SDL refused the press: %s\n", SDL_GetError());
     return;
@@ -125,7 +130,7 @@ void control_ui_click_route(x2::native::Socket fd, const char *query) {
   event.button.type = SDL_EVENT_MOUSE_BUTTON_UP;
   event.button.timestamp = now + 2u;
   event.button.down = false;
-  if (!SDL_PushEvent(&event)) {
+  if (releases && !SDL_PushEvent(&event)) {
     control_reply_text(fd, 503, "Service Unavailable",
                        "the press was delivered but SDL refused the "
                        "release: %s\n",

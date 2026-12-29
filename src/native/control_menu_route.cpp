@@ -121,7 +121,8 @@ void put_row(std::string *out, const menu::MenuSnapshot &menu,
   put_text(out, "class", menu::item_class_name(item.item_class));
   const native::PortOptionRow *port =
       native::port_option_row_of_item(item.name);
-  put_text(out, "label", port != nullptr ? port->label : item.label);
+  put_text(out, "label",
+           port != nullptr ? native::port_option_label(*port) : item.label);
   const menu::MenuItem *value =
       item.value_item >= 0
           ? &menu.items[static_cast<std::size_t>(item.value_item)]

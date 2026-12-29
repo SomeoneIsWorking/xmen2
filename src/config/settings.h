@@ -103,8 +103,8 @@ struct Settings {
   /* update.check: look for a new version once a day (game_update.hpp). */
   uint8_t update_check;
   X2HudSettings hud;
-  /* Device-assignment grid: each row has one owner or is unassigned. P1 may
-     own one row of each kind for hotswap. P2-P4 own one device total. */
+  /* The player each set of keys and each known controller plays for, as saved.
+     Who may hold what is src/input/player_seats.hpp's. */
   int8_t keyboard_player[kSettingsKeyboardProfiles];
   ControllerAssignment controller[kSettingsControllerAssignments];
   KeyboardProfile keyboard_profile[kSettingsKeyboardProfiles];
@@ -119,11 +119,5 @@ const char *window_mode_name(WindowMode mode);
 /* The mode as a settings screen names it. */
 const char *window_mode_label(WindowMode mode);
 int window_mode_parse(const char *text, WindowMode *mode);
-int settings_assign_keyboard(Settings *settings, unsigned profile, int player);
-int settings_assign_controller(Settings *settings, const char *id, int player);
-int settings_controller_player(const Settings *settings, const char *id);
-const char *settings_player_controller(const Settings *settings,
-                                       unsigned player);
-int settings_player_keyboard(const Settings *settings, unsigned player);
 
 } // namespace x2::config

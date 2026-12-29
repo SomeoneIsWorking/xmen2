@@ -10,6 +10,7 @@ namespace {
 
 /* The PC's Solo row: "Call Allies" in a fight, "previous" in a menu. */
 constexpr unsigned kCallAllies = 11u;
+constexpr unsigned kEnergyPack = 9u;
 /* Attack, Smash, Jump and Use, which cast the powers. */
 constexpr unsigned kFirstFaceRow = 4u;
 constexpr unsigned kLastFaceRow = 7u;
@@ -34,6 +35,33 @@ std::uint32_t console_code(unsigned row) {
   return 0u;
 }
 
+bool holds(const x2::config::PadProfile &profile, std::uint32_t code) {
+  for (unsigned row = 0; row < INPUT_BINDING_ROWS; ++row) {
+    if (profile.set[row] != 0u && profile.code[row] == code) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The port's layout: the console's, with the energy pack on LB beside the
+   health pack on RB, and Call Allies, which the console has no button for, on
+   LT. A player whose own choice took LB before LB was the energy pack's keeps
+   that pack on LT. */
+std::uint32_t layout_code(const x2::config::PadProfile &profile, unsigned row) {
+  const bool shoulder_taken = holds(profile, kPadLeftShoulder);
+  if (row == kEnergyPack) {
+    return shoulder_taken ? kPadLeftTrigger : kPadLeftShoulder;
+  }
+  if (row == kCallAllies) {
+    const bool pack_on_trigger =
+        profile.set[kEnergyPack] == 0u && shoulder_taken;
+    return pack_on_trigger || holds(profile, kPadLeftTrigger) ? 0u
+                                                              : kPadLeftTrigger;
+  }
+  return console_code(row);
+}
+
 bool can_rebind(unsigned row) {
   return row == kCallAllies || is_button(console_code(row));
 }
@@ -49,7 +77,8 @@ std::vector<unsigned> make_rows() {
 }
 
 void put(x2::config::PadProfile &profile, unsigned row, std::uint32_t code) {
-  const bool own = code != console_code(row);
+  profile.set[row] = 0u;
+  const bool own = code != layout_code(profile, row);
   profile.set[row] = own ? 1u : 0u;
   profile.code[row] = own ? static_cast<std::uint8_t>(code) : 0u;
 }
@@ -67,7 +96,7 @@ std::uint32_t pad_binding_code(const x2::config::PadProfile &profile,
     return 0u;
   }
   return profile.set[row] != 0u && can_rebind(row) ? profile.code[row]
-                                                   : console_code(row);
+                                                   : layout_code(profile, row);
 }
 
 bool pad_binding_assign(x2::config::PadProfile &profile, unsigned row,
@@ -86,6 +115,10 @@ bool pad_binding_assign(x2::config::PadProfile &profile, unsigned row,
     }
   }
   put(changed, row, code);
+  /* One that ends on its own button is nobody's choice any more. */
+  for (const unsigned other : pad_binding_rows()) {
+    put(changed, other, pad_binding_code(changed, other));
+  }
   if (is_face_button(pad_binding_code(changed, kPowerRow))) {
     return false;
   }
@@ -94,7 +127,8 @@ bool pad_binding_assign(x2::config::PadProfile &profile, unsigned row,
 }
 
 bool pad_binding_restore(x2::config::PadProfile &profile, unsigned row) {
-  return pad_binding_assign(profile, row, console_code(row));
+  return pad_binding_assign(profile, row,
+                            layout_code(x2::config::PadProfile{}, row));
 }
 
 x2::config::PadProfile pad_power_layout(const x2::config::PadProfile &profile) {
@@ -112,6 +146,7 @@ x2::config::PadProfile pad_power_layout(const x2::config::PadProfile &profile) {
 x2::config::PadProfile pad_menu_layout() {
   x2::config::PadProfile out{};
   put(out, kCallAllies, kPadLeftShoulder);
+  put(out, kEnergyPack, kPadLeftTrigger);
   return out;
 }
 

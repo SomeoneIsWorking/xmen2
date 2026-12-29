@@ -10,7 +10,7 @@
 #include "../native/dinput_pad_virtual.h"
 #include "../native/host_touch.h"
 #include "../native/x2_log.h"
-#include "transient_controller_assignment.h"
+#include "player_seats.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -52,19 +52,6 @@ void prepare_for_host() {
   ensure();
 }
 
-/*
- * Claim player one for the pad that touch publishes through.
- *
- * A pad only reaches the guest once a player resolves to it, and a player
- * resolves only from an explicit transient assignment or a persisted
- * reservation. On a phone neither exists on a first run, so every touch was
- * routed into a pad no player was reading: the probe reported the game
- * polling buttons that were never down, while SDL's own touch-to-mouse
- * emulation carried presses to menus and nothing to gameplay.
- *
- * A controller the player already chose keeps player one, so plugging a real
- * pad in still wins; this only fills the vacancy.
- */
 /*
  * The pad the overlay publishes through.
  *
@@ -108,48 +95,18 @@ void ensure() {
                "on-screen controls cannot reach gameplay in this run\n");
 }
 
-void claim_player_one() {
-  static bool attempted = false;
-  if (attempted)
-    return;
-  /* A seat a pad was given only because it arrived first is not a choice,
-     so touch takes it: the device the player is touching now decides. */
-  if (x2::input::transient_controller_has_assignment(0) &&
-      !x2::input::transient_controller_given_on_arrival(0)) {
-    x2::input::touch_census()->player_one_held_by_transient++;
-    return;
-  }
-  /*
-   * A STORED reservation only holds player one while the controller it names
-   * is actually here.
-   *
-   * This used to test that the setting existed at all, which is not what
-   * holds a player: player_input_sync resolves a reservation through
-   * dinput_pad_for_persistent_id and leaves the player unassigned when that
-   * device is absent. So a phone whose owner had once paired a Bluetooth pad
-   * kept a reservation nothing could satisfy, player one ended up with no
-   * controller whatsoever, and touch declined to fill the vacancy it exists
-   * to fill. Same resolver, same answer.
-   */
-  const char *const reserved =
-      settings_player_controller(x2::config::settings_store(), 0);
-  if (reserved && dinput_pad_for_persistent_id(reserved) >= 0) {
-    x2::input::touch_census()->player_one_held_by_setting++;
-    return;
-  }
-  const int slot = dinput_pad_virtual_slot();
-  if (slot < 0) {
-    x2::input::touch_census()->player_one_no_slot++;
+void claim_player_one(bool touched) {
+  x2::input::TouchCensus &census = *x2::input::touch_census();
+  if (dinput_pad_virtual_slot() < 0) {
+    census.player_one_no_slot++;
     return; /* Not opened yet; try again on the next contact. */
   }
-  attempted = true;
-  if (x2::input::transient_controller_assign(slot, 0)) {
-    x2::input::touch_census()->player_one_claimed++;
-  } else {
-    x2::input::touch_census()->player_one_refused++;
-    x2_log_error("touch: could not assign the touch pad (slot %d) "
-                 "to player 1; touch will not reach gameplay\n",
-                 slot);
+  const bool had = player_seats().touch_plays();
+  player_seats().touch(touched);
+  if (!player_seats().touch_plays()) {
+    census.player_one_held_by_pad++;
+  } else if (!had) {
+    census.player_one_claimed++;
   }
 }
 

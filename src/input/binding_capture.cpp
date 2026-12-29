@@ -9,7 +9,7 @@
 #include "dinput_system.h"
 #include "pad_binding_rows.hpp"
 #include "pad_event_code.hpp"
-#include "seat_devices.hpp"
+#include "player_seats.hpp"
 #include "settings_store.h"
 #include "x2_log.h"
 
@@ -207,8 +207,8 @@ private:
                                        : event.gbutton.which;
     const unsigned player = target_->profile;
     std::string why;
-    if (!take_seat_controller(*x2::config::settings_store(), player, joystick,
-                              &why)) {
+    if (!player_seats().take_pad(*x2::config::settings_store(), player,
+                                 joystick, &why)) {
       x2_log_info("BINDING CAPTURE: player %u did not take the controller: "
                   "%s.\n",
                   player + 1u, why.c_str());

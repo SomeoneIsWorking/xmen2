@@ -6,6 +6,15 @@ struct X86pCpu;
 
 namespace x2::native {
 
+struct PlayersInGame {
+  /* The local seats whose player is in the game, and those another machine
+     plays, bit n for seat n. */
+  uint8_t seats;
+  /* Another machine plays too. */
+  bool network;
+};
+PlayersInGame player_participation_now(const X86pCpu *cpu);
+
 /* Apply policy decisions through the retail participation manager. This is
    deliberately an API call bridge: the pause-menu Players screen reads the
    same owner, and no host code writes its active flags or count directly.

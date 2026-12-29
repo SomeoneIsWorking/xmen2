@@ -66,8 +66,9 @@ have the same one. Setup refuses another version of the game and shows its CRC32
   games on the same network find each other from the main menu.
 - **Touch controls** on any touch screen, in the game's own style. They appear when a finger is
   playing and leave when a controller or keyboard is.
-- **Controllers that just work**: plug one in at any time, up to four players on one screen. Triggers
-  act as two separate buttons, and Xbox controllers get their own button pictures.
+- **Controllers that just work**: plug one in at any time, up to four players on one screen. Press Start
+  on it during play to join or to go on as player 1, or choose who plays with what in Options > Controls >
+  Devices. Triggers act as two separate buttons, LT calls the allies, and Xbox controllers get their own button pictures.
 - **Shadows** cast by the characters and the level.
 - **A brightness slider** in Options > Video.
 - **Anti-aliasing**, 2x to 8x, for models and for leaves and fences, and Smooth Textures for the lines painted in
@@ -85,7 +86,9 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 
 ## Playing with others
 
-- **With a code**: only someone you gave your code to can reach your game.
+- **With a code**: one player chooses Play Online > Ready > Your Code and sends the copied code to a friend,
+  who copies it and chooses Join by Code there. Then the first player chooses Host Game; the friend joins by
+  itself. Only someone you gave your code to can reach your game.
 - **On the same network**: anyone on it can see and join your game. To allow friends with a code
   only, turn off Options > Gameplay > LAN Games.
 

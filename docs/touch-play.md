@@ -640,12 +640,13 @@ the potions, so while touch is the input the same override keeps the ring hidden
 ## Reaching the guest at all
 
 A pad only reaches the guest once a player resolves to it, and a player resolves
-only from an explicit transient assignment or a persisted reservation. On a
-touch-first first run neither exists, so every touch went into a pad no player
+only from a device that is there (`src/input/player_seats.hpp`). On a
+touch-first first run there is none, so every touch went into a pad no player
 was reading: the probe reported the game polling buttons that were never down,
 while SDL's touch-to-mouse emulation carried presses to menus and nothing to
-gameplay. `claim_player_one()` fills that vacancy only — a controller the player
-already chose keeps player one.
+gameplay. The drawn controls are ready for player one while player one has no
+controller plugged in, and take over from it once one is touched; the controller
+takes over again when it is used.
 
 ## What is verified, and by what
 

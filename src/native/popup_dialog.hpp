@@ -51,8 +51,18 @@ inline constexpr std::uint32_t kBarModel = 0x404cu;
 inline constexpr std::uint32_t kTextBox = 0x4050u;
 /* A short: the text width every measure of the popup's text passes. */
 inline constexpr std::uint32_t kTextWidth = 0x4054u;
-/* Slot 0x34 (FUN_005e99e0) focuses an option. */
+/* Its methods, by vtable slot: begin(page) empties a page and works on it;
+   title(text); entry(text, script, second script, accept closes, second
+   closes, disabled); focus(entry); back(allowed); show(); close() the page;
+   is one up (al). */
+inline constexpr std::uint32_t kBeginSlot = 0x14u;
+inline constexpr std::uint32_t kTitleSlot = 0x18u;
+inline constexpr std::uint32_t kEntrySlot = 0x1cu;
 inline constexpr std::uint32_t kFocusSlot = 0x34u;
+inline constexpr std::uint32_t kBackSlot = 0x38u;
+inline constexpr std::uint32_t kShowSlot = 0x68u;
+inline constexpr std::uint32_t kCloseSlot = 0x6cu;
+inline constexpr std::uint32_t kIsUpSlot = 0x78u;
 
 /* The text box: its pen's drop below the top (float); left, top, width (the
    span onMouse hit-tests, from the popup's short at +0x4054) and a second

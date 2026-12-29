@@ -20,17 +20,19 @@ using namespace x2::input;
     }                                                                          \
   } while (0)
 
-constexpr unsigned kAttack = 4u, kSmash = 5u, kCallAllies = 11u;
+constexpr unsigned kAttack = 4u, kSmash = 5u, kEnergy = 9u, kCallAllies = 11u;
 constexpr std::uint32_t kA = 0x15u, kB = 0x16u, kLB = 0x19u,
                         kLT = kPadLeftTrigger;
 
 static void trades_lose_no_action() {
   x2::config::PadProfile pad{};
   CHECK(pad_binding_code(pad, kAttack) == kA);
-  CHECK(pad_binding_code(pad, kCallAllies) == 0u);
-  /* A free button goes to an action without one and moves no other. */
+  CHECK(pad_binding_code(pad, kEnergy) == kLB);
+  CHECK(pad_binding_code(pad, kCallAllies) == kLT);
+  /* The two change places, and back. */
   pad_binding_assign(pad, kCallAllies, kLB);
   CHECK(pad_binding_code(pad, kCallAllies) == kLB);
+  CHECK(pad_binding_code(pad, kEnergy) == kLT);
   CHECK(pad_binding_code(pad, kAttack) == kA);
   /* A taken one is traded. */
   pad_binding_assign(pad, kAttack, kB);
@@ -46,6 +48,29 @@ static void trades_lose_no_action() {
   pad_binding_restore(pad, kAttack);
   CHECK(pad_binding_code(pad, kSmash) == kB);
   CHECK(pad.set[kAttack] == 0u && pad.set[kSmash] == 0u);
+  pad_binding_restore(pad, kCallAllies);
+  CHECK(pad_binding_code(pad, kEnergy) == kLB);
+  CHECK(pad.set[kCallAllies] == 0u && pad.set[kEnergy] == 0u);
+}
+
+/* A layout saved while LT was the energy pack's and LB nobody's. */
+static void an_older_layout_keeps_its_buttons() {
+  x2::config::PadProfile allies_on_shoulder{};
+  allies_on_shoulder.set[kCallAllies] = 1u;
+  allies_on_shoulder.code[kCallAllies] = kLB;
+  CHECK(pad_binding_code(allies_on_shoulder, kCallAllies) == kLB);
+  CHECK(pad_binding_code(allies_on_shoulder, kEnergy) == kLT);
+  x2::config::PadProfile attack_on_shoulder{};
+  attack_on_shoulder.set[kAttack] = 1u;
+  attack_on_shoulder.code[kAttack] = kLB;
+  CHECK(pad_binding_code(attack_on_shoulder, kEnergy) == kLT);
+  CHECK(pad_binding_code(attack_on_shoulder, kCallAllies) == 0u);
+}
+
+static void a_menu_has_the_consoles_shoulders() {
+  const x2::config::PadProfile menu = pad_menu_layout();
+  CHECK(pad_binding_code(menu, kCallAllies) == kLB);
+  CHECK(pad_binding_code(menu, kEnergy) == kLT);
 }
 
 static void directions_keep_their_buttons() {
@@ -61,7 +86,7 @@ static void directions_keep_their_buttons() {
   CHECK(!pad_binding_assign(pad, kPowerRow, kB));
   CHECK(!pad_binding_assign(pad, kAttack, kPadRightTrigger));
   CHECK(pad_binding_assign(pad, kPowerRow, kLT));
-  CHECK(pad_binding_code(pad, 9u) == kPadRightTrigger);
+  CHECK(pad_binding_code(pad, kCallAllies) == kPadRightTrigger);
 }
 
 static void a_power_is_cast_by_its_place() {
@@ -91,7 +116,7 @@ static void a_layout_is_saved_with_its_player() {
   x2::config::Settings loaded;
   CHECK(settings_load(&loaded, path, why, sizeof why));
   CHECK(pad_binding_code(loaded.pad_profile[1], kCallAllies) == kLB);
-  CHECK(pad_binding_code(loaded.pad_profile[0], kCallAllies) == 0u);
+  CHECK(pad_binding_code(loaded.pad_profile[0], kCallAllies) == kLT);
   CHECK(pad_binding_code(loaded.pad_profile[1], kAttack) == kA);
 }
 
@@ -120,6 +145,8 @@ static void an_event_names_its_code() {
 
 int main() {
   trades_lose_no_action();
+  an_older_layout_keeps_its_buttons();
+  a_menu_has_the_consoles_shoulders();
   directions_keep_their_buttons();
   a_power_is_cast_by_its_place();
   a_layout_is_saved_with_its_player();

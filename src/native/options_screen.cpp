@@ -105,6 +105,10 @@ static_assert(X2_PICTURE_ASPECT - x2::input::kOptionsPictureAspect < 1e-4F &&
    colours are packed blue first. */
 constexpr std::array<float, 3> kHeading{0.1F, 0.72F, 1.0F};
 
+constexpr std::string_view kDevicesText =
+    "A device turns gold while it is used. Start on a new controller during "
+    "play asks who plays with it.";
+
 bool on_touch() { return x2::input::touch_runtime_active() != 0; }
 
 float text_scale() { return on_touch() ? kTouchText : 1.0F; }
@@ -131,7 +135,12 @@ public:
         screen.rows(PortPage::Hub).empty()) {
       return false;
     }
+    const PortPage was_on = screen.page;
+    const int was_at = screen.focus;
     track_focus(screen, RD32(menu + x2::menu::kMenuFocus));
+    if (leave_hidden_row(cpu, menu, screen, was_on, was_at)) {
+      track_focus(screen, RD32(menu + x2::menu::kMenuFocus));
+    }
     layout(call, screen, *plane);
     place_items(screen);
     const float depth = static_cast<float>(
@@ -190,9 +199,9 @@ public:
     if (player > 0) {
       x2::native::port_option_show_seat(static_cast<unsigned>(player - 1));
     }
-    if (option.opens == PortPage::Keys &&
+    if ((option.opens == PortPage::Keys || option.opens == PortPage::Devices) &&
         !x2::native::port_option_value(option).empty()) {
-      return; /* No keyboard, so no keys. */
+      return; /* No keyboard, so no keys; or no device at all. */
     }
     const std::vector<Row> &rows = found->second.rows(option.opens);
     if (!rows.empty()) {
@@ -509,6 +518,30 @@ private:
     }
   }
 
+  /* A page's rows not shown are its last ones, still in the game's ring. A
+     step down onto them goes on to the first row, a step up from the first to
+     the last shown; a row whose device left gives the focus to the last one,
+     and an empty page to its link. */
+  bool leave_hidden_row(const CPU &cpu, std::uint32_t menu,
+                        const Screen &screen, PortPage was_on, int was_at) {
+    const Row *focused = screen.focused_row();
+    if (focused == nullptr || x2::native::port_option_shown(*focused->option)) {
+      return false;
+    }
+    const std::vector<Row> &rows = screen.rows(screen.page);
+    const auto shown = std::ranges::count_if(rows, [](const Row &row) {
+      return x2::native::port_option_shown(*row.option);
+    });
+    if (shown == 0) {
+      return back(cpu, menu);
+    }
+    const bool stepped_down =
+        was_on == screen.page && was_at != 0 && was_at == screen.focus - 1;
+    focus(cpu, menu,
+          rows[stepped_down ? 0u : static_cast<std::size_t>(shown) - 1u].item);
+    return true;
+  }
+
   /* The topic the focus is under. */
   static void light_topic(Screen &screen) {
     if (screen.page == PortPage::Hub) {
@@ -537,6 +570,9 @@ private:
     int follow = -1;
     std::string_view group;
     for (std::size_t i = 0; i < rows.size(); ++i) {
+      if (!x2::native::port_option_shown(*rows[i].option)) {
+        continue;
+      }
       const std::string_view heading = rows[i].option->group;
       if (heading != group && !heading.empty()) {
         screen.lines.push_back({-1, heading, {}});
@@ -549,6 +585,9 @@ private:
     }
     if (screen.shown() == PortPage::Updates) {
       add_text(call, screen, x2::native::game_update_page_text());
+    }
+    if (screen.shown() == PortPage::Devices) {
+      add_text(call, screen, std::string(kDevicesText));
     }
     /* The heading over a page's first row stays with it. */
     if (follow == 1) {
@@ -650,7 +689,8 @@ private:
 
   static std::string label_text(x2::guest::GuestCall &call, const Row &row) {
     /* The game's own rows are in the player's language. */
-    return row.option->retail() ? item_text(call, row.item) : row.option->label;
+    return row.option->retail() ? item_text(call, row.item)
+                                : x2::native::port_option_label(*row.option);
   }
 
   static std::string value_text(x2::guest::GuestCall &call, const Row &row) {
@@ -728,7 +768,10 @@ private:
         continue;
       }
       const Row &row = rows[static_cast<std::size_t>(at.row)];
-      const std::uint32_t with = &row == focused ? lit : plain;
+      const std::uint32_t with = x2::native::port_option_in_use(*row.option)
+                                     ? gold
+                                 : &row == focused ? lit
+                                                   : plain;
       auto parts = x2::input::options_row_parts(shown.cards[i], screen.text);
       const std::uint8_t glyph = x2::native::port_option_glyph(*row.option);
       if (glyph != 0u) {

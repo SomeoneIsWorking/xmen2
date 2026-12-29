@@ -62,57 +62,6 @@ static void check_hud_configuration(const char *path) {
   CHECK(memcmp(&original.hud, &settings.hud, sizeof settings.hud) == 0);
 }
 
-/* Changing one controller's seat never turns another controller off. */
-static void check_controller_change_keeps_other_controller(void) {
-  x2::config::Settings settings;
-  settings_defaults(&settings);
-  CHECK(settings_assign_controller(&settings, "pad-a", 0));
-  CHECK(settings_assign_controller(&settings, "pad-b", 1));
-
-  CHECK(settings_assign_controller(&settings, "pad-a", 2));
-  CHECK(settings_controller_player(&settings, "pad-a") == 2);
-  CHECK(settings_controller_player(&settings, "pad-b") == 1);
-
-  CHECK(settings_assign_controller(&settings, "pad-a", 1));
-  CHECK(settings_controller_player(&settings, "pad-a") == 1);
-  CHECK(settings_controller_player(&settings, "pad-b") == 2);
-
-  CHECK(settings_assign_controller(&settings, "pad-b", 0));
-  CHECK(settings_controller_player(&settings, "pad-b") == 0);
-  CHECK(settings_controller_player(&settings, "pad-a") == 1);
-
-  CHECK(settings_assign_controller(&settings, "pad-a",
-                                   x2::config::kSettingsUnassigned));
-  CHECK(settings_controller_player(&settings, "pad-b") == 0);
-}
-
-/* A device displaced across kinds takes the seat the mover left when that
-   seat can hold it, and only otherwise goes off. */
-static void check_displaced_device_takes_vacated_seat(void) {
-  x2::config::Settings settings;
-  settings_defaults(&settings);
-  CHECK(settings_assign_keyboard(&settings, 1, 1));
-  CHECK(settings_assign_controller(&settings, "pad-a", 2));
-
-  CHECK(settings_assign_controller(&settings, "pad-a", 1));
-  CHECK(settings_player_keyboard(&settings, 2) == 1);
-  CHECK(settings_controller_player(&settings, "pad-a") == 1);
-
-  /* The only P1 keyboard can move: the displaced keyboard takes P1. */
-  CHECK(settings_assign_keyboard(&settings, 0, 2));
-  CHECK(settings_player_keyboard(&settings, 0) == 1);
-  CHECK(settings_player_keyboard(&settings, 2) == 0);
-
-  /* P1 already holds a keyboard, so a controller-displaced keyboard cannot
-     return there and goes off. */
-  CHECK(settings_assign_controller(&settings, "pad-b", 0));
-  CHECK(settings_assign_controller(&settings, "pad-b", 2));
-  CHECK(settings_player_keyboard(&settings, 0) == 1);
-  CHECK(settings_player_keyboard(&settings, 2) == -1);
-  CHECK(settings.keyboard_player[0] == x2::config::kSettingsUnassigned);
-  CHECK(settings_controller_player(&settings, "pad-a") == 1);
-}
-
 static void check_keyboard_profile_restore(const char *path) {
   x2::config::Settings settings, loaded;
   char why[256];
@@ -229,8 +178,8 @@ int main(int argc, char **argv) {
   CHECK(x2::config::boot_mode_parse("menu", &saved.boot_mode));
   CHECK(saved.boot_mode == x2::config::BootMode::Menu);
   CHECK(!x2::config::boot_mode_parse("new-game", &saved.boot_mode));
-  CHECK(settings_player_keyboard(&saved, 0) == 0);
-  CHECK(settings_player_keyboard(&saved, 1) == -1);
+  CHECK(saved.keyboard_player[0] == 0);
+  CHECK(saved.keyboard_player[1] == x2::config::kSettingsUnassigned);
 
   saved.width = 1920;
   saved.height = 1080;
@@ -242,45 +191,15 @@ int main(int argc, char **argv) {
   saved.brightness = 130;
   saved.touch_controls = x2::config::kTouchControlsAlways;
   saved.boot_mode = x2::config::BootMode::Continue;
-  CHECK(settings_assign_keyboard(&saved, 2, 0));
-  CHECK(settings_player_keyboard(&saved, 0) == 2);
-  CHECK(saved.keyboard_player[0] == x2::config::kSettingsUnassigned);
-  CHECK(settings_assign_controller(&saved, "sdl-045e-028e-a1", 0));
-  CHECK(strcmp(settings_player_controller(&saved, 0), "sdl-045e-028e-a1") == 0);
+  saved.keyboard_player[0] = x2::config::kSettingsUnassigned;
+  saved.keyboard_player[2] = 0;
+  strcpy(saved.controller[0].id, "sdl-045e-028e-a1");
+  saved.controller[0].player = 0;
   saved.keyboard_profile[2].keyboard_set[4] = 1;
   saved.keyboard_profile[2].keyboard[4] = 30;
   CHECK(settings_save(&saved, path, why, sizeof why));
   CHECK(settings_load(&loaded, path, why, sizeof why));
   CHECK(memcmp(&saved, &loaded, sizeof saved) == 0);
-
-  /* A device has one owner. P2-P4 have exactly one device kind when
-     assigned, so changing kind evicts the other kind. */
-  CHECK(settings_assign_keyboard(&loaded, 1, 2));
-  CHECK(settings_assign_keyboard(&loaded, 3, 2));
-  CHECK(loaded.keyboard_player[1] == x2::config::kSettingsUnassigned);
-  CHECK(settings_assign_controller(&loaded, "pad-b", 2));
-  CHECK(settings_assign_controller(&loaded, "pad-c", 2));
-  CHECK(settings_player_keyboard(&loaded, 2) == -1);
-  CHECK(settings_controller_player(&loaded, "pad-b") ==
-        x2::config::kSettingsUnassigned);
-  CHECK(settings_controller_player(&loaded, "pad-c") == 2);
-
-  /* Only P1 can hotswap. A controller assignment replaces P2's keyboard,
-     while P1 retains its keyboard and controller together. */
-  settings_defaults(&loaded);
-  CHECK(settings_assign_keyboard(&loaded, 1, 1));
-  CHECK(settings_assign_controller(&loaded, "hot-pad-a", 0));
-  CHECK(settings_assign_controller(&loaded, "hot-pad-b", 1));
-  CHECK(settings_player_keyboard(&loaded, 0) == 0);
-  CHECK(settings_player_keyboard(&loaded, 1) == -1);
-  CHECK(strcmp(settings_player_controller(&loaded, 0), "hot-pad-a") == 0);
-  CHECK(strcmp(settings_player_controller(&loaded, 1), "hot-pad-b") == 0);
-
-  /* P1 is the retail primary player and may not be left with no device. */
-  CHECK(settings_assign_controller(&loaded, "hot-pad-a",
-                                   x2::config::kSettingsUnassigned));
-  CHECK(!settings_assign_keyboard(&loaded, 0, x2::config::kSettingsUnassigned));
-  CHECK(settings_player_keyboard(&loaded, 0) == 0);
 
   /* Old Auto migrates to its keyboard profile only; an old explicit pad is
      reserved by identity and never becomes roaming controller policy. */
@@ -294,9 +213,10 @@ int main(int argc, char **argv) {
                 "input.player3.device=none\ninput.player3.profile=3\n");
   fclose(file);
   CHECK(settings_load(&loaded, path, why, sizeof why));
-  CHECK(settings_player_keyboard(&loaded, 0) == 1);
-  CHECK(strcmp(settings_player_controller(&loaded, 1), "legacy-pad") == 0);
-  CHECK(settings_player_keyboard(&loaded, 1) == -1);
+  CHECK(loaded.keyboard_player[1] == 0);
+  CHECK(loaded.keyboard_player[0] == x2::config::kSettingsUnassigned);
+  CHECK(strcmp(loaded.controller[1].id, "legacy-pad") == 0);
+  CHECK(loaded.controller[1].player == 1);
 
   /* Legacy allowed multiple players to reference one profile. The grid does
      not: later owners receive the lowest unreserved row with bindings cloned.
@@ -311,8 +231,8 @@ int main(int argc, char **argv) {
                 "input.profile1.row4=77\n");
   fclose(file);
   CHECK(settings_load(&loaded, path, why, sizeof why));
-  CHECK(settings_player_keyboard(&loaded, 0) == 1);
-  CHECK(settings_player_keyboard(&loaded, 1) == 0);
+  CHECK(loaded.keyboard_player[1] == 0);
+  CHECK(loaded.keyboard_player[0] == 1);
   CHECK(loaded.keyboard_profile[0].keyboard_set[4] == 1);
   CHECK(loaded.keyboard_profile[0].keyboard[4] == 77);
   /* Existing files have no HUD keys and preserve the prior automatic layout. */
@@ -333,8 +253,6 @@ int main(int argc, char **argv) {
   check_hud_configuration(path);
   check_extraction_revive(path);
   check_lan_games(path);
-  check_controller_change_keeps_other_controller();
-  check_displaced_device_takes_vacated_seat();
   check_keyboard_profile_restore(path);
   remove(path);
 

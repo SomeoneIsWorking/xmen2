@@ -16,6 +16,8 @@
    A, B, X and Y each cast the power drawn on their side. */
 namespace x2::input {
 
+/* Button 0. */
+inline constexpr std::uint32_t kPadFirstButton = 0x15u;
 inline constexpr std::uint32_t kPadLeftShoulder = 0x19u;
 inline constexpr std::uint32_t kPadLeftTrigger = 0x1fu;
 inline constexpr std::uint32_t kPadRightTrigger = 0x20u;
@@ -23,11 +25,12 @@ inline constexpr std::uint32_t kPadRightTrigger = 0x20u;
 inline constexpr unsigned kPowerRow = 8u;
 
 /* The binding rows a player can rebind, in row order: the console layout's
-   actions without a direction, and Call Allies, which it leaves unbound. */
+   actions without a direction, and Call Allies, which it has no button for. */
 const std::vector<unsigned> &pad_binding_rows();
 
-/* The code `row` has in `profile`: the player's own, else the console
-   layout's. 0 is unbound. */
+/* The code `row` has in `profile`: the player's own, else the port's layout's
+   (the console's, with the energy pack on LB and Call Allies on LT). 0 is
+   unbound. */
 std::uint32_t pad_binding_code(const x2::config::PadProfile &profile,
                                unsigned row);
 
@@ -37,7 +40,7 @@ std::uint32_t pad_binding_code(const x2::config::PadProfile &profile,
    casts one. */
 bool pad_binding_assign(x2::config::PadProfile &profile, unsigned row,
                         std::uint32_t code);
-/* Gives `row` its console button back, by the same trade. */
+/* Gives `row` its button in the port's layout back, by the same trade. */
 bool pad_binding_restore(x2::config::PadProfile &profile, unsigned row);
 
 /* `profile` while Use Powers is held: A, B, X and Y are the four powers and

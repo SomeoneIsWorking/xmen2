@@ -10,6 +10,7 @@
 #include "x2_log.h"
 #include <lucent/cvar_c.h>
 
+#include "../input/player_seats.hpp"
 #include "../input/touch_inject.h"
 #include "autosave_runtime.h"
 #include "control_bug_report_route.hpp"
@@ -31,7 +32,6 @@
 #include "input_probe.h"
 #include "lan_session.h"
 #include "save_trace_runtime.h"
-#include "transient_controller_assignment.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
 
@@ -133,15 +133,16 @@ void control_pump(CPU *cpu, double now) {
       g_pad_refused++;
   } else if (cmd == CMD_ASSIGNMENT) {
     if (g_cmd_value < 0.0) {
-      x2::input::transient_controller_clear_player(g_cmd_controller);
-      g_cmd_ok = 1;
-      snprintf(g_cmd_why, sizeof g_cmd_why, "session assignment cleared");
-    } else {
-      g_cmd_ok = x2::input::transient_controller_assign((int)g_cmd_value,
-                                                        g_cmd_controller);
+      g_cmd_ok = x2::input::player_seats().clear_pad(g_cmd_controller);
       snprintf(g_cmd_why, sizeof g_cmd_why, "%s",
-               g_cmd_ok ? "session assignment applied"
-                        : "that live pad cannot be assigned to that player");
+               g_cmd_ok ? "the player's controller plays for nobody"
+                        : "player 1 has no other device");
+    } else {
+      g_cmd_ok = x2::input::player_seats().assign_slot((int)g_cmd_value,
+                                                       g_cmd_controller);
+      snprintf(g_cmd_why, sizeof g_cmd_why, "%s",
+               g_cmd_ok ? "assigned"
+                        : "that pad cannot be assigned to that player");
     }
   } else if (cmd == CMD_TOUCH) {
     /* Goes through the runtime's own injector, which takes the same
@@ -450,7 +451,8 @@ static void serve(x2::native::Socket fd) {
         "  GET /status       frames, guest time, frame timing\n"
         "  GET /key?name=X   press a key (&hold=<seconds>)\n"
         "  GET /ui/key?name=F2  press a key at the PORT's own UI\n"
-        "  GET /ui/click?x=X&y=Y  click at the PORT's own UI\n"
+        "  GET /ui/click?x=X&y=Y  click at the PORT's own UI "
+        "(&phase=down|up)\n"
         "  GET /ui/text?text=T  type T at the host window\n"
         "  GET /ui/foreground   come back to the app from another one\n"
         "  GET /controls     where the overlay's controls are, and the "

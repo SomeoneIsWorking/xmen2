@@ -236,7 +236,7 @@ if(NOT EMSCRIPTEN)
 endif()
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG 5981606a632a8fc4baea89eb0b600986e07dbca3
+    GIT_TAG ce746087a2bbf9296a3b5d63a9c92d4cf00f89eb
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(lucent)
 
@@ -407,6 +407,10 @@ add_executable(test_retail_menu_model tests/test_retail_menu_model.cpp
 target_include_directories(test_retail_menu_model PRIVATE src/native)
 add_test(NAME retail_menu_model COMMAND test_retail_menu_model)
 
+add_executable(test_popup_row_spacing tests/test_popup_row_spacing.cpp)
+target_include_directories(test_popup_row_spacing PRIVATE src/input)
+add_test(NAME popup_row_spacing COMMAND test_popup_row_spacing)
+
 add_executable(test_popup_touch_layout tests/test_popup_touch_layout.cpp
                src/input/popup_touch_layout.cpp
                src/input/touch_cards.cpp
@@ -491,8 +495,7 @@ add_executable(test_touch_runtime tests/test_touch_runtime.cpp
                src/input/thumb_stick.cpp
                src/input/touch_source.cpp
                src/input/gameplay_control.cpp
-               src/input/transient_controller_assignment.cpp
-               src/input/controller_instance.cpp
+               src/input/player_seats.cpp
                src/presentation/touch_layout.cpp
                src/native/dinput_pad.cpp
                src/native/dinput_pad_subsystem.cpp
@@ -510,7 +513,6 @@ add_executable(test_touch_runtime tests/test_touch_runtime.cpp
                src/config/directory_create.cpp
                src/config/environment.cpp
                src/config/hud_settings.cpp
-               src/config/input_assignments.cpp
                src/config/boot_mode.cpp)
 target_include_directories(test_touch_runtime PRIVATE
                            src/input src/native src/config src/presentation)
@@ -699,6 +701,10 @@ target_include_directories(test_fmv_decode PRIVATE src/media)
     target_link_libraries(test_fmv_decode PRIVATE ${X2_FFMPEG_TARGET} m)
 add_test(NAME fmv_decode COMMAND test_fmv_decode)
 set_tests_properties(fmv_decode PROPERTIES SKIP_RETURN_CODE 77)
+add_executable(test_fmv_sfd tests/test_fmv_sfd.cpp src/media/fmv_sfd.cpp)
+target_include_directories(test_fmv_sfd PRIVATE src/media)
+target_link_libraries(test_fmv_sfd PRIVATE ${X2_FFMPEG_TARGET} m)
+add_test(NAME fmv_sfd COMMAND test_fmv_sfd)
 
 add_test(NAME structure
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_structure.py)
@@ -729,7 +735,6 @@ if(NOT WIN32)
 endif()
 
 add_executable(test_settings tests/test_settings.cpp src/config/settings.cpp src/config/hud_settings.cpp
-               src/config/input_assignments.cpp
                src/config/boot_mode.cpp)
 target_include_directories(test_settings PRIVATE src/config)
 target_compile_definitions(test_settings PRIVATE
@@ -821,7 +826,6 @@ add_executable(test_win32_pointer tests/test_win32_pointer.cpp
                src/config/settings.cpp
                src/config/settings_store.cpp
                src/config/hud_settings.cpp
-               src/config/input_assignments.cpp
                src/config/boot_mode.cpp
                src/native/x2_log.cpp)
 target_include_directories(test_win32_pointer PRIVATE
@@ -923,19 +927,40 @@ target_include_directories(test_gpu_vertex_bounds PRIVATE src/gpu src/native)
 add_test(NAME gpu_vertex_bounds COMMAND test_gpu_vertex_bounds)
 
 add_executable(test_player_input tests/test_player_input.cpp
-               src/input/player_input.cpp src/input/player_participation_policy.cpp
-               src/config/settings.cpp src/config/hud_settings.cpp src/config/input_assignments.cpp
+               src/input/player_input.cpp src/input/player_seats.cpp
+               src/input/player_participation_policy.cpp
+               src/config/settings.cpp src/config/hud_settings.cpp
                src/config/boot_mode.cpp
                src/input/pad_binding_rows.cpp
                src/native/input_binding_sets.cpp
                src/native/xbox_defaults.cpp)
 target_include_directories(test_player_input PRIVATE src/runtime/x86_abi src/native
                                                    src/config src/input)
+target_link_libraries(test_player_input PRIVATE lucent::lucent)
 add_test(NAME player_input COMMAND test_player_input)
+
+add_executable(test_player_seats tests/test_player_seats.cpp
+               src/input/player_seats.cpp
+               src/config/settings.cpp src/config/hud_settings.cpp
+               src/config/boot_mode.cpp)
+target_include_directories(test_player_seats PRIVATE src/native src/config src/input)
+target_link_libraries(test_player_seats PRIVATE lucent::lucent)
+add_test(NAME player_seats COMMAND test_player_seats)
+
+add_executable(test_device_start tests/test_device_start.cpp
+               src/input/device_start.cpp src/input/player_seats.cpp
+               src/input/pad_binding_rows.cpp
+               src/config/settings.cpp src/config/hud_settings.cpp
+               src/config/boot_mode.cpp
+               src/native/xbox_defaults.cpp src/native/x2_log.cpp)
+target_include_directories(test_device_start PRIVATE src/runtime/x86_abi src/native
+                                                     src/config src/input)
+target_link_libraries(test_device_start PRIVATE lucent::lucent)
+add_test(NAME device_start COMMAND test_device_start)
 
 add_executable(test_pad_bindings tests/test_pad_bindings.cpp
                src/input/pad_binding_rows.cpp src/input/pad_event_code.cpp
-               src/config/settings.cpp src/config/hud_settings.cpp src/config/input_assignments.cpp
+               src/config/settings.cpp src/config/hud_settings.cpp
                src/config/boot_mode.cpp
                src/native/xbox_defaults.cpp)
 target_include_directories(test_pad_bindings PRIVATE src/native src/config src/input)
@@ -970,33 +995,11 @@ target_link_libraries(test_dinput8_controller_slots PRIVATE pthread)
 add_test(NAME dinput8_controller_slots COMMAND test_dinput8_controller_slots)
 set_tests_properties(dinput8_controller_slots PROPERTIES SKIP_RETURN_CODE 77)
 
-add_executable(test_transient_controller_assignment
-               tests/test_transient_controller_assignment.cpp
-               src/input/transient_controller_assignment.cpp
-               src/input/controller_instance.cpp
-               src/config/settings.cpp src/config/hud_settings.cpp src/config/input_assignments.cpp
-               src/config/boot_mode.cpp)
-target_include_directories(test_transient_controller_assignment PRIVATE
-                           src/input src/native src/config)
-target_compile_definitions(test_transient_controller_assignment PRIVATE
-    X2_TEST_TRANSIENT_SETTINGS_PATH="${CMAKE_BINARY_DIR}/test-transient-settings.conf")
-add_test(NAME transient_controller_assignment
-         COMMAND test_transient_controller_assignment)
-
-add_executable(test_controller_assignment_rows
-               tests/test_controller_assignment_rows.cpp
-               src/input/controller_assignment_rows.cpp
-               src/input/seat_devices.cpp
-               src/config/input_assignments.cpp)
-target_include_directories(test_controller_assignment_rows PRIVATE
-                           src/input src/native src/config)
-add_test(NAME controller_assignment_rows COMMAND test_controller_assignment_rows)
-
 add_executable(test_keyboard_binding_labels
                tests/test_keyboard_binding_labels.cpp
                src/input/keyboard_binding_labels.cpp
                src/input/binding_rows.cpp src/config/settings.cpp
-               src/config/hud_settings.cpp src/config/input_assignments.cpp
+               src/config/hud_settings.cpp
                src/config/boot_mode.cpp)
 target_include_directories(test_keyboard_binding_labels PRIVATE
                            src/input src/native src/config)
@@ -2171,7 +2174,6 @@ set(X2_NATIVE_SOURCES
     src/input/ig_controller_manager_adapter.cpp
     src/config/directory_create.cpp
     src/config/settings.cpp src/config/hud_settings.cpp
-    src/config/input_assignments.cpp
     src/config/settings_store.cpp
     src/config/boot_mode.cpp
     src/native/boot_mode_policy.cpp
@@ -2270,12 +2272,12 @@ set(X2_NATIVE_SOURCES
     src/native/ui_transform.cpp
     src/input/binding_capture.cpp
     src/input/pad_binding_rows.cpp
-    src/input/seat_devices.cpp
+    src/input/player_seats.cpp
+    src/input/device_start.cpp
    
     src/input/pad_binding_labels.cpp
     src/input/pad_event_code.cpp
     src/input/binding_rows.cpp
-    src/input/controller_assignment_rows.cpp
     src/input/controller_hotplug.cpp
     src/input/controller_instance.cpp
     src/input/input_probe_lifecycle.cpp
@@ -2283,7 +2285,6 @@ set(X2_NATIVE_SOURCES
     src/input/keyboard_binding_labels.cpp
     src/input/player_input.cpp
     src/input/player_participation_policy.cpp
-    src/input/transient_controller_assignment.cpp
     src/input/input_record.cpp
     src/save/save_catalog.cpp
     src/save/save_adoption.cpp
@@ -2372,6 +2373,7 @@ set(X2_NATIVE_SOURCES
     src/native/input_binding_sets.cpp
     src/native/input_bindings.cpp
     src/native/player_participation.cpp
+    src/native/popup_question.cpp
     src/native/player_participation_probe.cpp
     src/native/cutscene_skip_publication.cpp
     src/native/cutscene_skip_probe.cpp
@@ -2390,6 +2392,7 @@ set(X2_NATIVE_SOURCES
     src/native/menu_start_policy.cpp
     src/native/menu_start_override.cpp
     src/native/pad_list_warning_override.cpp
+    src/native/popup_rows.cpp
     src/native/popup_touch.cpp
     src/native/conversation_panel.cpp
     src/native/conversation_touch.cpp

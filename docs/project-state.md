@@ -540,13 +540,17 @@ Evidence: C176 records 1,249,706 non-zero mixed samples from the game path;
 C243 records decoded/displayed video and audio frames through the intro; C248
 records 4,357 exact decoded-to-padded-to-upload chains and a clean capture of
 the formerly corrupted story close-up. Issues #79, #95, and #109 preserve the
-resolved backpressure, row-layout, and decoder-drain failures; C207 owns the
+resolved backpressure, row-layout, and decoder-drain failures. The released builds, whose FFmpeg leaves the splitting
+of packets to the port, play all 14 films since [issue 268](issues/0268-cutscenes-stop-in-the-released-builds.md); C207 owns the
 current movie-rendezvous evidence.
 
 ### S006 — SDL3 input, assignment, and hotswap: partial
 
 A second player on one machine joins with Start and drives their own hero (a
-virtual pad beside the keyboard in `act2/jungle/jungle1`, 2026-12-22).
+virtual pad beside the keyboard in `act2/jungle/jungle1`, 2026-12-22). Start on
+a controller nobody plays with asks whether it goes on as player 1 or joins,
+and Options, Controls, Devices moves each device to a player during play
+([plan 266](plans/0266-which-device-plays-for-whom.md), `live_case.py devices`).
 
 Observed subset: keyboard and synthetic SDL3 pads enumerate through the game's
 DirectInput 7/8 paths; axes, buttons, triggers, assignments, Start/Pause joins,
@@ -587,15 +591,15 @@ selection. The native pixels themselves are covered by S004. Each trigger is a
 button of its own, so a light pull registers and both can be held, a deliberate
 delta from retail ([issue 219](issues/0219-controller-buttons-could-not-be-rebound.md)).
 
-Gap: the retained PC action corresponding to Xbox White / Use Energy Pack is
-not yet joined by sufficient PC-and-console evidence, so it remains omitted.
-The entire preset and source policy also retain S006's physical-hardware gap.
+LB uses the energy pack and LT calls the allies, a second delta the user chose ([plan 222](plans/0222-dpad-chords-for-potions-and-call-allies.md)).
+
+Gap: the entire preset and source policy also retain S006's physical-hardware gap.
 
 ### S008 — Port settings and bindings in retail Options: partial
 
 Observed subset: Options is one screen of topics and pages (plan #218): Audio,
 Video, Camera, HUD, Controls and Gameplay hold the game's settings and the
-port's, and Controls leads to each player's keyboard, controller, keys (42
+port's, and Controls leads to the Devices page and to each player's keys (42
 rows) and controller buttons. A binding waits for the next press with the
 game's input held neutral; Escape cancels, Left restores, Delete unbinds a
 key. A player's buttons reach the fighting sets and not the menus: with Jump on
@@ -2237,8 +2241,11 @@ The online lobby (`campaign_lobby`) has two rows under Host Game and Join
 Game. Your code copies this machine's code to the clipboard, making one
 first when there is none. Join by code takes the code on the clipboard. Each
 row shows its step: Make one, Making a code..., Copy, Copied, Friend
-coming..., Paste, Joining..., N friend(s) joined, or why the last press did
-nothing. The rows work by pad, keys, mouse and touch. The lobby menu is
+coming..., Paste, Joining..., or why the last press did nothing. Once they are
+connected the host's row says "N joined / Host now" and the friend's "Joined /
+Wait for host"; the friend goes into the host's lobby by itself when it opens
+(`live_case.py friend-by-code`, issue
+[0269](issues/0269-connected-friends-do-not-find-each-others-game.md)). The rows work by pad, keys, mouse and touch. The lobby menu is
 derived from the install (`src/native/friend_code_rows.cpp`); the cards are
 drawn under Join Game (`src/native/lobby_friend_cards.cpp`). Plan
 [204](plans/0204-lan-play-with-friends-by-code.md), stage 2.

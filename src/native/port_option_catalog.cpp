@@ -172,12 +172,22 @@ private:
            "The keyboard and controller of this player, and what they do");
       rows_.back().group = "Players";
     }
+    link(on, "devices", "Devices", PortPage::Devices,
+         "Which player each keyboard and controller plays for");
+    rows_.back().group = "Players";
     game(on, "label_vibration", "Vibration", "vibration", "vibration",
          "Rumble the controller on hits");
     rows_.back().group = "Every Player";
     port(on, "touch_controls", "Touch Controls",
          "Automatic shows them when a finger is playing");
     rows_.back().group = "Every Player";
+
+    on = PortPage::Devices;
+    for (unsigned i = 1; i <= kDeviceRows; ++i) {
+      port(on, std::string(kDeviceRowKey) + std::to_string(i),
+           "Device " + std::to_string(i),
+           "The player it plays for, from now on. It counts at once");
+    }
 
     on = PortPage::Seat;
     port(on, "seat_keyboard", "Keyboard",
