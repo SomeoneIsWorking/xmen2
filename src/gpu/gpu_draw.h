@@ -38,7 +38,13 @@ typedef enum {
   GPU_FMT_BGR8,      /* D3DFMT_R8G8B8; expanded to opaque BGRA8 */
   GPU_FMT_BC1,       /* DXT1 */
   GPU_FMT_BC2,       /* DXT3 */
-  GPU_FMT_BC3        /* DXT5 */
+  GPU_FMT_BC3,       /* DXT5 */
+  /* D3D's small formats, expanded to BGRA8 as BGR8 is. */
+  GPU_FMT_R5G6B5,
+  GPU_FMT_X1R5G5B5,
+  GPU_FMT_A1R5G5B5,
+  GPU_FMT_A4R4G4B4,
+  GPU_FMT_A8 /* black, as D3D samples it */
 } GpuFormat;
 
 typedef enum {

@@ -438,20 +438,20 @@ int gpu_texture_upload_region(GpuTexture t, uint32_t face, uint32_t level,
     return 0;
   }
   lh = rows;
-  if (r->fmt == GPU_FMT_BGR8) {
-    uint32_t source_bytes = lw * lh * 3u;
+  if (const uint32_t stored = x2::gpu::gpu_texture_expanded_from(r->fmt)) {
+    uint32_t source_bytes = lw * lh * stored;
     upload_bytes = lw * lh * 4u;
     if (bytes != source_bytes) {
-      x2_log_error("gpu: BGR8 upload is %u byte(s), expected %u for "
-                   "%ux%u.\n",
-                   bytes, source_bytes, lw, lh);
+      x2_log_error("gpu: %s upload is %u byte(s), expected %u for %ux%u.\n",
+                   x2::gpu::gpu_texture_format_name(r->fmt), bytes,
+                   source_bytes, lw, lh);
       return 0;
     }
     expanded = static_cast<uint8_t *>(malloc(upload_bytes));
     if (!expanded)
       return 0;
-    x2::gpu::gpu_bgr8_to_bgra8(static_cast<const uint8_t *>(data), expanded,
-                               lw * lh);
+    x2::gpu::gpu_texture_expand(r->fmt, static_cast<const uint8_t *>(data),
+                                expanded, lw * lh);
     upload_data = expanded;
   }
   t0 = x2::gpu::gpu_host_timer_ns();

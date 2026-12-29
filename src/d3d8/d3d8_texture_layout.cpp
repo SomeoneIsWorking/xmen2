@@ -13,6 +13,13 @@ uint32_t d3d8_level_bytes(uint32_t fmt, uint32_t w, uint32_t h) {
   case D3DFMT_A8R8G8B8:
   case D3DFMT_X8R8G8B8:
     return w * h * 4u;
+  case D3DFMT_R5G6B5:
+  case D3DFMT_X1R5G5B5:
+  case D3DFMT_A1R5G5B5:
+  case D3DFMT_A4R4G4B4:
+    return w * h * 2u;
+  case D3DFMT_A8:
+    return w * h;
   case D3DFMT_DXT1:
     blocks = ((w + 3u) / 4u) * ((h + 3u) / 4u);
     return blocks * 8u;
@@ -34,6 +41,13 @@ uint32_t d3d8_row_pitch(uint32_t fmt, uint32_t w) {
   case D3DFMT_A8R8G8B8:
   case D3DFMT_X8R8G8B8:
     return w * 4u;
+  case D3DFMT_R5G6B5:
+  case D3DFMT_X1R5G5B5:
+  case D3DFMT_A1R5G5B5:
+  case D3DFMT_A4R4G4B4:
+    return w * 2u;
+  case D3DFMT_A8:
+    return w;
   case D3DFMT_DXT1:
     return ((w + 3u) / 4u) * 8u;
   case D3DFMT_DXT2:

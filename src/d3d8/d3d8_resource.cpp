@@ -156,6 +156,16 @@ static GpuFormat gpu_format_of(uint32_t d3dfmt) {
   case D3DFMT_DXT4:
   case D3DFMT_DXT5:
     return GPU_FMT_BC3;
+  case D3DFMT_R5G6B5:
+    return GPU_FMT_R5G6B5;
+  case D3DFMT_X1R5G5B5:
+    return GPU_FMT_X1R5G5B5;
+  case D3DFMT_A1R5G5B5:
+    return GPU_FMT_A1R5G5B5;
+  case D3DFMT_A4R4G4B4:
+    return GPU_FMT_A4R4G4B4;
+  case D3DFMT_A8:
+    return GPU_FMT_A8;
   default:
     return (GpuFormat)0;
   }

@@ -25,6 +25,8 @@ int main(void) {
   expect(D3DFMT_A8R8G8B8, 256, 256, 1, 1, 1, 262144);
   expect(D3DFMT_A8R8G8B8, 4, 2, 0, 1, 3, (8 + 2 + 1) * 4);
   expect(D3DFMT_DXT1, 8, 8, 0, 6, 4, 32 + 8 + 8 + 8);
+  /* A modded hero's costume. */
+  expect(D3DFMT_A1R5G5B5, 256, 256, 1, 1, 1, 131072);
   expect(D3DFMT_A8R8G8B8, 16384, 16384, 1, 1, 1, 1u << 30);
 
   expect(D3DFMT_A8R8G8B8, 16384, 16384, 1, 6, 0, 0); /* six faces: 6 GB */

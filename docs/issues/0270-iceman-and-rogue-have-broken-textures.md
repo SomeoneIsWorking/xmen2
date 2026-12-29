@@ -23,3 +23,8 @@ costume here, with the released build and with its defaults.
 
 The Quiver report is from Windows, v0.5.27. Next: the player's answer to which costume and what it looks like. Not looked
 at yet: Rogue on the team menu, both heroes' powers, and a real Windows graphics driver.
+
+## A possible cause, 2026-12-29
+
+A costume from a mod could be refused and then drawn with another hero's texture (issue 0284, fixed after 0.5.29). It fits
+if the players use costume mods for these two heroes; the game's own costumes do not use that format. To ask the players.
