@@ -120,9 +120,9 @@ presence makes the executable enter the same first-run picker as the AppImage
 a Windows system library; the build links everything else statically.
 
 **A release.** Create the draft with its notes under the user's account, push the tag, then run
-`uv run --frozen python tools/release_finish.py X.Y.Z`: it waits for the workflow, checks the
-packages, signs them for the updater on this computer, publishes, and has the version before update
-itself from the public page. A change to the updater or to a desktop package is tried first with
+`uv run --frozen python tools/release_finish.py X.Y.Z --step publish`: it waits for the workflow,
+checks the packages, signs them for the updater on this computer and publishes. `--step update`,
+through the queue, then has the version before update itself from the public page. A change to the updater or to a desktop package is tried first with
 `uv run --frozen python tools/update_check.py linux` and `windows` (under Wine). The version and
 the update keys are given on every configure (`tools/release_identity.py`), because a kept build
 folder keeps a test's.

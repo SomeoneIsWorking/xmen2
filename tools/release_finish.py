@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Finish a release whose packages the workflow has put on the draft.
 
-    tools/release_finish.py 0.5.12
+    tools/release_finish.py 0.5.12 --step publish
+    tools/release_finish.py 0.5.12 --step update
 
 The draft is made, with its notes, before the tag is pushed. This waits for the
 tag's workflow run, downloads its packages, checks that the desktop ones name
 this version and take only the release keys, signs them for the updater
 (shared/self-update, tools/release_signing.py; the key stays on this computer),
 publishes the draft, and has the version before update itself to it from the
-public page.
+public page. Only that last step runs the game; `publish` needs no turn on the
+computer, so players do not wait for one.
 """
 
 from __future__ import annotations
@@ -138,15 +140,23 @@ def update_the_previous(version: str, folder: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("version")
-    version = parser.parse_args().version
+    parser.add_argument("--step", choices=("publish", "update"), required=True)
+    options = parser.parse_args()
+    version = options.version
     tag = f"v{version}"
+    base = ROOT / "build" / "release-finish"
     state = json.loads(output("gh", "release", "view", tag, "--repo", REPOSITORY, "--json", "isDraft"))
+    if options.step == "update":
+        if state["isDraft"]:
+            refuse(f"{tag} is not public yet")
+        bootstrap.ensure_shared()
+        update_the_previous(version, base / "previous")
+        return 0
     if not state["isDraft"]:
         refuse(f"{tag} is public already")
     bootstrap.ensure_shared()
     wait_for_packages(tag)
     # Only the newest release's packages are kept here; GitHub has the others.
-    base = ROOT / "build" / "release-finish"
     if base.exists():
         shutil.rmtree(base)
     folder = base / "packages"
@@ -163,7 +173,6 @@ def main() -> int:
     run(signing("compare", folder, version))
     run(["gh", "release", "edit", tag, "--repo", REPOSITORY, "--draft=false"])
     print(f"release: {tag} is public")
-    update_the_previous(version, base / "previous")
     return 0
 
 
