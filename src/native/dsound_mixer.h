@@ -35,6 +35,7 @@ struct DSBuffer {
   uint32_t frequency;
   int32_t volume, pan;
   int playing, looping, locked;
+  int faded; /* heard through the falling tail instead, until its next Play */
   unsigned long plays, locks;
 };
 
@@ -68,7 +69,16 @@ DSBuffer *dsound_mixer_voice_of(uint32_t guest);
 /* Drop this voice's PCM reference and return it to the free list. Call under
    the mixer lock: the callback walks the same array. */
 void dsound_mixer_free_voice(DSBuffer *b);
+/* The voice plays from its cursor, and is heard. Call under the lock. */
+void dsound_mixer_start(DSBuffer *b);
 void dsound_mixer_voice_counts(int *live, int *playing);
+
+/* Fade out everything that plays now without anyone waiting for it: what the
+   voices would play for `seconds` is mixed ahead into a falling tail, and the
+   voices themselves are not heard until dsound_mixer_fade_done or their next
+   Play. The caller may stop and free them meanwhile. */
+void dsound_mixer_fade_out(double seconds);
+void dsound_mixer_fade_done(void);
 
 void dsound_mixer_stats(DsoundMixerStats *out);
 int dsound_mixer_selftest(void);

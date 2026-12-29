@@ -868,11 +868,10 @@ Transitions: the frame between the legal screen and "Loading..." freezes for
 630 ms, loading frames are 200 ms apart, and Dead Zone launches 0.66 s after
 the loading screen appears. Each switch between opening movies freezes one
 frame for 380-390 ms. The next movie's load is 30-40 ms of that (open plus
-first frame). The rest is the retail audio fade-out, `FUN_0058fc70(duration)`.
-It lowers the SFX and music volumes in steps and ticks the sound manager
-inside a 0.16 s busy wait (`FUN_0058fdf0`, constant `0x0069d260`) after each
-step, then stops every sound before it returns. Its callers depend on audio
-being stopped on return, so it stays synchronous. Headless movie
+first frame). The rest was the retail audio fade-out, `FUN_0058fc70(duration)`,
+which stood in a 0.16 s busy wait after each step of it. The mixer now plays
+the fall on its own and the game stops its sounds at once
+(`src/native/sound_fade.cpp`, [issue 277](issues/0277-options-opens-with-a-stall.md)). Headless movie
 windows present unthrottled (no vsync), so their frame means are not product
 numbers; the windowed swapchain is vsync-paced.
 

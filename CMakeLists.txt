@@ -2463,6 +2463,7 @@ set(X2_NATIVE_SOURCES
     src/native/xbox_defaults.cpp
     src/native/dsound.cpp
     src/native/dsound_mixer.cpp
+    src/native/sound_fade.cpp
     src/audio/mix_limiter.cpp
     src/audio/track_join.cpp
     src/audio/movie_audio.cpp

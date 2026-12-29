@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <vector>
 #ifdef X2_WITH_SDL
 #include <SDL3/SDL.h>
 #endif
@@ -31,6 +32,9 @@ unsigned long g_mix_callbacks, g_mix_frames, g_silent_advances;
 unsigned long g_mix_nonzero;
 float g_mix_peak;
 x2::audio::MixLimiter g_limiter;
+/* Stereo samples of sounds fading out, and how many of them were played. */
+std::vector<float> g_tail;
+std::size_t g_tail_at;
 int g_primary_rate = 22050;
 int g_audio_attempted, g_audio_silent;
 double g_silent_time;
@@ -142,13 +146,21 @@ void advance_buffer(DSBuffer *b, double out_frames, double out_rate,
   }
 }
 
+void mix_tail(float *mix, int frames) {
+  const std::size_t wanted = static_cast<std::size_t>(frames) * 2u;
+  for (std::size_t i = 0; i < wanted && g_tail_at < g_tail.size(); ++i)
+    mix[i] += g_tail[g_tail_at++];
+}
+
 void mix_frames(float *mix, int frames, int rate) {
   int i;
   if (mix)
     memset(mix, 0, (size_t)frames * 2u * sizeof(float));
   for (i = 0; i < g_nbuf; ++i)
     if (g_buf[i].used)
-      advance_buffer(&g_buf[i], frames, rate, mix);
+      advance_buffer(&g_buf[i], frames, rate, g_buf[i].faded ? nullptr : mix);
+  if (mix)
+    mix_tail(mix, frames);
   x2::audio::movie_audio_mix(mix, frames, rate);
   if (mix) {
     g_limiter.apply(mix, frames, rate);
@@ -334,6 +346,42 @@ void dsound_mixer_tick_silent(void) {
   g_silent_advances++;
 }
 
+void dsound_mixer_fade_out(double seconds) {
+  const int frames = (int)(seconds * g_primary_rate);
+  if (frames <= 0)
+    return;
+  std::vector<float> tail((std::size_t)frames * 2u, 0.0f);
+  dsound_mixer_lock();
+  for (int i = 0; i < g_nbuf; ++i) {
+    if (!g_buf[i].used || g_buf[i].faded)
+      continue;
+    DSBuffer ahead = g_buf[i]; /* the voice's own cursor stays where it is */
+    advance_buffer(&ahead, frames, g_primary_rate, tail.data());
+    g_buf[i].faded = 1;
+  }
+  for (int i = 0; i < frames; ++i) {
+    const float gain = 1.0f - (float)i / (float)frames;
+    tail[(std::size_t)i * 2u] *= gain;
+    tail[(std::size_t)i * 2u + 1u] *= gain;
+  }
+  /* What is left of an earlier fade goes on falling as it did. */
+  const std::size_t left = g_tail.size() - g_tail_at;
+  if (tail.size() < left)
+    tail.resize(left, 0.0f);
+  for (std::size_t i = 0; i < left; ++i)
+    tail[i] += g_tail[g_tail_at + i];
+  g_tail = std::move(tail);
+  g_tail_at = 0;
+  dsound_mixer_unlock();
+}
+
+void dsound_mixer_fade_done(void) {
+  dsound_mixer_lock();
+  for (int i = 0; i < g_nbuf; ++i)
+    g_buf[i].faded = 0;
+  dsound_mixer_unlock();
+}
+
 int dsound_mixer_rate(void) { return g_primary_rate; }
 
 void dsound_mixer_set_rate(int hz) { g_primary_rate = hz; }
@@ -392,6 +440,11 @@ void dsound_mixer_free_voice(DSBuffer *b) {
   b->used = 0;
 }
 
+void dsound_mixer_start(DSBuffer *b) {
+  b->playing = 1;
+  b->faded = 0;
+}
+
 void dsound_mixer_voice_counts(int *live, int *playing) {
   int i;
   *live = 0;
@@ -414,6 +467,46 @@ void dsound_mixer_stats(DsoundMixerStats *out) {
   out->peak = g_mix_peak;
   out->attempted = g_audio_attempted;
   out->silent = g_audio_silent;
+}
+
+/* A steady voice fades over one second at four frames a second, though it is
+   stopped at once, and is not heard twice meanwhile. */
+static int fade_selftest(void) {
+  const int rate = g_primary_rate;
+  const int16_t level[4] = {16384, 16384, 16384, 16384};
+  SampleData d{guest_malloc(sizeof level), sizeof level, 2};
+  DSBuffer *voice = dsound_mixer_alloc_voice();
+  float mix[4] = {};
+  int fails = 0;
+  if (!d.guest_data || !voice)
+    return 1;
+  memcpy(guest_memory_pointer(d.guest_data), level, sizeof level);
+  voice->data = &d;
+  voice->channels = 1;
+  voice->bits = 16;
+  voice->block_align = 2;
+  voice->sample_rate = 4;
+  voice->playing = voice->looping = 1;
+  g_primary_rate = 4;
+  dsound_mixer_fade_out(1.0);
+  mix_tail(mix, 1);
+  advance_buffer(voice, 1, 4, voice->faded ? nullptr : mix);
+  voice->playing = 0;
+  mix_tail(mix + 2, 1);
+  if (fabsf(mix[0] - 0.5f) > 0.001f || fabsf(mix[2] - 0.375f) > 0.001f ||
+      voice->cursor_frames != 1.0)
+    fails++;
+  dsound_mixer_fade_done();
+  if (voice->faded)
+    fails++;
+  g_primary_rate = rate;
+  g_tail.clear();
+  g_tail_at = 0;
+  guest_free(d.guest_data);
+  free(g_buf);
+  g_buf = NULL;
+  g_nbuf = g_capbuf = 0;
+  return fails;
 }
 
 int dsound_mixer_selftest(void) {
@@ -466,6 +559,7 @@ int dsound_mixer_selftest(void) {
                 "registry\n");
     return fails + 1;
   }
+  fails += fade_selftest();
   for (i = 0; i < 300; i++) {
     if (!dsound_mixer_alloc_voice()) {
       fails++;

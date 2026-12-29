@@ -359,7 +359,7 @@ static void b_Lock(CPU *C) {
 static void b_Play(CPU *C) {
   x2::native::DSBuffer *b = this_buffer(C);
   x2::native::dsound_mixer_lock();
-  b->playing = 1;
+  x2::native::dsound_mixer_start(b);
   b->looping = (A(3) & DSBPLAY_LOOPING) != 0;
   b->plays++;
   g_buffer_plays++;
