@@ -1,7 +1,7 @@
 ---
 id: 267
 title: A new look for the setup screens
-status: planned
+status: in-progress
 created: 2026-12-26
 ---
 
@@ -46,6 +46,8 @@ The list goes up from a drive's root to the list of drives on Windows since setu
 ## Seen
 
 On 2026-12-29 in the real window on Linux, 1600x900: add your game, a refusal, the ZIP unpacking with its bar, and the game
-starting by itself afterwards. The Windows version shows the same first screen under Wine. Not seen: Android's page on a device. The desktop window is always wide.
+starting by itself afterwards. The Windows version shows the same first screen under Wine. Android's four states (folder, ZIP, refusal, copying) were
+drawn on this PC on 2026-12-30 with its own words at two phones' sizes and a tablet's: all text and buttons fit. Not seen:
+that page on a device, with the system's pickers and the copy. The desktop window is always wide.
 
 The user approved the look from these windows on 2026-12-29.
