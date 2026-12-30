@@ -23,6 +23,10 @@ bool Friends::paste(std::string_view, std::string &error) {
   return false;
 }
 
+bool Friends::is_invite(std::string_view) { return false; }
+
+void Friends::leave() {}
+
 bool Friends::poll() { return false; }
 
 Friends::Shown Friends::shown() const { return {}; }
@@ -46,6 +50,7 @@ std::string Friends::status() const {
 
 #include <mutex>
 #include <utility>
+#include <vector>
 
 namespace x2::net {
 namespace {
@@ -120,38 +125,54 @@ ConnectorConfig config(const lucent::p2p::ZeroTierNode *node) {
   return out;
 }
 
-// The friends as the Winsock layer and the presence socket reach them.
+// The friends as the Winsock layer and the presence socket reach them, from any
+// thread: a call that is under way keeps the LAN it began with.
 class LanRoute final : public FriendRoute {
 public:
-  explicit LanRoute(lucent::p2p::VirtualLan &lan) : lan_(lan) {}
+  explicit LanRoute(Friends::GamePort game_port)
+      : game_port_(std::move(game_port)) {
+    renew();
+  }
+
+  // A LAN with no friends on it.
+  void renew() {
+    auto fresh = std::make_shared<lucent::p2p::VirtualLan>(game_port_);
+    const std::lock_guard lock(mutex_);
+    lan_.swap(fresh);
+  }
+  std::shared_ptr<lucent::p2p::VirtualLan> lan() const {
+    const std::lock_guard lock(mutex_);
+    return lan_;
+  }
 
   bool is_friend(std::uint32_t address) const override {
-    return lan_.is_friend(address);
+    return lan()->is_friend(address);
   }
   bool send(const lucent::net::Endpoint &to, std::uint16_t from_port,
             std::string_view bytes) override {
-    return lan_.send(to, from_port, bytes);
+    return lan()->send(to, from_port, bytes);
   }
   std::size_t broadcast(std::uint16_t to_port, std::uint16_t from_port,
                         std::string_view bytes) override {
-    return lan_.broadcast(to_port, from_port, bytes);
+    return lan()->broadcast(to_port, from_port, bytes);
   }
   std::optional<lucent::net::Endpoint>
   source_of(std::uint16_t loopback_port) const override {
-    return lan_.source_of(loopback_port);
+    return lan()->source_of(loopback_port);
   }
 
 private:
-  lucent::p2p::VirtualLan &lan_;
+  Friends::GamePort game_port_;
+  mutable std::mutex mutex_;
+  std::shared_ptr<lucent::p2p::VirtualLan> lan_;
 };
 
 } // namespace
 
 struct Friends::State {
-  explicit State(GamePort game_port) : lan(std::move(game_port)) {}
+  explicit State(GamePort game_port) : route(std::move(game_port)) {}
 
-  lucent::p2p::VirtualLan lan;
-  LanRoute route{lan};
+  LanRoute route;
   mutable std::mutex mutex;
   std::unique_ptr<lucent::p2p::ZeroTierNode> node;
   bool went_online = false;
@@ -223,6 +244,21 @@ bool Friends::paste(std::string_view code, std::string &error) {
   return true;
 }
 
+bool Friends::is_invite(std::string_view code) {
+  CodeProblem problem = CodeProblem::Empty;
+  return lucent::p2p::read_invite(code, kPrefixes, problem).has_value();
+}
+
+void Friends::leave() {
+  const std::lock_guard lock(state_->mutex);
+  state_->meeting.reset();
+  state_->route.renew();
+  state_->hosting = false;
+  state_->ended = Stage::Idle;
+  state_->problem.clear();
+  state_->last.clear();
+}
+
 bool Friends::poll() {
   const std::lock_guard lock(state_->mutex);
   if (!state_->meeting) {
@@ -233,7 +269,7 @@ bool Friends::poll() {
     std::unique_ptr<lucent::p2p::Connection> connection =
         state_->meeting->take();
     const std::optional<std::uint32_t> address =
-        state_->lan.add(std::move(connection));
+        state_->route.lan()->add(std::move(connection));
     state_->last =
         address ? "connected: " + lucent::net::format_ipv4(*address)
                 : std::string{"connected, but no room for another friend"};
@@ -257,7 +293,7 @@ bool Friends::poll() {
 Friends::Shown Friends::shown() const {
   const std::lock_guard lock(state_->mutex);
   Shown out;
-  out.friends = state_->lan.friends().size();
+  out.friends = state_->route.lan()->friends().size();
   out.hosting = state_->hosting;
   if (!state_->meeting) {
     out.stage = state_->ended;
@@ -287,10 +323,11 @@ Friends::Shown Friends::shown() const {
 std::string Friends::status() const {
   const std::lock_guard lock(state_->mutex);
   std::string out = "friends:";
-  for (const std::uint32_t address : state_->lan.friends()) {
+  const std::vector<std::uint32_t> friends = state_->route.lan()->friends();
+  for (const std::uint32_t address : friends) {
     out += " " + lucent::net::format_ipv4(address);
   }
-  if (state_->lan.friends().empty()) {
+  if (friends.empty()) {
     out += " none";
   }
   out += state_->node && state_->node->reach() ? " | zerotier: on its network"

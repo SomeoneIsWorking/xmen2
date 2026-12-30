@@ -2,6 +2,8 @@
 
 #include "lan_coordinator.hpp"
 #include "lan_session_director.hpp"
+#include "online_requests.hpp"
+#include "opensu_link.hpp"
 
 #include "control_query.h"
 #include "guest_body.h"
@@ -22,6 +24,7 @@ inline constexpr uint32_t kMainMenuExitScript = 0x0049fb00u;
 
 void main_menu_exit_script(CPU *C) {
   x2::lan::coordinator().left_by_choice(*C);
+  x2::lan::online_requests().leaving_level();
   x86_guest_body(C, "XMen2.exe", kMainMenuExitScript);
 }
 
@@ -33,7 +36,9 @@ __attribute__((constructor)) void register_main_menu_exit_script() {
 } // namespace
 
 void lan_session_poll(CPU *cpu, double now) {
+  opensu_link_poll();
   x2::lan::coordinator().poll(*cpu, now);
+  x2::lan::online_requests().poll(*cpu, now);
 }
 
 void lan_session_map_loaded(uint32_t map, int succeeded) {

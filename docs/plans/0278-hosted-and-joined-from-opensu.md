@@ -1,7 +1,7 @@
 ---
 id: 278
 title: Hosted and joined from openSU
-status: in-progress
+status: done
 created: 2026-12-29
 ---
 
@@ -41,3 +41,21 @@ one, shows "Friend must update" or "Update this game" in the lobby's rows and th
 
 Shown on the Ally: this build and 0.5.37 meet by code, each once as the one with the code, and this build says "Friend must
 update". Two copies of this build still go into one game (`live_case.py friend-by-code`). 0.5.37 itself says nothing.
+
+## The socket
+
+openSU's port SDK, two files fetched by their hashes, is built into the Linux program (`opensu_link`). What it asks goes to
+`OnlineRequests`, which has no menu of its own:
+
+- `host` starts this run with Continue whatever the boot setting is, makes the code, and in the main menu goes into the newest
+  save. Without a save it opens New Game, whose difficulty the player chooses.
+- `join` in the first `poll` takes the code at once and starts at the main menu, from where the friend's game is followed. A
+  level that is being played is left only by the game's own quit question; no keeps it, and openSU is told so.
+- `leave` drops the friends. In a running game each player goes on alone; the game's own lost-connection box offers the main menu.
+- A friend who does not come into a game, a host whose lobby does not open and a friend with another version all end with a
+  reason (`OnlinePlay`, `test_online_play`).
+- `share` names nothing: mods are other people's work.
+
+Shown on the Ally with two copies in two networks, steered over the socket (2026-12-30): host from the newest save and from New
+Game, join from the main menu's boot and out of a running level (No and Yes), leaving a running game, and openSU's
+`port_check --online`. Not seen yet: openSU's own screens with this port.

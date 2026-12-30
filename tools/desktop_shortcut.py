@@ -42,7 +42,8 @@ def entry(exec_line: str) -> str:
             "Comment=Native X-Men Legends II port\n"
             f"Exec={exec_line}\nIcon={ENTRY_ID}\nCategories=Game;\nTerminal=false\n"
             "StartupNotify=true\n"
-            "X-OpenSU-BoxArt=ps2/X-Men Legends II - Rise of Apocalypse (USA)\n")
+            "X-OpenSU-BoxArt=ps2/X-Men Legends II - Rise of Apocalypse (USA)\n"
+            "X-OpenSU-Online=2\n")
 
 
 def configured_install() -> Path:

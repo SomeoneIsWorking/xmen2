@@ -31,6 +31,7 @@ scratch/run/live.json.
                                               # (-unloadable: money models fail)
     tools/live_case.py native-resolution      # Native is the output size; 720p is not
     tools/live_case.py friend-by-code         # two networks: a code, a hosted game, the friend in it
+    tools/live_case.py friend-from-opensu     # two networks: openSU hosts one copy and joins it with the other
     tools/live_case.py lan-join-untouched     # two instances, the joiner with no key ever pressed
     tools/live_case.py script-lines           # 4- and 12-statement /script run in order
 
@@ -86,6 +87,7 @@ from live_cases_use_prompt import case_touch_use_prompt
 from live_cases_touch_money import case_touch_money
 from live_cases_touch_cluster import SHAPES as CLUSTER_SHAPES, case_touch_cluster
 from live_cases_friend import case_friend_by_code
+from live_cases_opensu import case_friend_from_opensu
 from live_cases_hero_skins import case_hero_skins
 from live_cases_lan import case_lan_join_untouched
 from live_cases_resolution import case_native_resolution
@@ -141,6 +143,7 @@ CASES.update({
     "native-resolution": case_native_resolution,
     "lan-join-untouched": case_lan_join_untouched,
     "friend-by-code": case_friend_by_code,
+    "friend-from-opensu": case_friend_from_opensu,
     "hero-skins": case_hero_skins,
 })
 

@@ -28,6 +28,7 @@
 #include "d3d8_host.h"
 #include "diagnostics_startup.hpp"
 #include "dinput_device.h"
+#include "dinput_pad_virtual.h"
 #include "dsound.h"
 #include "env_file.h"
 #include "fault_report.h"
@@ -49,6 +50,7 @@
 #include "live_session.h"
 #include "load_screen.h"
 #include "macos_bundle.h"
+#include "opensu_link.hpp"
 #include "pe_map.h"
 #include "platform_mman.h"
 #include "runtime_cvars.h"
@@ -1978,10 +1980,7 @@ int main(int argc, char **argv) {
         x86_write_watch_arm(lucent_cvar_text("write_watch"));
       }
       dinput_script_start();
-      {
-        extern void dinput_pad_virtual_from_env(void);
-        dinput_pad_virtual_from_env();
-      }
+      dinput_pad_virtual_from_env();
       /* A name here means a native override answers for the entry
          point; without one the engine runs the guest's own bytes. */
       x2_log_info("\nrun: %s entry 0x%08x %s\n", x->name, entry,
@@ -1993,6 +1992,7 @@ int main(int argc, char **argv) {
          lock while it executes guest code, and releases it only where
          threads.cpp says. */
       x2::native::game_update_begin();
+      x2::native::opensu_link_begin();
       /* Not a call that returns: the game leaves through exit(). */
       x2::native::engine_program_entry(entry);
       guest_lock();

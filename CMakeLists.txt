@@ -433,6 +433,10 @@ add_executable(test_lan_presence_policy tests/test_lan_presence_policy.cpp
                src/net/lan_presence_policy.cpp)
 add_test(NAME lan_presence_policy COMMAND test_lan_presence_policy)
 
+add_executable(test_online_play tests/test_online_play.cpp
+               src/net/online_play.cpp)
+add_test(NAME online_play COMMAND test_online_play)
+
 add_executable(test_lan_rendezvous tests/test_lan_rendezvous.cpp
                src/net/lan_rendezvous.cpp)
 add_test(NAME lan_rendezvous COMMAND test_lan_rendezvous)
@@ -2577,6 +2581,9 @@ set(X2_NATIVE_SOURCES
     src/native/lan_session.cpp
     src/native/lan_session_director.cpp
     src/native/lan_coordinator.cpp
+    src/native/online_requests.cpp
+    src/native/opensu_link.cpp
+    src/net/online_play.cpp
     src/native/retail_net_session.cpp
     src/net/friends.cpp
     src/net/lan_broadcast.cpp
@@ -2851,6 +2858,29 @@ endif()
 
 # The game's own updates (src/native/game_update.hpp). A package of a release
 # names its version and is the only build that replaces itself.
+# openSU's port SDK (src/native/opensu_link.cpp): two MIT files of its public
+# repository and the JSON header they need, each pinned by its hash. openSU is a
+# Linux program, so no other build has it.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT EMSCRIPTEN)
+    set(X2_OPENSU_SDK "${CMAKE_BINARY_DIR}/opensu-port-sdk")
+    set(X2_OPENSU_SDK_URL
+        "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/0ad5aab5a96af0d8c559759d6d7d5c47971f8512/sdk/port")
+    file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.hpp" "${X2_OPENSU_SDK}/port.hpp"
+         EXPECTED_HASH SHA256=0d2bc89c23ecf86ff79141d30a1c8c34271317f5102edbcb365988815b081cde)
+    file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.cpp" "${X2_OPENSU_SDK}/port.cpp"
+         EXPECTED_HASH SHA256=03b61377fcd9a665e1777b73f34050fdfb22deb13ae2fd0465b68aa2e87fc958)
+    file(DOWNLOAD "https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp"
+         "${X2_OPENSU_SDK}/nlohmann/json.hpp"
+         EXPECTED_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63)
+    add_library(x2_opensu_port STATIC "${X2_OPENSU_SDK}/port.cpp")
+    target_include_directories(x2_opensu_port SYSTEM PUBLIC "${X2_OPENSU_SDK}")
+    target_compile_features(x2_opensu_port PUBLIC cxx_std_20)
+    target_link_libraries(x2_opensu_port PRIVATE Threads::Threads)
+    target_link_libraries(x2native PRIVATE x2_opensu_port)
+    set_source_files_properties(src/native/opensu_link.cpp PROPERTIES
+        COMPILE_DEFINITIONS X2_OPENSU)
+endif()
+
 if(X2_UPDATES)
     execute_process(
         COMMAND ${Python3_EXECUTABLE} -c

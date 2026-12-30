@@ -67,6 +67,10 @@ public:
   // A code the other player shows: their reply to this machine's invite, or
   // their invite, which takes the place of a meeting still running here.
   bool paste(std::string_view code, std::string &error);
+  // Whether `code` is another player's invite, not a reply or anything else.
+  static bool is_invite(std::string_view code);
+  // Ends the meeting and lets every friend go.
+  void leave();
   // Takes a finished meeting's friend; true when there is one more.
   bool poll();
   Shown shown() const;

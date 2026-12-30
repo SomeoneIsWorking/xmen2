@@ -1,5 +1,6 @@
 #include "load_screen.h"
 
+#include "boot_mode_runtime.h"
 #include "mod_session.hpp"
 
 #include "gpu_device.h"
@@ -49,7 +50,8 @@ void load_screen_frame_presented(void) {
     return;
   presented_any = true;
   game_thread = std::this_thread::get_id();
-  if (config::settings_store()->boot_mode != config::BootMode::Normal)
+  if (boot_mode_runtime_mode(config::settings_store()->boot_mode) !=
+      config::BootMode::Normal)
     progress.begin(LoadProgress::Kind::Start, presented_at);
 }
 

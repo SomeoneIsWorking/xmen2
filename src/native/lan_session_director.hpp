@@ -36,6 +36,7 @@
 
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace x2::lan {
@@ -53,7 +54,8 @@ struct ScriptAction {
     OfferPlayOnline,
     AwaitListedGame,
     ReadyUp,
-    AwaitGameStart
+    AwaitGameStart,
+    ChooseCampaign
   };
   Kind kind;
   /* The command, menu, or item the action names. */
@@ -64,7 +66,9 @@ struct ScriptAction {
 
 class SessionDirector {
 public:
-  enum class Role { Host, Join };
+  /* Play goes from the main menu into the newest save, or New Game without
+     one, for a friend to come into. */
+  enum class Role { Host, Join, Play };
 
   /* Any thread. Refused (false) while a script is already running. A host
      starts its lobby once `expected_players` (at least two) are in it and
@@ -79,6 +83,9 @@ public:
 
   /* Any thread: one line naming the script's position or its last outcome. */
   std::string status() const;
+
+  /* The guest's input thread: a script stopped short since the last call. */
+  bool take_failure() { return std::exchange(failed_, false); }
 
   /* The guest's input thread: a script is running; the host script is
      waiting in its lobby for players. */
@@ -109,6 +116,7 @@ private:
   Role role_ = Role::Host;
   uint32_t expected_players_ = 0u;
   bool polling_ = false;
+  bool failed_ = false;
   std::string status_ = "idle";
 
   std::vector<ScriptAction> script_;

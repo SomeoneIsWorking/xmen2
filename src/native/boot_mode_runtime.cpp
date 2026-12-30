@@ -2,6 +2,7 @@
 
 #include "save_catalog.h"
 
+#include <optional>
 #include <string.h>
 
 namespace x2::native {
@@ -17,6 +18,8 @@ int g_ready;
 int g_continue_pending;
 
 int g_catalog_failed;
+
+std::optional<x2::config::BootMode> g_asked;
 
 } // namespace
 
@@ -38,6 +41,15 @@ boot_mode_runtime_prepare(x2::config::BootMode requested,
   g_continue_pending = g_decision.effective == x2::config::BootMode::Continue;
   g_ready = 1;
   return &g_decision;
+}
+
+x2::config::BootMode boot_mode_runtime_mode(x2::config::BootMode setting) {
+  return g_asked.value_or(setting);
+}
+
+void boot_mode_runtime_ask(x2::config::BootMode mode) {
+  if (!g_ready)
+    g_asked = mode;
 }
 
 int boot_mode_runtime_catalog_failed(void) { return g_catalog_failed; }

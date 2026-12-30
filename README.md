@@ -49,6 +49,7 @@ A graphics card or phone with Vulkan is needed (macOS uses its own Metal).
 [RecompLauncher](https://recomplauncher.com) can also set up the desktop downloads. Started from
 there, the game keeps its saves and settings in the launcher's folder and begins with a copy of
 the saves you already have.
+On Windows, saves of the original game are copied from Documents when the port has none of its own.
 
 ### Accepted game files
 
@@ -96,6 +97,8 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 - **With a code**: one player chooses Play Online > Ready > Friend Code and sends the copied code to a friend,
   who copies it and chooses Join by Code there. Then the first player chooses Host Game; the friend joins by
   itself. Only someone you gave your code to can reach your game.
+- **From openSU** (Linux): host or join in [openSU](https://github.com/SomeoneIsWorking/opensu)'s own menu. The host's newest
+  save opens at once, and the friend comes into it.
 - **On the same network**: anyone on it can see and join your game. To allow friends with a code
   only, turn off Options > Gameplay > LAN Games.
 

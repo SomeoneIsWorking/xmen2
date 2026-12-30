@@ -71,12 +71,27 @@ public:
   /* Any thread: what stands between this machine and a friend who came by
      code, for the player, or nothing. */
   const char *friend_problem() const;
+  net::presence::FriendVersion friend_version() const {
+    return friend_version_;
+  }
+  /* The guest's thread: why no game with the last friend came about, or
+     nothing. */
+  const std::string &game_problem() const { return game_problem_; }
+  /* The guest's thread: in a lobby or game that another machine hosts. */
+  bool client() const { return lobby_role_ == LobbyRole::Client; }
+  /* The guest's thread: waiting for a host to open its lobby. */
+  bool joining() const { return pending_.has_value(); }
 
   /* Any thread. */
   std::string status() const;
 
   /* The control thread: friends over the internet, by code (friends.hpp). */
   net::Friends &friends() { return friends_; }
+  /* Starts this machine's node for friends, whose identity is user data beside
+     the saves. lan.zerotier_roots names a root-set file for a lab. */
+  void go_online();
+  /* The guest's thread: every friend by code goes, and what waits for them. */
+  void leave_friends();
 
   /* The guest thread: GameSpy's NAT negotiation, answered on the LAN. */
   NatNegotiation &nat_negotiation() { return nat_; }
@@ -137,6 +152,7 @@ private:
   /* A friend came by code; until this machine plays, it goes into that
      friend's game as soon as one is announced. */
   bool met_friend_ = false;
+  std::string game_problem_;
   net::presence::FriendHeard friend_heard_;
   std::atomic<net::presence::FriendVersion> friend_version_{
       net::presence::FriendVersion::Same};

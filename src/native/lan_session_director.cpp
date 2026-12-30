@@ -2,6 +2,8 @@
 
 #include "continue_runtime.h"
 #include "guest_call.hpp"
+#include "lan_coordinator.hpp"
+#include "popup_question.hpp"
 #include "retail_front_end.hpp"
 #include "retail_net_session.hpp"
 
@@ -85,6 +87,8 @@ const char *kind_name(Kind kind) {
     return "ready";
   case Kind::AwaitGameStart:
     return "wait-start";
+  case Kind::ChooseCampaign:
+    return "choose-campaign";
   }
   return "?";
 }
@@ -125,6 +129,16 @@ std::vector<ScriptAction> join_script() {
   };
 }
 
+std::vector<ScriptAction> play_script() {
+  return {{Kind::AwaitMenu, "main", ""}, {Kind::ChooseCampaign, "", ""}};
+}
+
+/* Continue, or New Game without a save, leads the main menu; a Join row for a
+   game that is announced comes before it. */
+const char *campaign_row() {
+  return coordinator().join_label() ? "label_option05" : "label_option04";
+}
+
 } // namespace
 
 bool SessionDirector::request(Role role, uint32_t expected_players) {
@@ -151,21 +165,25 @@ void SessionDirector::set_status(std::string text) {
 void SessionDirector::fail(const std::string &why) {
   x2_log_error("lan: the session script stopped: %s", why.c_str());
   set_status("failed: " + why);
+  failed_ = true;
   script_.clear();
   next_ = 0;
 }
 
 void SessionDirector::begin(Role role, double now) {
   role_ = role;
-  script_ = role == Role::Host ? host_script() : join_script();
+  script_ = role == Role::Host   ? host_script()
+            : role == Role::Join ? join_script()
+                                 : play_script();
   next_ = 0;
   deadline_ = now + kAwaitSeconds;
   next_attempt_ = now;
   step_started_ = now;
   exit_queued_ = false;
   x2_log_info("lan: %s (%zu steps)",
-              role == Role::Host ? "re-forming this game as a LAN lobby"
-                                 : "joining the LAN game this machine finds",
+              role == Role::Host   ? "re-forming this game as a LAN lobby"
+              : role == Role::Join ? "joining the LAN game this machine finds"
+                                   : "opening the campaign for a friend",
               script_.size());
 }
 
@@ -221,7 +239,9 @@ void SessionDirector::poll_unguarded(const CPU &cpu, double now) {
     next_attempt_ = now;
     step_started_ = now;
     if (next_ == script_.size()) {
-      x2_log_info("lan: the lobby started the game");
+      x2_log_info("lan: %s", role_ == Role::Play
+                                 ? "the campaign was chosen"
+                                 : "the lobby started the game");
       set_status("started");
       script_.clear();
       next_ = 0;
@@ -275,6 +295,16 @@ bool SessionDirector::step(const CPU &cpu, double now) {
     return retail::NetSession(cpu).joinable_listed_games() != 0u;
   case Kind::ReadyUp:
     return ready_up(cpu, now);
+  case Kind::ChooseCampaign:
+    /* New Game asks for the difficulty over the main menu. */
+    if (last_menu_ != "main" || native::popup_question::any_up(cpu)) {
+      return true;
+    }
+    if (now >= next_attempt_) {
+      next_attempt_ = now + kRepressSeconds;
+      press(cpu, campaign_row(), now);
+    }
+    return false;
   case Kind::AwaitGameStart:
     if (last_menu_ == "join") {
       return false;

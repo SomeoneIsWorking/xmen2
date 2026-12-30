@@ -7,6 +7,7 @@
 #include "lan_session_director.hpp"
 #include "retail_front_end.hpp"
 #include "retail_net_session.hpp"
+#include "shell32.h"
 
 #include "continue_runtime.h"
 #include "winsock_host.h"
@@ -14,6 +15,9 @@
 #include "x2_log.h"
 #include <lucent/cvar_c.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <random>
 
 namespace x2::lan {
@@ -213,6 +217,7 @@ void Coordinator::join_chosen() {
 
 void Coordinator::ask_to_join(const presence::Peer &peer) {
   met_friend_ = false;
+  game_problem_.clear();
   pending_ = Host{peer.instance, peer.announce.name};
   pending_asks_ = true;
   pending_since_ = now_;
@@ -256,6 +261,30 @@ const char *Coordinator::friend_problem() const {
   return nullptr;
 }
 
+void Coordinator::go_online() {
+  std::string roots;
+  const std::filesystem::path file = lucent_cvar_text("lan.zerotier_roots");
+  if (!file.empty()) {
+    std::ifstream in{file, std::ios::binary};
+    if (!in) {
+      x2_log_error("lan: no root set at %s", file.string().c_str());
+      return;
+    }
+    roots.assign(std::istreambuf_iterator<char>{in},
+                 std::istreambuf_iterator<char>{});
+  }
+  friends_.go_online(std::filesystem::path{native::save_dir()} / "zerotier",
+                     roots);
+}
+
+void Coordinator::leave_friends() {
+  friends_.leave();
+  met_friend_ = false;
+  pending_.reset();
+  joined_.reset();
+  game_problem_.clear();
+}
+
 void Coordinator::follow_friend(const presence::LocalFacts &facts) {
   /* The player started a game of their own, for the friend to come into. */
   met_friend_ = met_friend_ && !playing_ && !facts.hosting_lobby;
@@ -290,6 +319,7 @@ void Coordinator::follow_pending_join(double now) {
     x2_log_error("lan: \"%s\" did not open its lobby within %.0f s; the "
                  "join is abandoned",
                  pending_->name.c_str(), kJoinGiveUpSeconds);
+    game_problem_ = "The friend's game did not open";
     pending_.reset();
     return;
   }
@@ -335,7 +365,13 @@ void Coordinator::poll(const CPU &cpu, double now) {
   }
   const bool friend_came = friends_.poll();
   met_friend_ = friend_came || met_friend_;
+  if (friend_came) {
+    game_problem_.clear();
+  }
   session_director().poll(cpu, now);
+  if (session_director().take_failure()) {
+    game_problem_ = "The online game did not begin";
+  }
   presence::LocalFacts facts = read_facts(cpu);
   follow_lost_host(facts, now);
   facts.directing = session_director().directing() || pending_.has_value();
