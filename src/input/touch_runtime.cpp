@@ -83,6 +83,7 @@ public:
   void set_hud_placement(const x2::presentation::HudPlacement *placement);
   void set_power_slots(const int icons[kPowerSlots]);
   bool take_pointer(TouchPointer &out);
+  float take_pinch() { return pointer_.take_pinch(); }
   std::size_t visuals(TouchVisual *out, std::size_t capacity) const;
   // The skip button's rectangle and whether a finger is on it, while one is
   // drawn: touch play, a window, and a skip offered.
@@ -557,6 +558,8 @@ void touch_runtime_power_slots(const int icons[kPowerSlots]) {
 int touch_runtime_take_pointer(TouchPointer *pointer) {
   return pointer && runtime.take_pointer(*pointer) ? 1 : 0;
 }
+
+float touch_runtime_take_pinch(void) { return runtime.take_pinch(); }
 
 size_t touch_runtime_visuals(TouchVisual *out, size_t capacity) {
   return runtime.visuals(out, capacity);

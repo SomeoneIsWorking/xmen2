@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <optional>
 
 namespace x2::input {
 
@@ -36,6 +37,10 @@ public:
   bool contact(std::int64_t contact_id, lucent::touch::Point at,
                lucent::touch::Phase phase);
 
+  // How many times farther apart the button's finger and a second one are
+  // than at the last call; 1 without a second finger.
+  float take_pinch();
+
   // A tap the layout has already resolved -- a portrait, whose position is
   // the drawn portrait's centre and not the finger's. Ownership is arbitrated
   // by the caller's own PortraitPointer, so this only queues it.
@@ -53,9 +58,18 @@ public:
   bool take(TouchPointer &out);
 
 private:
+  struct SecondFinger {
+    std::int64_t id;
+    lucent::touch::Point at;
+  };
+
   void queue(lucent::touch::Point at, int button_change);
+  // The two fingers' distance in pixels, never below a finger's width.
+  float spread() const;
 
   PointerOwner owner_;
+  std::optional<SecondFinger> second_;
+  float pinch_from_ = 0.0F;
   lucent::touch::Point at_{};
   std::deque<TouchPointer> pending_;
 };

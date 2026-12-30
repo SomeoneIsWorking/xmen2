@@ -2462,6 +2462,7 @@ set(X2_NATIVE_SOURCES
     src/native/menu_text.cpp
     src/native/text_item_touch.cpp
     src/native/automap_touch.cpp
+    src/native/automap_zoom.cpp
     src/native/page_touch.cpp
     src/native/text_entry_input.cpp
     src/native/options_screen.cpp

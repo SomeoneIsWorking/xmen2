@@ -55,6 +55,9 @@ void touch_runtime_hud_placement(
 /* The window event owner drains all portrait transitions in FIFO order,
  * including cancellation when no SDL event is pending. */
 int touch_runtime_take_pointer(TouchPointer *pointer);
+/* How many times farther apart two fingers on a screen of the game's own are
+   than at the last call; 1 without two. */
+float touch_runtime_take_pinch(void);
 
 /* What the overlay is being asked to draw. */
 enum class TouchVisualKind { Button = 0, Stick };

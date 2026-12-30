@@ -21,8 +21,8 @@ int control_command_key(const char *name, double hold, char *reason,
                         size_t reason_capacity);
 int control_command_pad(const char *what, double value, double hold,
                         char *reason, size_t reason_capacity);
-int control_command_touch(double x, double y, int phase, char *reason,
-                          size_t reason_capacity);
+int control_command_touch(int finger, double x, double y, int phase,
+                          char *reason, size_t reason_capacity);
 /* `pad_or_clear` is the live pad index, or -1 to remove the eligibility. */
 int control_command_assignment(unsigned player_index, double pad_or_clear,
                                char *reason, size_t reason_capacity);

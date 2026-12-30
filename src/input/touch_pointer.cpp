@@ -2,8 +2,16 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 namespace x2::input {
 namespace {
+
+/* Closer than this two fingers are one spot, and a share of their distance
+   means nothing. */
+constexpr float kNearestFingers = 24.0F;
 
 /* What a phase does to the one button: press, release, or move the cursor
    without touching it. */
@@ -28,12 +36,38 @@ void RetailPointer::queue(lucent::touch::Point at, int button_change) {
 
 bool RetailPointer::contact(std::int64_t contact_id, lucent::touch::Point at,
                             lucent::touch::Phase phase) {
+  const bool lifted = button_change_for(phase) == 0;
   if (!owner_.accepts(contact_id, phase)) {
+    if (!second_ && phase == lucent::touch::Phase::began) {
+      second_ = SecondFinger{contact_id, at};
+      pinch_from_ = spread();
+    } else if (second_ && second_->id == contact_id) {
+      second_->at = at;
+      if (lifted) {
+        second_.reset();
+      }
+    }
     return false;
+  }
+  if (lifted) {
+    second_.reset();
   }
   at_ = at;
   queue(at, button_change_for(phase));
   return true;
+}
+
+float RetailPointer::spread() const {
+  return std::max(kNearestFingers,
+                  std::hypot(second_->at.x - at_.x, second_->at.y - at_.y));
+}
+
+float RetailPointer::take_pinch() {
+  if (!second_) {
+    return 1.0F;
+  }
+  const float now = spread();
+  return now / std::exchange(pinch_from_, now);
 }
 
 void RetailPointer::resolved(lucent::touch::Point at,
@@ -55,6 +89,7 @@ bool RetailPointer::release_if_held() {
     return false;
   }
   owner_.release();
+  second_.reset();
   queue(at_, 0);
   return true;
 }

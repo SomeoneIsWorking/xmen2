@@ -32,4 +32,17 @@ MapPoint automap_dragged(const MapView &start, presentation::ScenePoint moved,
           held(start.at.y - dy, start.low.y, start.high.y)};
 }
 
+MapPoint automap_zoomed(const MapView &start,
+                        presentation::ScenePoint from_middle, float scale,
+                        float next) {
+  if (!(next > 0.0F)) {
+    return start.at;
+  }
+  /* The ground there is off by from_middle / scale before and
+     from_middle / next after. */
+  const float share = scale / next - 1.0F;
+  return automap_dragged(start, {from_middle.x * share, from_middle.z * share},
+                         scale);
+}
+
 } // namespace x2::input

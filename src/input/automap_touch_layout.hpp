@@ -29,6 +29,13 @@ struct MapView {
 MapPoint automap_dragged(const MapView &start, presentation::ScenePoint moved,
                          float scale);
 
+/* Where the map looks once its scale has gone from `scale` to `next`, the
+   ground `from_middle` scene units off the map's middle staying where it is
+   on the screen. */
+MapPoint automap_zoomed(const MapView &start,
+                        presentation::ScenePoint from_middle, float scale,
+                        float next);
+
 } // namespace x2::input
 
 #endif

@@ -16,6 +16,7 @@ void automap_touch_turn(int direction);
 /* What CMenuAutoMap `menu` shows, and the map's scene units per world
    unit; for GET /menu. Guest thread. */
 input::MapView automap_view(std::uint32_t menu);
+void automap_look_at(std::uint32_t menu, input::MapPoint at);
 float automap_scale();
 
 } // namespace x2::native

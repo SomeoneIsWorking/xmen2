@@ -130,20 +130,23 @@ void control_route_pad(x2::native::Socket fd, const char *query) {
  */
 void control_route_touch(x2::native::Socket fd, const char *query) {
   static const char *const kPhases[] = {"down", "motion", "up", "cancel"};
-  char x[16] = "", y[16] = "", phase[16] = "", reason[REASON_BYTES] = "";
+  char x[16] = "", y[16] = "", phase[16] = "", id[8] = "",
+       reason[REASON_BYTES] = "";
   double at_x, at_y;
   unsigned index;
-  int outcome;
+  int outcome, finger;
 
   if (!control_query_arg(query, "x", x, sizeof x) ||
       !control_query_arg(query, "y", y, sizeof y)) {
     control_reply_text(fd, 400, "Bad Request",
                        "no contact position.\n"
-                       "  /touch?x=0.5&y=0.9[&phase=down|motion|up|cancel]\n"
+                       "  /touch?x=0.5&y=0.9[&phase=down|motion|up|cancel]"
+                       "[&finger=2]\n"
                        "x and y are fractions of the window, 0..1. The "
                        "default is a whole tap: press then release.\n");
     return;
   }
+  finger = control_query_arg(query, "finger", id, sizeof id) ? atoi(id) : 1;
   at_x = atof(x);
   at_y = atof(y);
   if (at_x < 0.0 || at_x > 1.0 || at_y < 0.0 || at_y > 1.0) {
@@ -159,14 +162,14 @@ void control_route_touch(x2::native::Socket fd, const char *query) {
        finger down on the screen for the rest of the run, so the default sends
        both and says which half failed if one does. */
     outcome = control_command_touch(
-        at_x, at_y, static_cast<int>(x2::input::TouchPhase::Down), reason,
-        sizeof reason);
+        finger, at_x, at_y, static_cast<int>(x2::input::TouchPhase::Down),
+        reason, sizeof reason);
     if (!delivered(fd, outcome, reason,
                    "the guest did not pump within 5s, so the press was NOT "
                    "delivered\n")) {
       return;
     }
-    outcome = control_command_touch(at_x, at_y,
+    outcome = control_command_touch(finger, at_x, at_y,
                                     static_cast<int>(x2::input::TouchPhase::Up),
                                     reason, sizeof reason);
     if (outcome <= 0) {
@@ -194,8 +197,8 @@ void control_route_touch(x2::native::Socket fd, const char *query) {
                        phase);
     return;
   }
-  outcome =
-      control_command_touch(at_x, at_y, (int)index, reason, sizeof reason);
+  outcome = control_command_touch(finger, at_x, at_y, (int)index, reason,
+                                  sizeof reason);
   if (!delivered(fd, outcome, reason,
                  "the guest did not pump within 5s, so the contact was NOT "
                  "delivered\n")) {

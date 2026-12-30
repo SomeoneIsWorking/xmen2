@@ -76,7 +76,7 @@ static char g_cmd_key[32];
 static unsigned g_cmd_controller;
 static double g_cmd_hold, g_cmd_value;
 static double g_cmd_x, g_cmd_y; /* normalized contact position */
-static int g_cmd_phase;
+static int g_cmd_phase, g_cmd_finger;
 static int g_cmd_ok;
 static char g_cmd_why[192];
 static void (*g_cmd_work)(void *); /* CMD_GUEST_READ's reader */
@@ -150,7 +150,7 @@ void control_pump(CPU *cpu, double now) {
        note-source and routing calls the host event pump takes. A separate
        copy here could only agree with the shipping path by luck. */
     g_cmd_ok = x2::input::touch_inject(
-        1, (float)g_cmd_x, (float)g_cmd_y,
+        g_cmd_finger, (float)g_cmd_x, (float)g_cmd_y,
         static_cast<x2::input::TouchPhase>(g_cmd_phase));
     /* What the contact then did is the touch census's account. */
     snprintf(g_cmd_why, sizeof g_cmd_why,
@@ -307,8 +307,9 @@ int control_command_pad(const char *what, double value, double hold,
   return g_cmd_ok;
 }
 
-int control_command_touch(double x, double y, int phase, char *reason,
-                          size_t reason_capacity) {
+int control_command_touch(int finger, double x, double y, int phase,
+                          char *reason, size_t reason_capacity) {
+  g_cmd_finger = finger;
   g_cmd_x = x;
   g_cmd_y = y;
   g_cmd_phase = phase;

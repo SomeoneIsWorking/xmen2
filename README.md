@@ -79,6 +79,7 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 - **Mods for the 2005 game**: Options > Mods > Add a Mod takes the ZIP or 7z as it was downloaded, and the
   mod is in the next game that is started or loaded. Each can be turned off again, and the installed game stays as it is. Mods that
   add a hero (one at a time) or costumes, or change how the game looks, work; mods that change `XMen2.exe` do not.
+- **The map zooms**: mouse wheel, right stick, or two fingers.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
 - **Cutscenes and conversations can be skipped.** A conversation stops at your next choice.

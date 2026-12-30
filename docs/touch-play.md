@@ -328,6 +328,10 @@ finger buttons side by side (`x2::input::pair_buttons`), `< Rotate` and
 for a full camera axis (`0x00682f98`); the `$MOVE_ Scroll` hint is not drawn,
 and Back is the footer's finger button. `GET /menu` reports the view as
 `automap` (centre, turn, bounds, scale).
+Two fingers zoom about the first (`src/native/automap_zoom.hpp`); the wheel
+zooms about the pointer and the right stick, up and down, about the middle.
+The zoom is a share of the map scale, from half to three times, and starts
+over each time the map opens.
 
 **The game's text entry is typed on the platform's keyboard** (CMenuTextEntry,
 issue #199, `src/native/text_entry_input.cpp`). Its update takes one
