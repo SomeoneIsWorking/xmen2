@@ -1505,6 +1505,10 @@ target_include_directories(test_box_cull PRIVATE src/native)
 target_link_libraries(test_box_cull PRIVATE x86port_runtime)
 add_test(NAME box_cull COMMAND test_box_cull)
 
+add_executable(test_handle_slots tests/test_handle_slots.cpp src/native/handle_slots.cpp)
+target_include_directories(test_handle_slots PRIVATE src/native)
+add_test(NAME handle_slots COMMAND test_handle_slots)
+
 add_executable(test_kept_maps tests/test_kept_maps.cpp src/save/kept_maps.cpp)
 target_include_directories(test_kept_maps PRIVATE src/save)
 add_test(NAME kept_maps COMMAND test_kept_maps)
@@ -2475,6 +2479,8 @@ set(X2_NATIVE_SOURCES
     src/native/automap_zoom.cpp
     src/native/game_limits.cpp
     src/native/map_memory.cpp
+    src/native/handle_slots.cpp
+    src/native/item_pool.cpp
     src/native/party_catch_up.cpp
     src/native/party_catch_up_policy.cpp
     src/native/page_touch.cpp
