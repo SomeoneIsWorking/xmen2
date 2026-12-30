@@ -2468,6 +2468,7 @@ set(X2_NATIVE_SOURCES
     src/native/text_item_touch.cpp
     src/native/automap_touch.cpp
     src/native/automap_zoom.cpp
+    src/native/game_limits.cpp
     src/native/party_catch_up.cpp
     src/native/party_catch_up_policy.cpp
     src/native/page_touch.cpp

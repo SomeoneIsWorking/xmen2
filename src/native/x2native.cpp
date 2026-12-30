@@ -31,6 +31,7 @@
 #include "dsound.h"
 #include "env_file.h"
 #include "fault_report.h"
+#include "game_limits.hpp"
 #include "game_update.hpp"
 #include "gpu_device.h"
 #include "gpu_selftests.h"
@@ -1676,16 +1677,15 @@ int main(int argc, char **argv) {
       "libIGDisplay.dll"); /* the battery's frame of reference */
 
   /* Every module is placed, so each override's (module, linked ep) can now
-     become the mapped address the dispatcher compares. This must happen
-     before any guest code runs: an unresolved table is skipped silently and
-     ordinary guest execution answers instead. */
+     become the mapped address the dispatcher compares, before any guest code
+     runs: an unresolved table is skipped silently. */
   x86_overrides_resolve();
+  if (!x2::native::game_limits_install())
+    return 1;
   if (options.override_selftest)
     return override_selftest();
-  /* The engine proves it can execute before it is allowed to. It goes here
-     because half of what it checks is the predicate that decides when the
-     engine hands an address back to this dispatcher, and that predicate has
-     nothing to answer before the overrides are resolved. */
+  /* The engine proves it can execute before it is allowed to: here, because
+     half of what it checks needs the overrides resolved. */
   if (!x2::native::engine_selftest())
     return 1;
 

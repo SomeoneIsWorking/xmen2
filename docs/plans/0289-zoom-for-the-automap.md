@@ -13,3 +13,5 @@ Built 2026-12-30 (`src/native/automap_zoom.*`): the wheel, two fingers, and the 
 left out because the stick already turns the map left and right. Panning covers the same way on the screen at every zoom,
 and the Rotate prompt names the zoom too. Seen in the game: the camera keys, the right stick, two
 fingers and the mouse wheel (from 0.5.32, issue 0293). Not yet: a phone.
+
+The side of a large level that went missing when zoomed out is issue 0294.
