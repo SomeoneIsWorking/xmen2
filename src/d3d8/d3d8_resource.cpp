@@ -640,10 +640,12 @@ void d3d8_texture_level_unlocked(D3D8Object *tex, uint32_t sub) {
     const char *want =
         config_override_get(x2::config::ConfigOverride::TextureLevels);
     if (want && (*want == '*' || strtoul(want, NULL, 0) == r->gtex))
-      x2_log_error("d3d8: texture %u uploaded face %u level %u of %u "
-                   "(%ux%u, %u bytes)\n",
-                   r->gtex, sub / r->levels, sub % r->levels, r->levels, lw, lh,
-                   x2::d3d8::d3d8_level_bytes(r->format, lw, lh));
+      x2_log_error(
+          "d3d8: texture %u uploaded face %u level %u of %u "
+          "(%ux%u, format %u, %u bytes, %016llx)\n",
+          r->gtex, sub / r->levels, sub % r->levels, r->levels, lw, lh,
+          r->format, byte_count,
+          (unsigned long long)x2::d3d8::d3d8_fingerprint(bytes, byte_count));
   }
   x2::d3d8::d3d8_texture_provenance_uploaded(
       &r->provenance, sub / r->levels, sub % r->levels, bytes, byte_count);

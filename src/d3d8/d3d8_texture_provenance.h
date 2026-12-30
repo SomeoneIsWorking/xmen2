@@ -22,6 +22,9 @@ struct D3D8TextureProvenance {
   uint64_t level0_revision;
 };
 
+/* FNV-1a of `count` bytes. */
+uint64_t d3d8_fingerprint(const void *bytes, size_t count);
+
 void d3d8_texture_provenance_init(D3D8TextureProvenance *provenance,
                                   uint32_t width, uint32_t height,
                                   uint32_t format, uint32_t levels,
