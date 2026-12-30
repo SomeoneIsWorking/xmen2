@@ -130,8 +130,15 @@ int gpu_device_create(void) {
     g_gpu = NULL;
     return 0;
   }
-  x2_log_info("gpu: GPU device created -- backend \"%s\"\n",
-              SDL_GetGPUDeviceDriver(g_gpu));
+  const SDL_PropertiesID card = SDL_GetGPUDeviceProperties(g_gpu);
+  const auto named = [card](const char *property) {
+    return SDL_GetStringProperty(card, property, "unnamed");
+  };
+  x2_log_info("gpu: backend \"%s\", card \"%s\", driver \"%s\" %s\n",
+              SDL_GetGPUDeviceDriver(g_gpu),
+              named(SDL_PROP_GPU_DEVICE_NAME_STRING),
+              named(SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING),
+              named(SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING));
   gpu_texture_flush_format_support_report();
 
   /* Attach immediately if a window already exists -- under x2native the

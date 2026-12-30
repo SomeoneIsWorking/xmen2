@@ -23,6 +23,8 @@ Ruled out, 2026-12-30:
   pictures both runs loaded, and no level of the cube holds green, pink or cyan.
 - Wrong use of Vulkan: the validation layer with its synchronisation checks reports nothing from start into play.
 
-So the bytes are right when the port hands them over, and what is left is the player's graphics card or driver. Next:
+So the bytes are right when the port hands them over, and what is left is the player's graphics card or driver. The
+"D3D12" on the overlay fits Microsoft's Dozen, a Vulkan driver on top of Direct3D 12 that SDL takes only when the card's
+own driver will not do; that is a guess. The log names the card and driver since this day, so a bug report tells. Next:
 which card and driver it is (asked for in the answer on issue 22), then a run on such a card.
 Iceman's and Rogue's textures (issue 270) were also reported from Windows and may be the same.
