@@ -35,6 +35,7 @@
 #include "gpu_device.h"
 #include "gpu_draw.h"
 #include "guest_memory.h" /* guest_memory_is_readable */
+#include "no_graphics.h"
 #include "win32_sdl.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -1516,8 +1517,7 @@ D3D8Object *d3d8_device_create(uint32_t adapter, uint32_t devtype,
 
   if (!gpu_device_create() || !gpu_device_set_backbuffer_size(
                                   pp->BackBufferWidth, pp->BackBufferHeight)) {
-    x2_log_error("d3d8: host GPU device/backbuffer creation failed.\n");
-    return NULL;
+    no_graphics_quit();
   }
   /* The engine's HWND is meaningless here; the host owns one SDL window and
      that is what the swapchain is claimed on. Same reasoning, and the same

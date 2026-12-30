@@ -2622,6 +2622,7 @@ set(X2_NATIVE_SOURCES
     src/native/port_option_catalog.cpp
     src/native/mod_heroes_override.cpp
     src/mods/mod_session.cpp
+    src/native/no_graphics.cpp
     src/native/reportbox.cpp
     src/native/security.cpp
     src/native/conversation.cpp
