@@ -1578,6 +1578,7 @@ if(X2_HAS_LONG_DOUBLE_64)
         box_cull_corner_code box_cull_corner_code_extended box_cull_classify
         box_cull_guard_band box_cull_guard_band_status
         box_cull_prepare box_cull_bounded_verdict
+        box_cull_sweep_outside
         ig_matrix44_multiply
         ig_matrix44_multiply_sse ig_matrix44_invert)
     foreach(_x2_name IN LISTS _x2_x87_math_names)

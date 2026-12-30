@@ -17,6 +17,8 @@ void gpu_shadow_configure(int enabled, uint32_t resolution) {
   (void)resolution;
 }
 void gpu_shadow_frame_begin(void) {}
+void gpu_shadow_set_view(const float *) {}
+bool gpu_shadow_light(float *) { return false; }
 void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
                        uint64_t vertex_serial, struct SDL_GPUBuffer *indices,
                        uint32_t first_index, struct SDL_GPUTexture *texture,
@@ -102,6 +104,12 @@ static SDL_GPUCommandBuffer *g_shadow_command;
 static SDL_GPURenderPass *g_shadow_pass;
 static x2::gpu::GpuShadowFramePolicy g_frame_policy;
 static int g_frame_policy_valid;
+static float g_view[16];
+static bool g_view_known;
+/* Whether the last whole frame had a light. */
+static bool g_lit;
+/* Whether this frame's draws had a sun so far, and the last one's none. */
+static bool g_sun_seen, g_sunless;
 static ShadowPipe g_pipelines[48];
 static unsigned g_pipeline_count;
 static unsigned long g_frames, g_frames_with_light, g_frames_submitted;
@@ -332,6 +340,9 @@ static SDL_GPUGraphicsPipeline *pipeline_for(const GpuDraw *draw) {
 }
 
 void gpu_shadow_frame_begin(void) {
+  g_lit = g_enabled && g_frame_policy_valid;
+  g_sunless = !g_sun_seen;
+  g_sun_seen = false;
   g_frame_policy_valid = 0;
   g_shadow_pass = NULL;
   g_shadow_command = NULL;
@@ -343,6 +354,19 @@ void gpu_shadow_frame_begin(void) {
     x2_log_error("gpu shadow: command buffer failed: %s\n", SDL_GetError());
     g_resource_failures++;
   }
+}
+
+void gpu_shadow_set_view(const float view[16]) {
+  memcpy(g_view, view, sizeof g_view);
+  g_view_known = true;
+}
+
+bool gpu_shadow_light(float direction[3]) {
+  if (g_lit) {
+    memcpy(direction, g_last_policy.light_direction,
+           sizeof g_last_policy.light_direction);
+  }
+  return g_lit;
 }
 
 static int begin_pass(void) {
@@ -403,8 +427,11 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
   if (!g_shadow_command || !draw || !vertices)
     return;
   roles = x2::gpu::gpu_shadow_draw_roles(draw);
+  g_sun_seen = g_sun_seen || x2::gpu::gpu_shadow_draw_has_sun(draw);
+  const x2::gpu::GpuShadowScene scene = {g_view, g_sunless};
   if (!g_frame_policy_valid &&
-      x2::gpu::gpu_shadow_frame_policy(draw, tile_side(), &g_frame_policy)) {
+      x2::gpu::gpu_shadow_frame_policy(draw, g_view_known ? &scene : nullptr,
+                                       tile_side(), &g_frame_policy)) {
     g_frame_policy_valid = 1;
     g_frames_with_light++;
     g_last_policy = g_frame_policy;

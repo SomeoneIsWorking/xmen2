@@ -241,8 +241,15 @@ static void fit_outline(const float slice[8][3], uint32_t resolution,
   }
 }
 
-static int fit_cascade(const float slice[8][3], const float right[3],
-                       const float up[3], const float direction[3], float reach,
+/* The nearest whole texel to `value`, counted from `origin`. */
+static float snap(float value, float origin, float texel) {
+  return origin + roundf((value - origin) / texel) * texel;
+}
+
+/* `origin`: a point that stands still in the scene. */
+static int fit_cascade(const float slice[8][3], const float origin[3],
+                       const float right[3], const float up[3],
+                       const float direction[3], float reach,
                        uint32_t resolution, GpuShadowCascade *out) {
   float centre[3] = {0.0f, 0.0f, 0.0f}, radius = 0.0f, half, texel, range;
   float light_centre[3], near_z;
@@ -262,9 +269,11 @@ static int fit_cascade(const float slice[8][3], const float right[3],
   /* Room for the snap to move the centre by up to a texel. */
   half = radius * (float)resolution / (float)(resolution - 2);
   texel = 2.0f * half / (float)resolution;
-  light_centre[0] = roundf(vector_dot(centre, right) / texel) * texel;
-  light_centre[1] = roundf(vector_dot(centre, up) / texel) * texel;
-  light_centre[2] = roundf(vector_dot(centre, direction) / texel) * texel;
+  light_centre[0] =
+      snap(vector_dot(centre, right), vector_dot(origin, right), texel);
+  light_centre[1] = snap(vector_dot(centre, up), vector_dot(origin, up), texel);
+  light_centre[2] =
+      snap(vector_dot(centre, direction), vector_dot(origin, direction), texel);
   /* Casters between the light and the slice sit up to `reach` before it. */
   near_z = light_centre[2] - half - reach;
   range = 2.0f * half + reach;
@@ -287,26 +296,90 @@ static int fit_cascade(const float slice[8][3], const float right[3],
   return 1;
 }
 
-int gpu_shadow_frame_policy(const GpuDraw *draw, uint32_t resolution,
-                            GpuShadowFramePolicy *out) {
+/* The lowest the light stands for its shadows: a caster's shadow is then no
+ * longer than the caster is tall. New York's lies so low that two-storey
+ * houses would keep the whole street, and the heroes on it, in the dark. */
+static const float LOWEST_LIGHT_SINE = 0.7071f;
+
+/* `down`: the scene's own down, of length one. */
+static void raise_light(const float down[3], float direction[3]) {
+  const float sine = vector_dot(direction, down);
+  float level[3];
+  int k;
+  if (sine >= LOWEST_LIGHT_SINE)
+    return;
+  for (k = 0; k < 3; k++)
+    level[k] = direction[k] - sine * down[k];
+  if (!vector_normalize(level))
+    return;
+  for (k = 0; k < 3; k++)
+    direction[k] =
+        level[k] * sqrtf(1.0f - LOWEST_LIGHT_SINE * LOWEST_LIGHT_SINE) +
+        down[k] * LOWEST_LIGHT_SINE;
+}
+
+/* The scene's sun among a draw's lights. The title hands its lamps over as
+ * directional lights too, each pointing from the lamp to the object drawn and
+ * as long as that way is; the sun's direction has length one. A lamp's shadows
+ * would swing with whatever a frame draws first. */
+static const GpuLight *find_sun(const GpuDraw *draw) {
+  for (int i = 0; draw->lighting && i < draw->nlights; i++) {
+    const GpuLight *light = &draw->light[i];
+    if (light->type == GPU_LIGHT_DIRECTIONAL &&
+        (light->diffuse[0] != 0.0f || light->diffuse[1] != 0.0f ||
+         light->diffuse[2] != 0.0f) &&
+        fabsf(vector_dot(light->direction, light->direction) - 1.0f) < 0.01f)
+      return light;
+  }
+  return NULL;
+}
+
+bool gpu_shadow_draw_has_sun(const GpuDraw *draw) {
+  return find_sun(draw) != NULL;
+}
+
+/* The way the light of the shadows falls; 0 when this draw does not say. */
+static int light_way(const GpuDraw *draw, const GpuShadowScene *scene,
+                     float direction[3]) {
+  const GpuLight *light = find_sun(draw);
+  if (light) {
+    memcpy(direction, light->direction, sizeof light->direction);
+    if (!vector_normalize(direction))
+      return 0;
+  }
+  if (!scene)
+    return light != NULL;
+  {
+    const float *view = scene->view;
+    const float down[3] = {-view[8], -view[9], -view[10]};
+    if (!light && !scene->sunless)
+      return 0;
+    if (!light || vector_dot(direction, down) <= 0.0f)
+      memcpy(direction, down, sizeof down);
+    else
+      raise_light(down, direction);
+  }
+  return 1;
+}
+
+int gpu_shadow_frame_policy(const GpuDraw *draw, const GpuShadowScene *scene,
+                            uint32_t resolution, GpuShadowFramePolicy *out) {
   float inverse_world[16], view_projection[16], inverse_view_projection[16];
-  float corners[8][3], right[3], up[3], reference_up[3] = {0.0f, 1.0f, 0.0f};
+  static const float kSceneItself[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
+                                         0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+                                         0.0f, 0.0f, 0.0f, 1.0f};
+  const float *view = scene ? scene->view : kSceneItself;
+  /* The map's axes hang on one of the scene's own, so it does not turn with
+     the camera either. */
+  const float *reference_up = &view[4];
+  float corners[8][3], right[3], up[3];
   float bounds[GPU_SHADOW_CASCADES + 1];
-  const GpuLight *light = NULL;
   int i, x, y, z;
 
   if (!draw || !out || resolution < 8 || !draw->lighting || draw->programmable)
     return 0;
-  for (i = 0; i < draw->nlights; i++) {
-    const GpuLight *candidate = &draw->light[i];
-    if (candidate->type == GPU_LIGHT_DIRECTIONAL &&
-        (candidate->diffuse[0] != 0.0f || candidate->diffuse[1] != 0.0f ||
-         candidate->diffuse[2] != 0.0f)) {
-      light = candidate;
-      break;
-    }
-  }
-  if (!light || !matrix_inverse(draw->world, inverse_world))
+  if (!light_way(draw, scene, out->light_direction) ||
+      !matrix_inverse(draw->world, inverse_world))
     return 0;
   gpu_matrix_multiply(inverse_world, draw->mvp, view_projection);
   if (!matrix_inverse(view_projection, inverse_view_projection))
@@ -326,12 +399,8 @@ int gpu_shadow_frame_policy(const GpuDraw *draw, uint32_t resolution,
         i++;
       }
 
-  memcpy(out->light_direction, light->direction, sizeof out->light_direction);
-  if (!vector_normalize(out->light_direction))
-    return 0;
   if (fabsf(vector_dot(reference_up, out->light_direction)) > 0.98f) {
-    reference_up[0] = 1.0f;
-    reference_up[1] = reference_up[2] = 0.0f;
+    reference_up = &view[0];
   }
   vector_cross(reference_up, out->light_direction, right);
   if (!vector_normalize(right))
@@ -353,7 +422,7 @@ int gpu_shadow_frame_policy(const GpuDraw *draw, uint32_t resolution,
     cascade->slice_near = i ? out->cascade[i - 1].blend_start : bounds[0];
     slice_corners(corners, cascade->slice_near, cascade->split_far,
                   out->view_near, out->view_far, slice);
-    if (!fit_cascade(slice, right, up, out->light_direction,
+    if (!fit_cascade(slice, &view[12], right, up, out->light_direction,
                      out->view_far - out->view_near, resolution, cascade))
       return 0;
   }

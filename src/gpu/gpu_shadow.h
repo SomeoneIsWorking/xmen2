@@ -35,6 +35,12 @@ struct SDL_GPUTexture;
 
 void gpu_shadow_configure(int enabled, uint32_t resolution);
 void gpu_shadow_frame_begin(void);
+/* The scene's world to the camera's space, in which the title hands over its
+   draws and lights; set while the frame's scene is walked, before its draws. */
+void gpu_shadow_set_view(const float view[16]);
+/* The way the light travels, in the camera's space, as of the last frame that
+   had one; false while no shadows are drawn. */
+bool gpu_shadow_light(float direction[3]);
 void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
                        uint64_t vertex_serial, struct SDL_GPUBuffer *indices,
                        uint32_t first_index, struct SDL_GPUTexture *texture,

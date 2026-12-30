@@ -49,10 +49,24 @@ struct GpuShadowFramePolicy {
 
 /* Enhancement policy, deliberately independent of SDL resource mechanics. */
 unsigned gpu_shadow_draw_roles(const GpuDraw *draw);
+/* Whether a sun is among the draw's lights. */
+bool gpu_shadow_draw_has_sun(const GpuDraw *draw);
+
+/* What a draw alone does not tell. */
+struct GpuShadowScene {
+  /* The scene's world, z up, to the camera's space. The title places its draws
+     relative to the camera, so this is what keeps the texels still on the
+     ground while the camera moves. */
+  const float *view;
+  /* No draw of the scene has a sun: its light falls from straight above. */
+  bool sunless;
+};
+
 /* Fits the frame's cascades from the draw's camera; `resolution` is one
- * cascade tile's side in texels. */
-int gpu_shadow_frame_policy(const GpuDraw *draw, uint32_t resolution,
-                            GpuShadowFramePolicy *out);
+ * cascade tile's side in texels. A null `scene` takes the draws' space for the
+ * scene's own. */
+int gpu_shadow_frame_policy(const GpuDraw *draw, const GpuShadowScene *scene,
+                            uint32_t resolution, GpuShadowFramePolicy *out);
 void gpu_shadow_draw_matrix(const GpuShadowFramePolicy *frame, unsigned cascade,
                             const GpuDraw *draw, float out[16]);
 /* 0 when no shadow of `box`, carried by gpu_shadow_draw_matrix's result, can

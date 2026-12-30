@@ -554,6 +554,24 @@ static void test_classify(void) {
                  x2::native::kBoxCullOutside);
 }
 
+/* A box right of the view whose shadow falls to the left into it is kept; one
+   whose shadow falls short, or the other way, is not. */
+static void test_shadow_into_the_view(void) {
+  const float box[6] = {2.0f, -0.5f, -0.5f, 3.0f, 0.5f, 0.5f};
+  const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  const x2::native::BoxCullGuardBand guard = {0.5f, 1.0f};
+  const float into[4] = {-1.5f, 0, 0, 0}, shy[4] = {-0.5f, 0, 0, 0},
+              away[4] = {1.5f, 0, 0, 0};
+  x2::native::BoxCullFrustum frustum;
+  x2::native::box_cull_prepare(&frustum, identity, guard, 0.0f);
+  if (x2::native::box_cull_sweep_outside(&frustum, box, into) ||
+      !x2::native::box_cull_sweep_outside(&frustum, box, shy) ||
+      !x2::native::box_cull_sweep_outside(&frustum, box, away)) {
+    fprintf(stderr, "FAIL a shadow falling into the view is misjudged\n");
+    failures++;
+  }
+}
+
 int main(void) {
 #if X86P_EXACT_LONG_DOUBLE && (defined(__x86_64__) || defined(__i386__))
   if (!x87_exact_host()) {
@@ -573,6 +591,7 @@ int main(void) {
   test_guard_band_matches_guest();
   test_bounded_verdict_matches_exact();
   test_bounded_verdict_declines();
+  test_shadow_into_the_view();
 #else
   /* No x87 here: the overrides must decline, and that is the whole test. */
   if (x87_exact_host()) {

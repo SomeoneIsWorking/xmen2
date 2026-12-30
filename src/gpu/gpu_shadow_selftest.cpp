@@ -45,8 +45,8 @@ static void describe_draw(GpuDraw *draw, GpuBuffer vertices,
   draw->light[0].type = GPU_LIGHT_DIRECTIONAL;
   draw->light[0].diffuse[0] = draw->light[0].diffuse[1] = 1.0f;
   draw->light[0].diffuse[2] = draw->light[0].diffuse[3] = 1.0f;
-  draw->light[0].direction[1] = -1.0f;
-  draw->light[0].direction[2] = 1.0f;
+  draw->light[0].direction[1] = -0.70710678f;
+  draw->light[0].direction[2] = 0.70710678f;
   identity(draw->world);
   identity(draw->mvp);
 }

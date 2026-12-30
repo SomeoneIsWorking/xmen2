@@ -40,6 +40,8 @@
 #include "ig_matrix.h"
 #include "x87_exact.h"
 
+#include "../gpu/gpu_shadow.h"
+
 #include "guest_body.h"
 #include "guest_memory.h"
 #include "libigsg_symbols.hpp"
@@ -50,6 +52,7 @@
 
 #include <lucent/cvar_c.h>
 
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -184,10 +187,15 @@ struct AttributeMatrices {
   uint32_t view, projection;
 };
 
+static inline uint32_t matrix_stack(uint32_t which_of, uint32_t stacks,
+                                    uint32_t slot) {
+  const uint32_t index = RD32(RD32(RD32(slot)) + 8u);
+  return RD32(stacks + RD32(which_of + index * 4u) * 4u);
+}
+
 static inline uint32_t stack_top_matrix(uint32_t which_of, uint32_t stacks,
                                         uint32_t slot) {
-  const uint32_t index = RD32(RD32(RD32(slot)) + 8u);
-  const uint32_t stack = RD32(stacks + RD32(which_of + index * 4u) * 4u);
+  const uint32_t stack = matrix_stack(which_of, stacks, slot);
   const uint32_t top = RD32(stack + 0x18u);
   uint32_t entry;
   if ((int32_t)top >= 0) {
@@ -208,6 +216,70 @@ static AttributeMatrices attribute_matrices(uint32_t attributes) {
                        libigsg_mapped(igsg::imp_ViewMatrixAttrIndex)),
       stack_top_matrix(which_of, stacks,
                        libigsg_mapped(igsg::imp_ProjectionMatrixAttrIndex))};
+}
+
+/* A node outside the view may still drop its shadow into it. The shadow is
+   looked for as far down as the node is high, which is where one that stands
+   on the ground meets it, and SHADOW_DROP more for one that hangs above. */
+static const float SHADOW_DROP = 100.0f;
+
+/* While shadows are drawn: the way a caster's shadow takes per unit it falls,
+   in clip space, and how much each side of a box adds to its height. */
+struct ShadowFall {
+  bool drawn;
+  float path[4];
+  float rise[3];
+};
+static ShadowFall s_fall;
+/* The scene's up, in the camera's space. */
+static float s_up[3];
+
+/* A new pair of matrices is walked. The view stack's first is the camera's;
+   the scene's transforms are pushed over it, already multiplied into it. */
+static void follow_camera(uint32_t attributes, uint32_t view,
+                          const float from_view[16],
+                          const float projection[16]) {
+  const uint32_t stack = matrix_stack(
+      RD32(attributes + 0x44u), RD32(RD32(attributes + 0x10u) + 0x10u),
+      libigsg_mapped(igsg::imp_ViewMatrixAttrIndex));
+  if (RD32(stack + 8u) != 0u && RD32(RD32(stack + 0x10u)) + 0xcu == view) {
+    gpu_shadow_set_view(from_view);
+    memcpy(s_up, &from_view[8], sizeof s_up);
+  }
+  float light[3];
+  s_fall.drawn = !s_verify && gpu_shadow_light(light);
+  if (!s_fall.drawn) {
+    return;
+  }
+  const float fall =
+      -(light[0] * s_up[0] + light[1] * s_up[1] + light[2] * s_up[2]);
+  s_fall.drawn = fall > 0.0f;
+  for (unsigned lane = 0; s_fall.drawn && lane < 4u; lane++) {
+    s_fall.path[lane] =
+        (light[0] * projection[lane] + light[1] * projection[4u + lane] +
+         light[2] * projection[8u + lane]) /
+        fall;
+  }
+  for (unsigned axis = 0; axis < 3u; axis++) {
+    const float *side = &from_view[axis * 4u];
+    s_fall.rise[axis] =
+        fabsf(side[0] * s_up[0] + side[1] * s_up[1] + side[2] * s_up[2]);
+  }
+}
+
+/* Whether a box outside the view drops its shadow into it. */
+static bool shadow_seen(const float bounds[6]) {
+  if (!s_fall.drawn) {
+    return false;
+  }
+  float drop = SHADOW_DROP, path[4];
+  for (unsigned axis = 0; axis < 3u; axis++) {
+    drop += s_fall.rise[axis] * (bounds[3u + axis] - bounds[axis]);
+  }
+  for (unsigned lane = 0; lane < 4u; lane++) {
+    path[lane] = s_fall.path[lane] * drop;
+  }
+  return !x2::native::box_cull_sweep_outside(&s_frustum, bounds, path);
 }
 
 /* Each function's native answer: 1 when it answered the call, 0 when the
@@ -275,6 +347,8 @@ static void view_boxes(uint32_t traversal, WalkView *view) {
     read_floats(view->from.view, from_view, 16u);
     read_floats(view->from.projection, projection, 16u);
     x2::native::ig_matrix44_multiply(view->composite, from_view, projection);
+    follow_camera(RD32(traversal + TRAVERSAL_ATTRIBUTES), view->from.view,
+                  from_view, projection);
   } else {
     read_floats(traversal + TRAVERSAL_COMPOSITE, view->composite, 16u);
   }
@@ -306,6 +380,11 @@ static void answer_box(uint32_t box, uint16_t status, BoxAnswer *answer) {
     verdict = classify_corners(corners, &status);
   } else if (verdict == x2::native::kBoxCullCrossesGuardBand ||
              verdict == x2::native::kBoxCullInsideGuardBand) {
+    status = x2::native::box_cull_guard_band_status(status, view.guard);
+  }
+  /* Its shadow is still seen: walked as a box at the view's edge is. */
+  if (verdict == x2::native::kBoxCullOutside && shadow_seen(bounds)) {
+    verdict = x2::native::kBoxCullCrossesGuardBand;
     status = x2::native::box_cull_guard_band_status(status, view.guard);
   }
   answer->box = box;

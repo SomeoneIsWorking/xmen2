@@ -386,11 +386,7 @@ void box_cull_prepare(BoxCullFrustum *frustum, const float matrix[16],
   prepare_planes(&frustum->band, matrix, guard.scale);
 }
 
-BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
-                                        const float bounds[6]) {
-  if (!frustum->answers) {
-    return kBoxCullUndecided;
-  }
+static Box box_from(const float bounds[6]) {
   Box box;
   for (unsigned axis = 0; axis < 3u; axis++) {
     const float low = bounds[axis], extent = bounds[3u + axis] - low;
@@ -398,6 +394,41 @@ BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
     box.half[axis] = fabsf(extent) * 0.5f;
     box.magnitude[axis] = fabsf(low) + fabsf(extent);
   }
+  return box;
+}
+
+bool box_cull_sweep_outside(const BoxCullFrustum *frustum,
+                            const float bounds[6], const float sweep[4]) {
+  const BoxCullPlanes &planes = frustum->planes;
+  const Box box = box_from(bounds);
+  for (unsigned side = 0; side < 2u; side++) {
+    const Lanes BoxCullPlanes::Row::*at =
+        side ? &BoxCullPlanes::Row::minus : &BoxCullPlanes::Row::plus;
+    const Lanes BoxCullPlanes::Row::*size =
+        side ? &BoxCullPlanes::Row::minus_size : &BoxCullPlanes::Row::plus_size;
+    const float sign = side ? -1.0f : 1.0f;
+    /* The furthest in any corner gets, there or at the path's end. */
+    Lanes high = planes.rows[3].*at;
+    for (unsigned axis = 0; axis < 3u; axis++) {
+      high += planes.rows[axis].*at * box.centre[axis] +
+              planes.rows[axis].*size * box.half[axis];
+    }
+    for (unsigned lane = 0; lane < 4u; lane++) {
+      const float along = sweep[3] + (lane < 3u ? sign * sweep[lane] : 0.0f);
+      if (high[lane] + fmaxf(along, 0.0f) < 0.0f) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
+                                        const float bounds[6]) {
+  if (!frustum->answers) {
+    return kBoxCullUndecided;
+  }
+  const Box box = box_from(bounds);
   const Span span = span_of(frustum->planes, box);
   if (!all_lanes(span.bound <= BOX_CULL_BOUND_LIMIT)) {
     return kBoxCullUndecided;

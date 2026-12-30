@@ -164,4 +164,9 @@ inline bool box_cull_prepared_for(const BoxCullFrustum &frustum,
 BoxCullVerdict box_cull_bounded_verdict(const BoxCullFrustum *frustum,
                                         const float bounds[6]);
 
+/* Whether the box stays outside the view all the way along `sweep`, a path in
+   clip space: what lies there throws no shadow into the picture. */
+bool box_cull_sweep_outside(const BoxCullFrustum *frustum,
+                            const float bounds[6], const float sweep[4]);
+
 } // namespace x2::native
