@@ -190,6 +190,34 @@ static struct {
 static unsigned long g_pumps, g_fires, g_late_ms_total;
 static int g_pumping;
 
+static void fire(int i) {
+  /* void CALLBACK TimeProc(UINT id, UINT msg, DWORD user,
+                            DWORD dw1, DWORD dw2) */
+  uint32_t args[5] = {(uint32_t)(i + 1), 0, g_timer[i].user, 0, 0};
+  if (!g_timer[i].periodic)
+    g_timer[i].used = 0;
+  g_timer[i].fired++;
+  g_fires++;
+  g_pumping = 1;
+  ark_call_stdcall(g_timer[i].proc, args, 5);
+  g_pumping = 0;
+}
+
+/*
+ * A film's timer re-arms itself, and closing the film only asks it to stop at
+ * its next tick (libCriMovie 0x100028b2). That tick kills whatever timer the
+ * library started last, so a film opened before it came lost its own timer and
+ * the game waited for it without an end. On Windows the tick comes while the
+ * next film is still being opened; here it runs before the new timer exists.
+ */
+static void finish_last_tick(uint32_t proc) {
+  if (g_pumping)
+    return;
+  for (int i = 0; i < MAX_TIMERS; i++)
+    if (g_timer[i].used && !g_timer[i].periodic && g_timer[i].proc == proc)
+      fire(i);
+}
+
 /* The guest's clock, not a private one: see guest_clock.h. Five copies of
    this read CLOCK_MONOTONIC directly, and the guest gates real logic on
    elapsed time, so any two of them disagreeing is a timing bug wearing a
@@ -213,6 +241,7 @@ void imp_WINMM_timeSetEvent(CPU *C) {
     ret_std(C, 0, 5);
     return;
   }
+  finish_last_tick(proc);
   for (i = 0; i < MAX_TIMERS; i++)
     if (!g_timer[i].used)
       break;
@@ -313,27 +342,10 @@ void winmm_timers_pump_at(double t) {
   for (i = 0; i < MAX_TIMERS; i++) {
     if (!g_timer[i].used || t < g_timer[i].due)
       continue;
-    {
-      /* void CALLBACK TimeProc(UINT id, UINT msg, DWORD user,
-                                DWORD dw1, DWORD dw2) */
-      uint32_t args[5];
-      double late = t - g_timer[i].due;
-      args[0] = (uint32_t)(i + 1);
-      args[1] = 0;
-      args[2] = g_timer[i].user;
-      args[3] = 0;
-      args[4] = 0;
-      g_late_ms_total += (unsigned long)(late * 1000.0);
-      if (g_timer[i].periodic)
-        g_timer[i].due = t + (double)g_timer[i].delay_ms / 1000.0;
-      else
-        g_timer[i].used = 0;
-      g_timer[i].fired++;
-      g_fires++;
-      g_pumping = 1;
-      ark_call_stdcall(g_timer[i].proc, args, 5);
-      g_pumping = 0;
-    }
+    g_late_ms_total += (unsigned long)((t - g_timer[i].due) * 1000.0);
+    if (g_timer[i].periodic)
+      g_timer[i].due = t + (double)g_timer[i].delay_ms / 1000.0;
+    fire(i);
   }
 }
 
