@@ -428,7 +428,8 @@ DSBuffer *dsound_mixer_alloc_voice(void) {
     g_buf = next;
     g_capbuf = cap;
   }
-  return claim(&g_buf[g_nbuf++]);
+  g_nbuf = i + 1;
+  return claim(&g_buf[i]);
 }
 
 void dsound_mixer_free_voice(DSBuffer *b) {

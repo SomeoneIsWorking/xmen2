@@ -453,7 +453,7 @@ void gpu_capture_frame(int headless, unsigned long frame, uint32_t width,
     return;
   }
   bytes = width * height * 4u;
-  if (bytes > buf_bytes) {
+  if (!buf || bytes > buf_bytes) {
     unsigned char *larger = (unsigned char *)realloc(buf, bytes);
     if (!larger)
       return;
