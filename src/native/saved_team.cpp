@@ -6,6 +6,7 @@
 #include "guest_memory.h"
 #include "guest_memory_view.hpp"
 #include "guest_modules.h"
+#include "map_memory.hpp"
 #include "x86rt.h"
 #include "x86rt_native.h"
 #include "xmen2_symbols.hpp"
@@ -65,7 +66,10 @@ std::uint32_t g_reading = 0u;
 /* MapManager_ReadSave: the names read last are made the team, slot by slot. */
 void read_save(CPU *cpu) {
   g_reading = cpu->reg[kX86pEcx];
+  const std::uint32_t stream = RD32(cpu->reg[kX86pEsp] + 4u);
+  const std::uint32_t from = map_memory_save_begins(stream);
   x86_guest_body(cpu, "XMen2.exe", exe::MapManager_ReadSave);
+  map_memory_save_read(stream, from);
   g_reading = 0u;
 }
 

@@ -1,7 +1,7 @@
 ---
 id: 297
 title: Going back and forth through Blink's portal resets every map
-status: investigating
+status: resolved
 symptom: after several trips through Blink's portal late in Act 3 all maps of every act are unexplored again and their enemies are back
 state_items: []
 tags: [saves, portal, maps]
@@ -23,3 +23,8 @@ same; that the trainer or something else also plays a part is not excluded.
 
 Plan 0299 is to remember all of them. The records need another home than the save: its `0x2fc00` bytes hold five of them, 110 KB, and have
 room for one more.
+
+## Fix
+
+The port keeps every record the game drops and puts it back when that map is entered again
+([plan 0299](../plans/0299-the-game-remembers-every-map.md), `src/native/map_memory.cpp`).
