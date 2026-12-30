@@ -32,9 +32,12 @@ Wanted by the user for all ports (relayed 2026-12-29), for a release after 0.5.2
 - Seen in the hidden game, with a silent sound driver: 15 seconds, 225 pictures and sound, 5 MB; no user name in the log,
   the settings or the report.
 - Cost here: 0.5% of the frame thread's samples, and 25 ms a second on the recorder's own thread.
+- The Windows build, under Wine: the form shows the screenshot and the recording, the report is saved under
+  `AppData\Roaming\xmen2\bug-reports`, and the log writes the home folder as `~`, without the user's name.
+- The report's command names only what is in the report: without a save it starts the game at its title.
 
 ## Left
 
-- The cleaning on Windows paths, on a real Windows computer.
+- The Windows build on a real Windows computer.
 - "Open the folder" was not pressed: the run was hidden, and it opens a window of the system.
 - What the recording costs on the Ally.

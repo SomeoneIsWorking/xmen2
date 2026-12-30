@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -70,7 +71,7 @@ bool attach_copy(Draft &draft, const std::filesystem::path &source,
 }
 
 /* A text file on its way out, without who uses this computer. */
-void attach_text(Draft &draft, const std::filesystem::path &source,
+bool attach_text(Draft &draft, const std::filesystem::path &source,
                  std::string_view name, AttachmentRole role,
                  std::string_view label) {
   std::ifstream read(source, std::ios::binary);
@@ -83,11 +84,12 @@ void attach_text(Draft &draft, const std::filesystem::path &source,
     std::ofstream write(*target, std::ios::binary);
     write << lucent::privacy::anonymise(text);
     if (write.flush() && draft.attach(name, role, label, error)) {
-      return;
+      return true;
     }
   }
   x2_log_error("bug report: %s does not go along: %s\n",
                std::string(name).c_str(), error.c_str());
+  return false;
 }
 
 /* The save the game wrote last: what a replay continues from. */
@@ -274,9 +276,11 @@ void BugReportSession::attach_run(Draft &draft) {
   if (!log.empty())
     attach_text(draft, log, "run.log", AttachmentRole::Context,
                 "this run's log up to the report");
-  if (const char *settings = x2::config::settings_store_path())
-    attach_text(draft, settings, kSettingsFile, AttachmentRole::Reproduction,
-                "the port's settings in this run");
+  const char *settings = x2::config::settings_store_path();
+  const bool has_settings =
+      settings &&
+      attach_text(draft, settings, kSettingsFile, AttachmentRole::Reproduction,
+                  "the port's settings in this run");
   const char *recording = x2::input::input_record_path();
   if (recording && *recording) {
     const std::filesystem::path path(recording);
@@ -286,32 +290,41 @@ void BugReportSession::attach_run(Draft &draft) {
   }
 
   const std::optional<std::filesystem::path> save = newest_save();
-  std::string save_name = "(none)";
-  if (save && attach_copy(draft, *save, save->filename().string(),
-                          AttachmentRole::Reproduction,
-                          "the save the game wrote last")) {
-    save_name = save->filename().string();
-  }
-  draft.add_fact("save", save_name);
+  const std::string save_name = save ? save->filename().string() : "";
+  const bool has_save =
+      save && attach_copy(draft, *save, save_name, AttachmentRole::Reproduction,
+                          "the save the game wrote last");
+  draft.add_fact("save", has_save ? save_name : "(none)");
 
-  const std::string save_dir =
-      std::string("\"$R/xmen2/") + x2::save::kRetailSaveSubdirectory + "\"";
+  std::vector<std::string> steps = {
+      "from the xmen2 checkout (its .env names the install), run the "
+      "command with <this folder> replaced by this folder's path"};
+  std::string command = "R=$(mktemp -d) && mkdir -p \"$R/xmen2\"";
+  if (has_settings) {
+    command += std::string(" && cp \"<this folder>/") + kSettingsFile +
+               "\" \"$R/xmen2/\"";
+  }
+  if (has_save) {
+    const std::string save_dir =
+        std::string("\"$R/xmen2/") + x2::save::kRetailSaveSubdirectory + "\"";
+    command += " && mkdir -p " + save_dir + " && cp \"<this folder>/" +
+               save_name + "\" " + save_dir;
+    steps.push_back(
+        "the game continues from the attached save; the map fact says "
+        "where the report was taken, and `loadmap` on the console goes "
+        "there when the save is elsewhere");
+  } else {
+    steps.push_back("there was no save yet: the game starts at its title");
+  }
+  command += " && XDG_CONFIG_HOME=\"$R\" build/native/x2native";
+  if (has_save)
+    command += " --set boot.mode=continue";
   draft.set_reproduction(lucent::bug_report::Reproduction{
-      .summary = "continues from the save the game wrote last, with this "
-                 "run's settings",
-      .steps =
-          {
-              "from the xmen2 checkout (its .env names the install), run the "
-              "command with <this folder> replaced by this folder's path",
-              "the game continues from the attached save; the map fact says "
-              "where the report was taken, and `loadmap` on the console goes "
-              "there when the save is elsewhere",
-          },
-      .command = "R=$(mktemp -d) && mkdir -p " + save_dir + " && cp " +
-                 "\"<this folder>/" + save_name + "\" " + save_dir +
-                 " && cp \"<this folder>/" + kSettingsFile +
-                 "\" \"$R/xmen2/\" && XDG_CONFIG_HOME=\"$R\" "
-                 "build/native/x2native --set boot.mode=continue",
+      .summary = has_save ? "continues from the save the game wrote last, "
+                            "with this run's settings"
+                          : "starts the game as this run did, without a save",
+      .steps = std::move(steps),
+      .command = std::move(command),
   });
 }
 
