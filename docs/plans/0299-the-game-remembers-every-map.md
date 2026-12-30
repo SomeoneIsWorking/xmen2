@@ -1,7 +1,7 @@
 ---
 id: 299
 title: The game remembers every map
-status: planned
+status: in-progress
 created: 2026-12-30
 ---
 
@@ -18,3 +18,18 @@ game remembers the five maps visited last, and a sixth takes the place of the ol
 - To read first: what a record refers to outside itself (entity numbers, the script state kept with it), and whether the
   game relies on forgetting anywhere, as for places meant to fill with enemies again.
 - To show: explore six maps, go back to the first, and find it as it was left; the same after saving and loading.
+
+## Design, 2026-12-30
+
+From the code (decomp `docs/notes/map_records.md`). One function finds a map's record for everything that asks
+(`00465d80`), and one takes the place of the oldest (`00466960`).
+
+- `src/save/kept_maps.*` holds the kept records, plain data without the game: a record's bytes with its names as text,
+  since the game packs its table of names whenever a record goes. An entry that holds an item is kept without it, as the
+  original gives the item back with the record.
+- Before `00466960` replaces a record, that record is kept. When `00465d80` finds none and one is kept, it takes the place
+  of the oldest, which is kept in turn, and its index is the answer.
+- `00465f90` empties the kept ones too.
+- A save is tied to its file by a digest of the bytes the game itself writes for its records, taken in `00484a90` and
+  again in `00484b70`: no name of a save is needed, and a copied save finds its file. Files whose save is gone are
+  removed.
