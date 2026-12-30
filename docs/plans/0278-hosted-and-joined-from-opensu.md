@@ -23,3 +23,10 @@ ports, and this game is likely the first, because it already connects friends by
 - Asked to join while a level is being played: ask on our own screen first, since unsaved progress is lost.
 
 Two players are what has been tried by code; the game takes four, one code each.
+
+openSU's side is on its main and installed since 2026-12-30; this is to be the first real port on it. Its check without openSU:
+from the openSU checkout, `uv run --frozen python -m tools.port_check --online -- <the game and its arguments>`, through
+`hidden_run`; `sdk/port` there is the code to start from. Also asked now: `share`, the files a friend may be given. Mods are
+other people's work, so the answer names none until it is settled which may be given.
+
+Order: a friend on another version is told so first, then the socket.
