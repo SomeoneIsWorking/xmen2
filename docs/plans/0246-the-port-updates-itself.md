@@ -27,4 +27,6 @@ Asked for on 2026-12-23 for every port: look for a new version, and be able to i
 - v0.5.12, the first release with the updater, updated itself to v0.5.13 from the public page, on Linux and for Windows
   under Wine: the new version ran in its place, the one before was removed and the settings were kept. The first try met
   GitHub's limit of 60 unnamed requests an hour, which the page said; `release_finish.py` waits for it now.
-- Left: the macOS package's update has not been tried.
+- 2026-12-30: on a Mac, 0.5.30 updated itself to the public 0.5.32: it restarted as the new version, the one before was
+  removed, the settings were kept and the signature is valid.
+- Left: on a Mac, a copy downloaded with a browser (whether macOS asks about the developer after the swap).
