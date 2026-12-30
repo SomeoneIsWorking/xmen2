@@ -1505,6 +1505,10 @@ target_include_directories(test_box_cull PRIVATE src/native)
 target_link_libraries(test_box_cull PRIVATE x86port_runtime)
 add_test(NAME box_cull COMMAND test_box_cull)
 
+add_executable(test_party_catch_up tests/test_party_catch_up.cpp
+               src/native/party_catch_up_policy.cpp)
+target_include_directories(test_party_catch_up PRIVATE src/native)
+add_test(NAME party_catch_up COMMAND test_party_catch_up)
 add_executable(test_automap_mesh tests/test_automap_mesh.cpp
                src/native/automap_mesh.cpp)
 target_include_directories(test_automap_mesh PRIVATE src/native)
@@ -2463,6 +2467,8 @@ set(X2_NATIVE_SOURCES
     src/native/text_item_touch.cpp
     src/native/automap_touch.cpp
     src/native/automap_zoom.cpp
+    src/native/party_catch_up.cpp
+    src/native/party_catch_up_policy.cpp
     src/native/page_touch.cpp
     src/native/text_entry_input.cpp
     src/native/options_screen.cpp

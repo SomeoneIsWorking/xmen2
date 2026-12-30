@@ -81,6 +81,7 @@ have the same one. Setup refuses another version of the game and shows its CRC32
   add a hero (one at a time) or costumes, or change how the game looks, work; mods that change `XMen2.exe` do not.
 - **The map zooms**: mouse wheel, right stick, or two fingers.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
+- **The team catches up while you stand still**, also where there is no way to walk, as at a drop.
 - **Extraction points restore the team**, free or for money. Off gives the 2005 rule.
 - **Cutscenes and conversations can be skipped.** A conversation stops at your next choice.
 - **A loading bar** when the game starts and when a level loads.
