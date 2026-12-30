@@ -9,6 +9,7 @@ created: 2026-12-30
 updated: 2026-12-30
 ---
 
-Reported on GitHub (issue 22, 2026-12-30) by a player on Windows, version not said, with a clip that has not been opened. The player also runs a
+Reported on GitHub (issue 22, 2026-12-30) by a player on Windows, version not said, with a clip that has not been
+opened. The player also runs a
 trainer, a program that changes the game's memory, which is unlikely to touch shadows.
 Not known: which shadows, where, and whether Dynamic Shadows is on.
