@@ -1,5 +1,7 @@
 #include "retail_pickups.hpp"
 
+#include "xmen2_symbols.hpp"
+
 namespace x2::native {
 namespace {
 
@@ -30,6 +32,8 @@ constexpr std::uint32_t kModelCacheUsed = 0x007b7fb0u + 0x73ecu;
    refuses the same load once it holds more than 0x1c1 names. */
 constexpr std::uint32_t kNameTable = 0x007ac244u;
 constexpr std::uint32_t kNameTableUsed = 0x9404u;
+/* Every item worn, carried, stored or lying in the level. */
+constexpr std::uint32_t kItemsUsed = 0x3850u;
 /* The scene component's cached model (FUN_00577c70 stores it; FUN_005723a0
    reports it as loaded) and its root node. */
 constexpr std::uint32_t kSceneModel = 0x08u;
@@ -56,6 +60,7 @@ constexpr std::array<PoolLayout, kModelPoolCount> kPools = {{
     {"component7", 0u, kModelManager + 0x12928u, 1u, false},
     {"model_files", 0u, kModelCacheUsed, 200u, true},
     {"resource_names", kNameTable, kNameTableUsed, 0x1c2u, true},
+    {"items", x2::symbols::xmen2::Item_Pool, kItemsUsed, 0x100u, false},
 }};
 
 } // namespace

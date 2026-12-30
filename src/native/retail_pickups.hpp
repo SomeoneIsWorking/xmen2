@@ -18,8 +18,8 @@ namespace x2::native {
 
 /* What setModel draws from: the model manager's instance and component
    pools, the model file cache and the resource name table. A model is
-   refused while any it needs is full; the last two only refuse a file not
-   cached yet. */
+   refused while any it needs is full; the last two of those only refuse a file
+   not cached yet. The items themselves have a pool too, after them. */
 struct ModelPool {
   const char *name = "";
   std::uint32_t used = 0;
@@ -28,7 +28,7 @@ struct ModelPool {
   bool set_model = false;
 };
 
-inline constexpr std::size_t kModelPoolCount = 11u;
+inline constexpr std::size_t kModelPoolCount = 12u;
 using ModelPools = std::array<ModelPool, kModelPoolCount>;
 
 struct PickupView {
