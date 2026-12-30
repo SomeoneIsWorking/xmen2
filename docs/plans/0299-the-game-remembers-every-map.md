@@ -1,9 +1,14 @@
 ---
 id: 299
 title: The game remembers every map
-status: done
+status: dropped
 created: 2026-12-30
 ---
+
+Taken out again on 2026-12-30, by the user's decision: a map the game has forgotten fills with enemies and loot anew, which
+is how a team goes back to gain levels and gear, and with every map remembered nothing is left to fight. It was in 0.5.37 to
+0.5.39. Saves made with those load as before, with the game's own five maps; the `Maps` folder beside them is no longer
+read. What follows is how it was (commit 1047c6d4).
 
 The user is not against it (2026-12-30), after a player lost their explored maps to the original's limit (issue 0297): the
 game remembers the five maps visited last, and a sixth takes the place of the oldest.

@@ -1509,10 +1509,6 @@ add_executable(test_handle_slots tests/test_handle_slots.cpp src/native/handle_s
 target_include_directories(test_handle_slots PRIVATE src/native)
 add_test(NAME handle_slots COMMAND test_handle_slots)
 
-add_executable(test_kept_maps tests/test_kept_maps.cpp src/save/kept_maps.cpp)
-target_include_directories(test_kept_maps PRIVATE src/save)
-add_test(NAME kept_maps COMMAND test_kept_maps)
-
 add_executable(test_party_catch_up tests/test_party_catch_up.cpp
                src/native/party_catch_up_policy.cpp)
 target_include_directories(test_party_catch_up PRIVATE src/native)
@@ -2367,7 +2363,6 @@ set(X2_NATIVE_SOURCES
     src/save/autosave_notice.cpp
     src/save/autosave_format.cpp
     src/save/continue_policy.cpp
-    src/save/kept_maps.cpp
     src/save/save_trace.cpp
     src/save/load_game_menu_policy.cpp
     src/native/autosave_runtime.cpp
@@ -2478,7 +2473,6 @@ set(X2_NATIVE_SOURCES
     src/native/automap_touch.cpp
     src/native/automap_zoom.cpp
     src/native/game_limits.cpp
-    src/native/map_memory.cpp
     src/native/handle_slots.cpp
     src/native/item_pool.cpp
     src/native/party_catch_up.cpp

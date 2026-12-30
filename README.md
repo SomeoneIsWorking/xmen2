@@ -79,8 +79,6 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 - **Mods for the 2005 game**: Options > Mods > Add a Mod takes the ZIP or 7z as it was downloaded, and the
   mod is in the next game that is started or loaded. Each can be turned off again, and the installed game stays as it is. Mods that
   add a hero (one at a time) or costumes, or change how the game looks, work; mods that change `XMen2.exe` do not.
-- **Every map is remembered**: what is explored, opened and defeated stays so, also in a save. The original game remembers
-  only the five maps visited last.
 - **Twice the room for gear**: 40 pieces carried and 120 in the stash.
 - **The map zooms**: mouse wheel, right stick, or two fingers.
 - **Autosaves** on reaching an extraction point, five of them, listed in Load Game.
