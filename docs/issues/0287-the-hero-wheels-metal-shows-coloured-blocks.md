@@ -16,7 +16,13 @@ too: its shaders are only in Vulkan's format, so SDL has no other choice.
 The metal reflects a cube picture, `UI/hud/m_playercross_pc.IGB`: six faces of 64x64 in DXT3. In the player's picture only
 some blocks of it are wrong, so a face holds other data in part, or a smaller level of it was never filled.
 
-- The upload ring was read and looks right.
-- Next: which levels of that cube the game fills (one short run), since memory never
-  filled holds leftovers with some drivers and zeros with others.
-- Iceman's and Rogue's textures (issue 270) were also reported from Windows and may be the same.
+Ruled out, 2026-12-30:
+
+- Levels never filled: the game fills all seven levels of all six faces, compressing the smaller ones itself.
+- Wrong contents: the Windows build under Wine and the Linux build hand over the same bytes for this cube and for the 98
+  pictures both runs loaded, and no level of the cube holds green, pink or cyan.
+- Wrong use of Vulkan: the validation layer with its synchronisation checks reports nothing from start into play.
+
+So the bytes are right when the port hands them over, and what is left is the player's graphics card or driver. Next:
+which card and driver it is (asked for in the answer on issue 22), then a run on such a card.
+Iceman's and Rogue's textures (issue 270) were also reported from Windows and may be the same.
