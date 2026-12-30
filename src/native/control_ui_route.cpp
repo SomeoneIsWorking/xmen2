@@ -187,6 +187,47 @@ void control_ui_click_route(x2::native::Socket fd, const char *query) {
                      (double)x, (double)y, gpu_frames_presented());
 }
 
+void control_ui_wheel_route(x2::native::Socket fd, const char *query) {
+  char xs[16] = "", ys[16] = "", steps[16] = "";
+  SDL_Event event;
+
+  if (!control_query_arg(query, "x", xs, sizeof xs) ||
+      !control_query_arg(query, "y", ys, sizeof ys) ||
+      !control_query_arg(query, "steps", steps, sizeof steps) ||
+      atoi(steps) == 0) {
+    control_reply_text(fd, 400, "Bad Request",
+                       "use /ui/wheel?x=279&y=97&steps=1 (away from the "
+                       "player) or steps=-1.\n");
+    return;
+  }
+  SDL_zero(event);
+  event.motion.type = SDL_EVENT_MOUSE_MOTION;
+  event.motion.timestamp = SDL_GetTicksNS();
+  event.motion.which = SDL_TOUCH_MOUSEID + 1u; /* not the touch synthetic */
+  event.motion.x = (float)atof(xs);
+  event.motion.y = (float)atof(ys);
+  if (!SDL_PushEvent(&event)) {
+    control_reply_text(fd, 503, "Service Unavailable",
+                       "SDL refused the pointer move: %s\n", SDL_GetError());
+    return;
+  }
+  SDL_zero(event);
+  event.wheel.type = SDL_EVENT_MOUSE_WHEEL;
+  event.wheel.timestamp = SDL_GetTicksNS();
+  event.wheel.which = SDL_TOUCH_MOUSEID + 1u; /* not the touch synthetic */
+  event.wheel.integer_y = atoi(steps);
+  event.wheel.y = (float)event.wheel.integer_y;
+  event.wheel.mouse_x = (float)atof(xs);
+  event.wheel.mouse_y = (float)atof(ys);
+  if (!SDL_PushEvent(&event)) {
+    control_reply_text(fd, 503, "Service Unavailable",
+                       "SDL refused the wheel: %s\n", SDL_GetError());
+    return;
+  }
+  control_reply_text(fd, 200, "OK", "turned the wheel by %d\n",
+                     (int)event.wheel.integer_y);
+}
+
 /*
  * Type at the HOST window: one SDL text event, the one a keyboard or a
  * phone's screen keyboard sends. It reaches the game only while the

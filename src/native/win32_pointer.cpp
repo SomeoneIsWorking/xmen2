@@ -209,6 +209,14 @@ void win32_pointer_translate_mouse(const SDL_Event *event,
         mouse, hwnd, client_x, client_y, screen_x, screen_y,
         (uint32_t)(event->motion.timestamp / 1000000u),
         buttons(event->motion.state), modifiers());
+  } else if (event->type == SDL_EVENT_MOUSE_WHEEL) {
+    if (event->wheel.integer_y == 0)
+      return;
+    map_point(event->wheel.mouse_x, event->wheel.mouse_y, &client_x, &client_y,
+              &screen_x, &screen_y);
+    queued = x2::native::win32_mouse_wheel(
+        mouse, hwnd, event->wheel.integer_y, screen_x, screen_y,
+        (uint32_t)(event->wheel.timestamp / 1000000u), modifiers());
   } else {
     x2::native::Win32MouseButton button;
 

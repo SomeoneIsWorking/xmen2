@@ -17,6 +17,10 @@ inline constexpr unsigned kWmRButtonDown = 0x0204u;
 inline constexpr unsigned kWmRButtonUp = 0x0205u;
 inline constexpr unsigned kWmMButtonDown = 0x0207u;
 inline constexpr unsigned kWmMButtonUp = 0x0208u;
+inline constexpr unsigned kWmMouseWheel = 0x020au;
+
+/* WHEEL_DELTA: what WM_MOUSEWHEEL carries for one step. */
+inline constexpr int32_t kWheelDelta = 120;
 
 inline constexpr unsigned kWaInactive = 0u;
 inline constexpr unsigned kWaActive = 1u;
@@ -88,6 +92,12 @@ int win32_mouse_button(Win32Mouse *mouse, uint32_t hwnd,
                        Win32MouseButton button, int down, int32_t client_x,
                        int32_t client_y, int32_t screen_x, int32_t screen_y,
                        uint32_t time, uint32_t modifiers);
+
+/* A turn of the wheel by whole steps, away from the player positive. Retail
+   takes the pointer's place from the last move, never from this message. */
+int win32_mouse_wheel(Win32Mouse *mouse, uint32_t hwnd, int32_t steps,
+                      int32_t screen_x, int32_t screen_y, uint32_t time,
+                      uint32_t modifiers);
 
 /* Product cursor arbitration. The game-drawn cursor owns focused retail
    content; the OS cursor owns unfocused/outside content and native UI. */

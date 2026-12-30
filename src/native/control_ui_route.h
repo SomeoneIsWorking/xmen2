@@ -9,6 +9,9 @@ namespace x2::native {
    reach an SDL document. */
 void control_ui_key_route(x2::native::Socket fd, const char *query);
 void control_ui_click_route(x2::native::Socket fd, const char *query);
+/* Turn the wheel over a window point: /ui/wheel?x=&y=&steps=, away from the
+   player positive. */
+void control_ui_wheel_route(x2::native::Socket fd, const char *query);
 void control_ui_resize_route(x2::native::Socket fd, const char *query);
 /* Type text at the host window, as the platform's text input delivers it. */
 void control_ui_text_route(x2::native::Socket fd, const char *query);

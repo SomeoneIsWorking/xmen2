@@ -2,12 +2,16 @@
 
 #include "aspect_fit.h"
 
+#include <algorithm>
 #include <limits.h>
 #include <string.h>
 
 namespace x2::native {
 
 namespace {
+
+/* The most whole steps that fit the message's 16 bits. */
+constexpr int32_t kMostWheelDelta = INT16_MAX / kWheelDelta * kWheelDelta;
 
 int message_matches(const Win32Message *message, uint32_t hwnd,
                     uint32_t filter_min, uint32_t filter_max) {
@@ -215,6 +219,36 @@ int win32_mouse_button(Win32Mouse *mouse, uint32_t hwnd,
   event.time = time;
   event.screen_x = screen_x;
   event.screen_y = screen_y;
+  return win32_message_post(mouse, &event);
+}
+
+int win32_mouse_wheel(Win32Mouse *mouse, uint32_t hwnd, int32_t steps,
+                      int32_t screen_x, int32_t screen_y, uint32_t time,
+                      uint32_t modifiers) {
+  if (!mouse)
+    return 0;
+  int32_t delta = steps * kWheelDelta;
+  Win32Message *last = mouse->message_count != 0u
+                           ? &mouse->messages[mouse->message_count - 1u]
+                           : nullptr;
+  /* A free-spinning wheel must not fill the queue: its steps add up. */
+  const bool joins =
+      last && last->hwnd == hwnd && last->message == kWmMouseWheel;
+  if (joins)
+    delta += (int16_t)(last->wparam >> 16u);
+  delta = std::clamp<int32_t>(delta, -kMostWheelDelta, kMostWheelDelta);
+  const Win32Message event = {hwnd,
+                              kWmMouseWheel,
+                              (uint32_t)(uint16_t)delta << 16u |
+                                  mouse->buttons | modifiers,
+                              win32_mouse_pack_point(screen_x, screen_y),
+                              time,
+                              screen_x,
+                              screen_y};
+  if (joins) {
+    *last = event;
+    return 1;
+  }
   return win32_message_post(mouse, &event);
 }
 

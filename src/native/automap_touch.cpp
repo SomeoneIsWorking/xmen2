@@ -21,6 +21,7 @@
 #include "guest_modules.h"
 #include "menu_item_access.hpp"
 #include "retail_menu_model.hpp"
+#include "win32_mouse.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
 
@@ -55,7 +56,7 @@ constexpr std::uint32_t kMapScale = 0x008a61c8u;
 constexpr std::uint32_t kButtonDown = 0x201u;
 constexpr std::uint32_t kButtonUp = 0x202u;
 constexpr std::uint32_t kPointerMove = 0x200u;
-constexpr std::uint32_t kWheel = 0x20au;
+constexpr std::uint32_t kWheel = x2::native::kWmMouseWheel;
 
 /* CMenuMgr and its vt+0x128 (axis, player), a float; axis 3 is the camera's
    up and down. */
@@ -93,9 +94,11 @@ public:
     prompt_.reset();
   }
 
-  /* The wheel, a step at a time, about the pointer. */
-  void wheel(std::uint32_t self, ScenePoint point, std::int32_t step) {
-    zoom_.by(self, step > 0 ? kZoomPerWheel : 1.0F / kZoomPerWheel, point);
+  /* The wheel, about the pointer. */
+  void wheel(std::uint32_t self, ScenePoint point, std::int32_t delta) {
+    const float steps =
+        static_cast<float>(delta) / static_cast<float>(x2::native::kWheelDelta);
+    zoom_.by(self, std::pow(kZoomPerWheel, steps), point);
   }
 
   /* The camera axis about the middle, two fingers about the first. Before

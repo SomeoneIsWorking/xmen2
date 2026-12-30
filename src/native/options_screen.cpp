@@ -34,6 +34,7 @@
 #include "prompt_glyph_atlas.h"
 #include "retail_menu_model.hpp"
 #include "touch_menu_source.hpp"
+#include "win32_mouse.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
 #include "xmen2_symbols.hpp"
@@ -72,7 +73,7 @@ constexpr std::uint32_t kOptionsBytes = 0x23u;
 constexpr std::uint32_t kPointerMove = 0x200u;
 constexpr std::uint32_t kButtonDown = 0x201u;
 constexpr std::uint32_t kButtonUp = 0x202u;
-constexpr std::uint32_t kWheel = 0x20au;
+constexpr std::uint32_t kWheel = x2::native::kWmMouseWheel;
 
 /* The title bar's box gives the sides; heights come from the text labels,
    as a model item's box is not in the scene's z. */
@@ -251,7 +252,8 @@ public:
       if (!screen.layout.panel.contains(point)) {
         return false;
       }
-      scroll(screen, screen.layout.lines.first + (wheel > 0 ? -1 : 1));
+      scroll(screen,
+             screen.layout.lines.first - wheel / x2::native::kWheelDelta);
       return true;
     }
     if (message == kButtonDown) {

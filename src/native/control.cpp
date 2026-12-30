@@ -404,6 +404,8 @@ static void serve(x2::native::Socket fd) {
     x2::native::control_ui_key_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/click"))
     x2::native::control_ui_click_route(fd, query ? query : "");
+  else if (!strcmp(path, "/ui/wheel"))
+    x2::native::control_ui_wheel_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/resize"))
     x2::native::control_ui_resize_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/text"))
@@ -462,6 +464,7 @@ static void serve(x2::native::Socket fd) {
         "  GET /ui/resize?w=W&h=H  size the window as its edge does\n"
         "  GET /ui/click?x=X&y=Y  click at the PORT's own UI "
         "(&phase=down|up)\n"
+        "  GET /ui/wheel?x=X&y=Y&steps=N  turn the wheel there\n"
         "  GET /ui/text?text=T  type T at the host window\n"
         "  GET /ui/foreground   come back to the app from another one\n"
         "  GET /controls     where the overlay's controls are, and the "

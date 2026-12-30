@@ -278,6 +278,7 @@ static void pump_sdl(void) {
     if (x2::input::menus_driven() &&
         (event.type == SDL_EVENT_MOUSE_MOTION ||
          event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+         event.type == SDL_EVENT_MOUSE_WHEEL ||
          event.type == SDL_EVENT_FINGER_DOWN)) {
       continue;
     }
@@ -290,7 +291,8 @@ static void pump_sdl(void) {
     }
     if (event.type == SDL_EVENT_MOUSE_MOTION ||
         event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
-        event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        event.type == SDL_EVENT_MOUSE_BUTTON_UP ||
+        event.type == SDL_EVENT_MOUSE_WHEEL) {
       x2::native::win32_pointer_translate_mouse(&event, &g_mouse, g_hwnd);
     } else if (event.type == SDL_EVENT_TEXT_INPUT) {
       type_text(event.text.text);

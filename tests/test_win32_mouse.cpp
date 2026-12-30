@@ -181,6 +181,21 @@ static void mouse_message_contract(void) {
   CHECK(found.message == x2::native::kWmLButtonDown);
 }
 
+/* A wheel turned fast while the game loads must not overflow the queue,
+   which ends the game, nor lose a step. */
+static void wheel_contract(void) {
+  x2::native::Win32Mouse mouse = {0};
+  x2::native::Win32Message found;
+
+  for (int i = 0; i < 100; i++)
+    CHECK(x2::native::win32_mouse_wheel(&mouse, 4u, -1, 21, 31, 0u, 0u));
+  CHECK(x2::native::win32_message_take(&mouse, 0u, 0u, 0u, 1, &found));
+  CHECK(found.message == x2::native::kWmMouseWheel);
+  CHECK((int16_t)(found.wparam >> 16u) == -100 * x2::native::kWheelDelta);
+  CHECK(found.lparam == 0x001f0015u);
+  CHECK(!x2::native::win32_message_take(&mouse, 0u, 0u, 0u, 1, &found));
+}
+
 static void cursor_contract(void) {
   x2::native::Win32Mouse mouse = {0};
 
@@ -207,6 +222,7 @@ int main(void) {
   queue_contract();
   coordinate_contract();
   mouse_message_contract();
+  wheel_contract();
   cursor_contract();
   printf("test_win32_mouse: %d checks passed\n", checks);
   return 0;
