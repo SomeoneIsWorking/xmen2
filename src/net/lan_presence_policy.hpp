@@ -80,6 +80,23 @@ struct FriendWait {
    other in it. */
 bool should_join_friend(const FriendWait &wait);
 
+/* Whether a friend by code has a version this machine can play with. */
+enum class FriendVersion : uint8_t { Same, Older, Newer };
+
+/* What was heard since the last friend came by code. */
+struct FriendHeard {
+  double since = 0.0;
+  /* Something in this machine's version. */
+  bool same = false;
+  /* The version of something in another one. */
+  std::optional<uint8_t> other;
+};
+
+/* A friend's machine says at once that it is there. Before version 2 it did so
+   only with a game to announce, so one that stays silent is older. */
+inline constexpr double kFriendSilentSeconds = 15.0;
+FriendVersion friend_version(const FriendHeard &heard, double now);
+
 struct Peer {
   uint64_t instance = 0u;
   Announce announce;

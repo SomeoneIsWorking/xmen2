@@ -37,11 +37,15 @@ public:
     std::vector<uint64_t> join_requesters;
     /* Other instances' NAT-negotiation stand-in messages, as they came. */
     std::vector<Rendezvous> rendezvous;
+    /* A friend by code spoke, in this machine's version or in another. */
+    bool from_friend = false;
+    std::optional<uint8_t> friend_version;
   };
 
   /* Drain what arrived, forget the silent, and announce `local` when one is
-     due (at once when it changed). No announcement while `local` is none. */
-  Heard poll(double now, const std::optional<Announce> &local);
+     due (at once when it changed). While `local` is none, only `friends` are
+     told that this machine is here. */
+  Heard poll(double now, const std::optional<Announce> &local, bool friends);
 
   /* Ask `host` to open its lobby. False when the send failed. */
   bool request_join(uint64_t host);
@@ -63,6 +67,7 @@ private:
   BroadcastSocket socket_;
   PeerTable peers_;
   std::optional<Announce> announced_;
+  double next_present_ = 0.0;
   double next_announce_ = 0.0;
 };
 

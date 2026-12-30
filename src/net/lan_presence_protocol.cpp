@@ -1,5 +1,6 @@
 #include "lan_presence_protocol.hpp"
 
+#include <algorithm>
 #include <array>
 
 namespace x2::net::presence {
@@ -9,6 +10,7 @@ inline constexpr std::array<uint8_t, 4> kMagic = {'X', '2', 'L', 'N'};
 inline constexpr uint8_t kAnnounceKind = 1u;
 inline constexpr uint8_t kJoinRequestKind = 2u;
 inline constexpr uint8_t kRendezvousKind = 3u;
+inline constexpr uint8_t kPresentKind = 4u;
 
 void put_u16(std::vector<uint8_t> &out, uint16_t value) {
   out.push_back(static_cast<uint8_t>(value));
@@ -161,6 +163,9 @@ std::vector<uint8_t> encode(const Message &message) {
     out.push_back(kJoinRequestKind);
     put_u64(out, message.sender);
     put_u64(out, join->host);
+  } else if (std::holds_alternative<Present>(message.body)) {
+    out.push_back(kPresentKind);
+    put_u64(out, message.sender);
   } else {
     const auto &rendezvous = std::get<Rendezvous>(message.body);
     out.push_back(kRendezvousKind);
@@ -194,11 +199,22 @@ std::optional<Message> decode(std::span<const uint8_t> datagram) {
     body = decode_join_request(reader);
   } else if (*kind == kRendezvousKind) {
     body = decode_rendezvous(reader);
+  } else if (*kind == kPresentKind) {
+    body = Present{};
   }
   if (!body || !reader.finished()) {
     return std::nullopt;
   }
   return Message{*sender, std::move(*body)};
+}
+
+std::optional<uint8_t> other_version(std::span<const uint8_t> datagram) {
+  if (datagram.size() <= kMagic.size() ||
+      !std::equal(kMagic.begin(), kMagic.end(), datagram.begin()) ||
+      datagram[kMagic.size()] == kVersion) {
+    return std::nullopt;
+  }
+  return datagram[kMagic.size()];
 }
 
 } // namespace x2::net::presence

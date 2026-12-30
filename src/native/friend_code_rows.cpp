@@ -155,6 +155,11 @@ private:
     }
   }
 
+  static std::string problem_or(const char *next) {
+    const char *problem = lan::coordinator().friend_problem();
+    return problem ? problem : next;
+  }
+
   std::string your_code(const Friends::Shown &shown) const {
     if (!code_refusal_.empty()) {
       return code_refusal_;
@@ -168,7 +173,7 @@ private:
       return "Friend coming...";
     case Friends::Stage::Connected:
       if (shown.hosting) {
-        return "Host now";
+        return problem_or("Host now");
       }
       break;
     case Friends::Stage::Failed:
@@ -191,7 +196,7 @@ private:
       return "Joining...";
     case Friends::Stage::Connected:
       if (!shown.hosting) {
-        return "Wait for host";
+        return problem_or("Wait for host");
       }
       break;
     case Friends::Stage::Failed:

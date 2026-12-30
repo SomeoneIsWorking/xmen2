@@ -27,8 +27,14 @@ void Presence::receive(double now, Heard &heard) {
     if (received->size > buffer.size()) {
       continue;
     }
-    const auto message =
-        decode(std::span<const uint8_t>(buffer.data(), received->size));
+    const std::span<const uint8_t> datagram(buffer.data(), received->size);
+    const auto message = decode(datagram);
+    if (received->from_friend) {
+      heard.from_friend |= message.has_value();
+      if (const auto version = other_version(datagram)) {
+        heard.friend_version = version;
+      }
+    }
     if (!message || message->sender == instance_) {
       continue;
     }
@@ -41,14 +47,14 @@ void Presence::receive(double now, Heard &heard) {
                     message->sender) == heard.join_requesters.end()) {
         heard.join_requesters.push_back(message->sender);
       }
-    } else {
-      heard.rendezvous.push_back(std::get<Rendezvous>(message->body));
+    } else if (const auto *side = std::get_if<Rendezvous>(&message->body)) {
+      heard.rendezvous.push_back(*side);
     }
   }
 }
 
-Presence::Heard Presence::poll(double now,
-                               const std::optional<Announce> &local) {
+Presence::Heard Presence::poll(double now, const std::optional<Announce> &local,
+                               bool friends) {
   Heard heard;
   if (!socket_.is_open()) {
     return heard;
@@ -58,6 +64,10 @@ Presence::Heard Presence::poll(double now,
   if (local && (local != announced_ || now >= next_announce_)) {
     next_announce_ = now + kAnnounceSeconds;
     send(*local);
+  }
+  if (!local && friends && now >= next_present_) {
+    next_present_ = now + kAnnounceSeconds;
+    send(Present{});
   }
   announced_ = local;
   return heard;

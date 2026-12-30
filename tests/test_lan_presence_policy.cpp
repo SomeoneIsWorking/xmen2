@@ -138,6 +138,25 @@ int main() {
           !met.find(1u)->is_friend && met.find(2u)->is_friend);
   }
 
+  {
+    using presence::FriendVersion;
+    const uint8_t newer = presence::kVersion + 1u;
+    check("a friend heard in this version can play",
+          presence::friend_version({0.0, true, {}}, 100.0) ==
+              FriendVersion::Same);
+    check("a friend just met is given time to speak",
+          presence::friend_version({0.0, false, {}}, 5.0) ==
+              FriendVersion::Same);
+    check("one that stays silent is older",
+          presence::friend_version({0.0, false, {}}, 20.0) ==
+              FriendVersion::Older);
+    check("one heard in another version is told apart",
+          presence::friend_version({0.0, false, uint8_t{1}}, 1.0) ==
+                  FriendVersion::Older &&
+              presence::friend_version({0.0, false, newer}, 1.0) ==
+                  FriendVersion::Newer);
+  }
+
   if (failures) {
     std::printf("%d failure(s)\n", failures);
     return 1;

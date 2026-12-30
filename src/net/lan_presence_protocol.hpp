@@ -16,6 +16,7 @@
  *   JoinRequest  the instance asked to host (u64)
  *   Rendezvous   cookie (u32), client index, IPv4 octets, port (u16),
  *                partner heard (0 or 1)
+ *   Present      nothing: this machine is here and has no game to announce
  *
  * decode() refuses anything it cannot read completely -- another program's
  * datagram, another version, a truncation, trailing bytes -- rather than
@@ -34,7 +35,10 @@
 namespace x2::net::presence {
 
 inline constexpr uint16_t kPort = 5166u;
-inline constexpr uint8_t kVersion = 1u;
+/* Two machines play together only with the same one. It goes up whenever the
+   game they share does something one of them would not: 2 is more gear than
+   version 1 has room for. */
+inline constexpr uint8_t kVersion = 2u;
 inline constexpr size_t kMaxNameBytes = 32u;
 inline constexpr size_t kMaxDatagramBytes = 64u;
 
@@ -74,7 +78,13 @@ struct Rendezvous {
   bool operator==(const Rendezvous &) const = default;
 };
 
-using Body = std::variant<Announce, JoinRequest, Rendezvous>;
+/* Told to friends by code while there is no game to announce, so that each
+   knows the other's version. */
+struct Present {
+  bool operator==(const Present &) const = default;
+};
+
+using Body = std::variant<Announce, JoinRequest, Rendezvous, Present>;
 
 struct Message {
   uint64_t sender = 0u;
@@ -87,6 +97,9 @@ struct Message {
 std::vector<uint8_t> encode(const Message &message);
 
 std::optional<Message> decode(std::span<const uint8_t> datagram);
+
+/* The version of a datagram this port sent in another one. */
+std::optional<uint8_t> other_version(std::span<const uint8_t> datagram);
 
 } // namespace x2::net::presence
 

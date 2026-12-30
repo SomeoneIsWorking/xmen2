@@ -100,6 +100,16 @@ int main() {
   check("a partner-heard flag other than 0 or 1 is refused",
         !presence::decode(flag));
 
+  /* A friend on another version is told so instead of being ignored. */
+  auto older = presence::encode(announce);
+  older[4] = 1u;
+  check("a datagram of another version is not read, but known by it",
+        !presence::decode(older) && presence::other_version(older) == 1u);
+  check("one of this version, or another program's, is no other version",
+        !presence::other_version(presence::encode(announce)) &&
+            !presence::other_version(
+                std::vector<uint8_t>{'X', '2', 'x', 'y', 9u}));
+
   if (failures) {
     std::printf("%d failure(s)\n", failures);
     return 1;

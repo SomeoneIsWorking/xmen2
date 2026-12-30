@@ -58,6 +58,16 @@ bool should_join_friend(const FriendWait &wait) {
   return wait.met && !wait.playing && !wait.in_lobby && !wait.busy;
 }
 
+FriendVersion friend_version(const FriendHeard &heard, double now) {
+  if (heard.other) {
+    return *heard.other < kVersion ? FriendVersion::Older
+                                   : FriendVersion::Newer;
+  }
+  return !heard.same && now - heard.since > kFriendSilentSeconds
+             ? FriendVersion::Older
+             : FriendVersion::Same;
+}
+
 bool PeerTable::heard(uint64_t instance, const Announce &announce, double now,
                       bool is_friend) {
   auto known =

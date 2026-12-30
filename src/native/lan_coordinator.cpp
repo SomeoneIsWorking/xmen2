@@ -221,6 +221,41 @@ void Coordinator::ask_to_join(const presence::Peer &peer) {
               phase_name(peer.announce.phase));
 }
 
+void Coordinator::follow_friend_version(
+    bool came, const presence::Presence::Heard &heard) {
+  if (came) {
+    friend_heard_ = {.since = now_};
+  }
+  if (!presence_open_ || friends_.shown().friends == 0u) {
+    friend_version_ = presence::FriendVersion::Same;
+    return;
+  }
+  friend_heard_.same = friend_heard_.same || heard.from_friend;
+  if (heard.friend_version) {
+    friend_heard_.other = heard.friend_version;
+  }
+  const presence::FriendVersion version =
+      presence::friend_version(friend_heard_, now_);
+  if (friend_version_.exchange(version) != version &&
+      version != presence::FriendVersion::Same) {
+    x2_log_info("lan: %s: the friend's game is %s than this one",
+                friend_problem(),
+                version == presence::FriendVersion::Older ? "older" : "newer");
+  }
+}
+
+const char *Coordinator::friend_problem() const {
+  switch (friend_version_.load()) {
+  case presence::FriendVersion::Older:
+    return "Friend must update";
+  case presence::FriendVersion::Newer:
+    return "Update this game";
+  case presence::FriendVersion::Same:
+    break;
+  }
+  return nullptr;
+}
+
 void Coordinator::follow_friend(const presence::LocalFacts &facts) {
   /* The player started a game of their own, for the friend to come into. */
   met_friend_ = met_friend_ && !playing_ && !facts.hosting_lobby;
@@ -270,7 +305,7 @@ void Coordinator::refresh_label(const CPU &cpu) {
   } else if (const presence::Peer *peer = joinable_peer()) {
     label_ = "Join " + peer->announce.name;
   } else if (met_friend_) {
-    label_ = "Waiting for friend";
+    label_ = friend_problem() ? friend_problem() : "Waiting for friend";
   } else {
     label_.clear();
   }
@@ -298,13 +333,15 @@ void Coordinator::poll(const CPU &cpu, double now) {
   if (!started_) {
     start_presence();
   }
-  met_friend_ = friends_.poll() || met_friend_;
+  const bool friend_came = friends_.poll();
+  met_friend_ = friend_came || met_friend_;
   session_director().poll(cpu, now);
   presence::LocalFacts facts = read_facts(cpu);
   follow_lost_host(facts, now);
   facts.directing = session_director().directing() || pending_.has_value();
   const auto local = presence::local_announce(facts, name_);
-  const auto heard = presence_.poll(now, local);
+  const auto heard = presence_.poll(now, local, friends_.shown().friends != 0u);
+  follow_friend_version(friend_came, heard);
   report_socket_error();
   nat_.poll(cpu, now, heard.rendezvous, presence_);
   answer_join_requests(heard.join_requesters, facts, local);
@@ -323,6 +360,9 @@ Coordinator::describe(const presence::LocalFacts &facts,
           " LAN game(s) heard";
   if (!label_.empty()) {
     text += "; row \"" + label_ + "\"";
+  }
+  if (friend_problem()) {
+    text += std::string{"; "} + friend_problem();
   }
   text += "\nfacts: map \"" + facts.map + "\", client " +
           std::to_string(facts.client) + ", session players " +

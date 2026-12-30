@@ -68,6 +68,10 @@ public:
      session emptying after it is not followed. */
   void left_by_choice(const CPU &cpu);
 
+  /* Any thread: what stands between this machine and a friend who came by
+     code, for the player, or nothing. */
+  const char *friend_problem() const;
+
   /* Any thread. */
   std::string status() const;
 
@@ -84,6 +88,8 @@ private:
   answer_join_requests(const std::vector<uint64_t> &requesters,
                        const net::presence::LocalFacts &facts,
                        const std::optional<net::presence::Announce> &local);
+  void follow_friend_version(bool came,
+                             const net::presence::Presence::Heard &heard);
   void follow_friend(const net::presence::LocalFacts &facts);
   void ask_to_join(const net::presence::Peer &peer);
   void follow_pending_join(double now);
@@ -131,6 +137,9 @@ private:
   /* A friend came by code; until this machine plays, it goes into that
      friend's game as soon as one is announced. */
   bool met_friend_ = false;
+  net::presence::FriendHeard friend_heard_;
+  std::atomic<net::presence::FriendVersion> friend_version_{
+      net::presence::FriendVersion::Same};
   /* The host of the network game this machine last joined. */
   std::optional<Host> joined_;
   /* The player chose to leave; consumed when the session empties. */
