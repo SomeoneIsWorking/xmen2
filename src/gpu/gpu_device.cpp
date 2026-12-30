@@ -25,6 +25,7 @@
 #include "gpu_brightness.h"
 #include "gpu_capture.h"
 #include "gpu_capture_internal.h"
+#include "gpu_clip.h"
 #include "gpu_depth.h"
 #include "gpu_depth_binding.h"
 #include "gpu_device.h"
@@ -166,8 +167,6 @@ void gpu_device_destroy(void) {
   x2::gpu::gpu_multisample_shutdown();
   x2::gpu::gpu_brightness_shutdown();
   x2::gpu::gpu_depth_binding_destroy(g_gpu);
-#endif
-#ifdef X2_WITH_SDL
   if (!g_gpu)
     return;
   x2::gpu::gpu_depth_forget();
@@ -542,6 +541,8 @@ void gpu_frame_end(void) {
       x2::gpu::gpu_headless_active() ? g_swap_h : g_output_h);
   g_cmd = NULL;
   g_frame_end_submits++;
+  if (!g_repeating && (g_offscreen || gpu_present_is_configured()))
+    x2::gpu::gpu_clip_frame(g_gpu, g_swap, g_swap_w, g_swap_h);
   if (!g_offscreen) {
     g_swap = NULL;
     g_output = NULL;

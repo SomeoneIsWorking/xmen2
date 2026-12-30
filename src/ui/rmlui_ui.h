@@ -8,6 +8,9 @@ struct SDL_GPUTexture;
 struct SDL_Window;
 union SDL_Event;
 
+namespace lucent::clip {
+struct Clip;
+}
 namespace lucent::bug_report {
 class Draft;
 }
@@ -27,7 +30,10 @@ void ui_gpu_shutdown(void);
 /* The bug report's form (shared/bug-report) over the frozen frame: asked for
    with the draft it edits, built on the next ui_render, which also creates
    the overlay when nothing else has. The draft must outlive the form. */
-void ui_bug_report_show(const lucent::bug_report::Draft &draft);
+/* `recording`, the last seconds before the report, plays in the form; it must
+   outlive the form, and one without pictures shows nothing. */
+void ui_bug_report_show(const lucent::bug_report::Draft &draft,
+                        const lucent::clip::Clip &recording);
 /* The form once built, else NULL. */
 bug_report::Form *ui_bug_report_form(void);
 void ui_bug_report_close(void);

@@ -42,7 +42,7 @@ SHARED_REPOS = (
     SharedRepo("setup-ui", "https://github.com/SomeoneIsWorking/setup-ui.git",
                "38dcec32e77dcba90ade36695f5f8e1cd18e83ba", "include/setup_ui/setup_ui.h"),
     SharedRepo("bug-report", "https://github.com/SomeoneIsWorking/bug-report.git",
-               "44dc636a7858e5791f93bd4c839c95971746987f",
+               "28ccccb3d1527479f3fbae5264a10384928cb0f3",
                "include/bug_report/form.h"),
     SharedRepo("self-update", "https://github.com/SomeoneIsWorking/self-update.git",
                "36bcef8e735570c5b9850bc9aca43151a31d87f0",

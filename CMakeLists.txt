@@ -236,7 +236,7 @@ if(NOT EMSCRIPTEN)
 endif()
 FetchContent_Declare(lucent
     GIT_REPOSITORY https://github.com/SomeoneIsWorking/lucent.git
-    GIT_TAG ce746087a2bbf9296a3b5d63a9c92d4cf00f89eb
+    GIT_TAG dc59e308c37714a8d20cbff58b08fa2e7602e538
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(lucent)
 
@@ -2141,6 +2141,7 @@ target_link_libraries(x2_rmlui_backend PUBLIC RmlUi::Core ${X2_SDL}
                                             ${X2_SDL_IMAGE})
 add_library(x2_rmlui_ui STATIC
     src/ui/rmlui_ui.cpp
+    src/ui/open_folder.cpp
     src/ui/ui_resource_files.cpp
     src/ui/rml_text.cpp
     src/ui/touch_document.cpp
@@ -2558,6 +2559,7 @@ set(X2_NATIVE_SOURCES
     src/native/control_party_route.cpp
     src/native/control_bug_report_route.cpp
     src/diagnostics/bug_report_session.cpp
+    src/diagnostics/last_seconds.cpp
     src/native/retail_entities.cpp
     src/native/retail_entities_live.cpp
     src/native/retail_pickups.cpp
@@ -2692,6 +2694,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_depth.cpp
     src/gpu/gpu_device.cpp
     src/gpu/gpu_capture.cpp
+    src/gpu/gpu_clip.cpp
     src/gpu/gpu_present_luma.cpp
     src/gpu/gpu_readback.cpp
     src/gpu/gpu_draw.cpp

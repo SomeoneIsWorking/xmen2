@@ -3,6 +3,7 @@
 /* Final-frame capture for live control and headless diagnostics. */
 #include "gpu_capture.h"
 #include "gpu_capture_internal.h"
+#include "gpu_clip.h"
 
 #include "gpu_device.h"
 #include "gpu_draw.h"
@@ -340,6 +341,7 @@ void gpu_capture_shutdown(void) {
   if (g_gpu && g_capture_texture)
     SDL_ReleaseGPUTexture(g_gpu, g_capture_texture);
   x2::gpu::gpu_readback_shutdown(g_gpu);
+  x2::gpu::gpu_clip_shutdown(g_gpu);
   g_capture_transfer = NULL;
   g_capture_texture = NULL;
   g_capture_texture_width = g_capture_texture_height = 0;

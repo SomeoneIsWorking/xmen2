@@ -28,6 +28,8 @@ void bug_report_route(x2::native::Socket fd, const char *query) {
     session.post_save();
   if (control_query_arg(query, "cancel", value, sizeof value))
     session.post_cancel();
+  if (control_query_arg(query, "close", value, sizeof value))
+    session.post_close();
   const x2::diagnostics::BugReportSession::Status status = session.status();
   const std::string body =
       "{\"state\":" + x2::native::json_string(status.state) +

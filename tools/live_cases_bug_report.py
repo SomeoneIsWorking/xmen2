@@ -55,6 +55,10 @@ def case_bug_report(case: Case) -> None:
     time.sleep(1)
     case.shot("form")
     case.http("/bugreport?save=1")
+    state = wait_bug_report(case, "saved", 20)
+    time.sleep(1)
+    case.shot("saved")
+    case.http("/bugreport?close=1")
     state = wait_bug_report(case, "idle", 20)
     case.check("the report saved", state["last_outcome"] == "saved",
                str(state))
@@ -62,8 +66,8 @@ def case_bug_report(case: Case) -> None:
     files = (sorted(p.name for p in folder.iterdir())
              if folder and folder.is_dir() else [])
     case.check("the folder has report.json, README.md, the screenshot, the "
-               "run log, the save and the settings",
-               {"report.json", "README.md", "screen.png", "run.log",
+               "last seconds, the run log, the save and the settings",
+               {"report.json", "README.md", "screen.png", "recording.avi", "run.log",
                 "autosave0.save", "x2native.conf"} <= set(files), str(files))
     report = (json.loads((folder / "report.json").read_text())
               if folder and (folder / "report.json").is_file() else {})

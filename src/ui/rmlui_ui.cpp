@@ -22,6 +22,7 @@
 #include "extraction_revive_document.hpp"
 #include "igb_textures.hpp"
 #include "loading_document.hpp"
+#include "open_folder.hpp"
 #include "skip_document.hpp"
 #include "touch_document.hpp"
 #include "touch_runtime.h"
@@ -43,6 +44,7 @@ x2::ui::LoadingDocument loading_document;
 bool initialized;
 /* The draft a report asked the form for, then the form built over it. */
 const lucent::bug_report::Draft *bug_report_draft;
+const lucent::clip::Clip *bug_report_recording;
 std::unique_ptr<bug_report::Form> bug_report_form;
 SDL_Window *overlay_window;
 
@@ -176,7 +178,9 @@ void ui_render(SDL_GPUDevice *device, SDL_GPUCommandBuffer *command_buffer,
   if (bug_report_draft && !bug_report_form) {
     bug_report_form = std::make_unique<bug_report::Form>(
         *context, *bug_report_draft,
-        bug_report::FormOptions{.fontFamily = "LatoLatin"});
+        bug_report::FormOptions{.fontFamily = "LatoLatin",
+                                .recording = bug_report_recording,
+                                .openFolder = x2::ui::open_folder});
     if (!bug_report_form->loaded())
       x2_log_error("RMLUI: the bug report form did not load; the report "
                    "cancels.\n");
@@ -220,9 +224,12 @@ void ui_gpu_shutdown(void) {
   initialized = false;
 }
 
-void ui_bug_report_show(const lucent::bug_report::Draft &draft) {
+void ui_bug_report_show(const lucent::bug_report::Draft &draft,
+                        const lucent::clip::Clip &recording) {
   bug_report_form.reset();
   bug_report_draft = &draft;
+  bug_report_recording = &recording;
+  resource_files.set_report(draft.directory());
 }
 
 bug_report::Form *ui_bug_report_form(void) { return bug_report_form.get(); }
@@ -230,6 +237,8 @@ bug_report::Form *ui_bug_report_form(void) { return bug_report_form.get(); }
 void ui_bug_report_close(void) {
   bug_report_form.reset();
   bug_report_draft = nullptr;
+  bug_report_recording = nullptr;
+  resource_files.set_report({});
 }
 
 bool ui_bug_report_event(SDL_Event &event) {

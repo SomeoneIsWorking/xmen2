@@ -1,3 +1,4 @@
+#include "../diagnostics/last_seconds.hpp"
 #include "x2_log.h"
 /*
  * The DirectSound voice registry, software mixer and host playback stream.
@@ -191,6 +192,8 @@ void SDLCALL audio_more(void *userdata, SDL_AudioStream *stream,
   }
   mix = g_mix_scratch;
   mix_frames(mix, frames, g_primary_rate);
+  x2::diagnostics::last_seconds().sound(
+      {mix, static_cast<std::size_t>(frames) * 2u}, g_primary_rate);
   SDL_PutAudioStreamData(stream, mix, frames * 2 * (int)sizeof(float));
   g_mix_callbacks++;
   g_mix_frames += (unsigned long)frames;

@@ -88,7 +88,7 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 - **The game updates itself** on a computer: the main menu says when a new version is out, and
   Options > Updates shows what is new and installs it. The automatic look can be turned off.
 - **Bug reports from inside the game**: press **F8**, write what went wrong, and a folder with the
-  picture, the log and your save is made for you to send.
+  picture, the last 15 seconds, the log and your save is made for you to send. The recording can be left out.
 
 ## Playing with others
 

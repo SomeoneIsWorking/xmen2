@@ -2359,14 +2359,15 @@ The report is a `bug-report/1` folder (Lucent `lucent/bug_report.h`) under
 A report carries:
 
 - the screenshot;
-- this run's log;
+- on a computer, the last 15 seconds as `recording.avi`, unless left out in the form (plan 0282);
+- this run's log, without the user's name and home folder;
 - the newest save and `x2native.conf`;
 - the facts: the last map scene the game opened, the `/party` JSON, frames
   presented and guest seconds;
 - a reproduction command that continues from that save with those settings.
 
-`/bugreport` reports the state, and `summary=`/`description=`, `save=1` and
-`cancel=1` drive the form without a keyboard.
+`/bugreport` reports the state, and `summary=`/`description=`, `save=1`,
+`cancel=1` and `close=1` (the page after a save) drive the form without a keyboard.
 
 Evidence: `tools/live_case.py bug-report`, 11/11 on 2026-12-15, in a level
 from the user's autosave:

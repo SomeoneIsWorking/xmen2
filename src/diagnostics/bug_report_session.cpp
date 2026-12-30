@@ -12,13 +12,17 @@
 #include "../native/x2_log.h"
 #include "../save/save_directory.h"
 #include "../ui/rmlui_ui.h"
+#include "last_seconds.hpp"
 #include "run_log.hpp"
 
 #include <SDL3/SDL.h>
 #include <bug_report/form.h>
+#include <lucent/privacy.h>
 
 #include <chrono>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -63,6 +67,27 @@ bool attach_copy(Draft &draft, const std::filesystem::path &source,
     return false;
   }
   return true;
+}
+
+/* A text file on its way out, without who uses this computer. */
+void attach_text(Draft &draft, const std::filesystem::path &source,
+                 std::string_view name, AttachmentRole role,
+                 std::string_view label) {
+  std::ifstream read(source, std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(read)),
+                         std::istreambuf_iterator<char>());
+  std::string error;
+  const std::optional<std::filesystem::path> target =
+      draft.path_for(name, error);
+  if (read && target) {
+    std::ofstream write(*target, std::ios::binary);
+    write << lucent::privacy::anonymise(text);
+    if (write.flush() && draft.attach(name, role, label, error)) {
+      return;
+    }
+  }
+  x2_log_error("bug report: %s does not go along: %s\n",
+               std::string(name).c_str(), error.c_str());
 }
 
 /* The save the game wrote last: what a replay continues from. */
@@ -110,6 +135,11 @@ void BugReportSession::post_cancel() {
   posted_cancel_ = true;
 }
 
+void BugReportSession::post_close() {
+  std::lock_guard<std::mutex> held(lock_);
+  posted_close_ = true;
+}
+
 BugReportSession::Status BugReportSession::status() {
   std::lock_guard<std::mutex> held(lock_);
   Status status;
@@ -123,6 +153,9 @@ BugReportSession::Status BugReportSession::status() {
     break;
   case State::Open:
     status.state = "open";
+    break;
+  case State::Saved:
+    status.state = "saved";
     break;
   }
   status.last_saved = last_saved_;
@@ -144,6 +177,7 @@ void BugReportSession::finish(std::string outcome, std::string saved) {
   posted_text_.reset();
   posted_save_ = false;
   posted_cancel_ = false;
+  posted_close_ = false;
 }
 
 void BugReportSession::at_message_pump(SDL_Window *window) {
@@ -238,10 +272,10 @@ void BugReportSession::attach_run(Draft &draft) {
 
   const std::string &log = RunLog::log_path();
   if (!log.empty())
-    attach_copy(draft, log, "run.log", AttachmentRole::Context,
+    attach_text(draft, log, "run.log", AttachmentRole::Context,
                 "this run's log up to the report");
   if (const char *settings = x2::config::settings_store_path())
-    attach_copy(draft, settings, kSettingsFile, AttachmentRole::Reproduction,
+    attach_text(draft, settings, kSettingsFile, AttachmentRole::Reproduction,
                 "the port's settings in this run");
   const char *recording = x2::input::input_record_path();
   if (recording && *recording) {
@@ -281,16 +315,60 @@ void BugReportSession::attach_run(Draft &draft) {
   });
 }
 
+void BugReportSession::pass_posts(bug_report::Form &form) {
+  std::optional<lucent::bug_report::PlayerText> text;
+  bool save = false, cancel = false, close = false;
+  {
+    std::lock_guard<std::mutex> held(lock_);
+    text.swap(posted_text_);
+    std::swap(save, posted_save_);
+    std::swap(cancel, posted_cancel_);
+    std::swap(close, posted_close_);
+  }
+  if (text)
+    form.fill(*text);
+  if (save)
+    form.requestSave();
+  if (cancel)
+    form.requestCancel();
+  if (close)
+    form.requestClose();
+}
+
+void BugReportSession::save(bug_report::Form &form, Draft &draft) {
+  std::string error;
+  if (!form.attachRecording(draft, LastSeconds::kRate, error)) {
+    x2_log_error("bug report: the recording does not go along: %s\n",
+                 error.c_str());
+    form.includeRecording(false);
+  }
+  const std::optional<std::filesystem::path> folder =
+      draft.commit(form.text(), error);
+  if (!folder) {
+    x2_log_error("bug report: save refused: %s\n", error.c_str());
+    form.rejectSave(error);
+    return;
+  }
+  x2_log_info("bug report: saved %s\n", folder->string().c_str());
+  form.showSaved(*folder);
+  std::lock_guard<std::mutex> held(lock_);
+  state_ = State::Saved;
+  last_saved_ = folder->string();
+  last_outcome_ = "saved";
+}
+
 void BugReportSession::hold(SDL_Window *window, Draft &draft) {
+  using Outcome = bug_report::Form::Outcome;
   x2_log_info("bug report: the game is held while the form is open (%s)\n",
               draft.directory().string().c_str());
   guest_clock_freeze();
-  x2::ui::ui_bug_report_show(draft);
+  const lucent::clip::Clip recording = last_seconds().clip();
+  x2::ui::ui_bug_report_show(draft, recording);
   bool quit = false;
   int frames_without_form = 0;
   std::string outcome;
-  std::string saved;
-  for (;;) {
+  Uint64 shown = SDL_GetTicksNS();
+  while (outcome.empty()) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       if (event.type == SDL_EVENT_QUIT ||
@@ -300,56 +378,46 @@ void BugReportSession::hold(SDL_Window *window, Draft &draft) {
       }
       x2::ui::ui_bug_report_event(event);
     }
-    bug_report::Form *form = x2::ui::ui_bug_report_form();
-    if (form) {
-      std::optional<lucent::bug_report::PlayerText> text;
-      bool save = false, cancel = false;
-      {
-        std::lock_guard<std::mutex> held(lock_);
-        text.swap(posted_text_);
-        std::swap(save, posted_save_);
-        std::swap(cancel, posted_cancel_);
-      }
-      if (text)
-        form->fill(*text);
-      if (save)
-        form->requestSave();
-      if (cancel || quit)
+    const Uint64 now = SDL_GetTicksNS();
+    if (bug_report::Form *form = x2::ui::ui_bug_report_form()) {
+      form->advance(static_cast<double>(now - shown) * 1e-9);
+      pass_posts(*form);
+      if (quit && form->outcome() == Outcome::ShowingSaved)
+        form->requestClose();
+      else if (quit)
         form->requestCancel();
-      const bug_report::Form::Outcome now = form->outcome();
-      if (now == bug_report::Form::Outcome::Cancelled) {
+      switch (form->outcome()) {
+      case Outcome::Editing:
+      case Outcome::ShowingSaved:
+        break;
+      case Outcome::SaveRequested:
+        save(*form, draft);
+        break;
+      case Outcome::Cancelled:
         draft.discard();
         outcome = "cancelled";
         break;
-      }
-      if (now == bug_report::Form::Outcome::SaveRequested) {
-        std::string error;
-        if (const std::optional<std::filesystem::path> folder =
-                draft.commit(form->text(), error)) {
-          saved = folder->string();
-          outcome = "saved";
-          x2_log_info("bug report: saved %s\n", saved.c_str());
-          break;
-        }
-        x2_log_error("bug report: save refused: %s\n", error.c_str());
-        form->rejectSave(error);
+      case Outcome::Closed:
+        outcome = "saved";
+        break;
       }
     } else if (++frames_without_form > kFormLoadFrames) {
       x2_log_error("bug report: the form never appeared; the report is "
                    "discarded\n");
       draft.discard();
       outcome = "failed: the form never appeared";
-      break;
     }
+    shown = now;
     /* The last scene again, with the form over it. */
     (void)gpu_frame_repeat();
     SDL_Delay(16);
   }
   x2::ui::ui_bug_report_close();
+  last_seconds().clear();
   if (window)
     SDL_StopTextInput(window);
   guest_clock_thaw();
-  finish(outcome, saved);
+  finish(outcome, "");
   if (quit) {
     SDL_Event again{};
     again.type = SDL_EVENT_QUIT;

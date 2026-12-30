@@ -1,7 +1,7 @@
 ---
 id: 282
 title: A bug report carries a recording of the last seconds
-status: planned
+status: in-progress
 created: 2026-12-29
 ---
 
@@ -19,3 +19,22 @@ Wanted by the user for all ports (relayed 2026-12-29), for a release after 0.5.2
 6. Shared parts since 2026-12-30: Lucent 5083d63 has `lucent/privacy.h`, whose `anonymise(text)` every log goes through
    that leaves the machine; bug-report 4f3bc3a names on the form what goes along, and `showSaved(folder)` is called
    after Save. This port's Windows build is the first look at the cleaning on Windows paths.
+
+## Built, 2026-12-30
+
+- `src/gpu/gpu_clip.cpp` takes the scene at 480x270 fifteen times a second in a command buffer of its own and collects it
+  in a later frame, so no frame waits; `src/diagnostics/last_seconds.cpp` keeps it with the mixed sound through Lucent's
+  recorder. Computers only: a report is asked for with a key, which a phone does not have.
+- The form plays the recording, can leave it out, and after Save says where the report lies, with a button that opens the
+  folder. The log and the settings go through `lucent::privacy::anonymise`.
+- The form shows its screenshot again. Since the port's UI files were built in (issue 224) it could not read the picture,
+  though the report had it.
+- Seen in the hidden game, with a silent sound driver: 15 seconds, 225 pictures and sound, 5 MB; no user name in the log,
+  the settings or the report.
+- Cost here: 0.5% of the frame thread's samples, and 25 ms a second on the recorder's own thread.
+
+## Left
+
+- The cleaning on Windows paths, on a real Windows computer.
+- "Open the folder" was not pressed: the run was hidden, and it opens a window of the system.
+- What the recording costs on the Ally.

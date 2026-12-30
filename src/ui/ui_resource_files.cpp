@@ -6,7 +6,12 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace x2::ui {
 namespace {
@@ -14,25 +19,43 @@ namespace {
 struct OpenResource {
   UiResource resource;
   size_t at;
+  std::vector<char> from_disk; /* what `resource` points at, if not built in */
 };
 
 OpenResource *resource_of(Rml::FileHandle file) {
   return reinterpret_cast<OpenResource *>(file);
 }
 
+Rml::FileHandle handle_of(std::unique_ptr<OpenResource> open) {
+  return reinterpret_cast<Rml::FileHandle>(open.release());
+}
+
 } // namespace
 
+void UiResourceFiles::set_report(std::filesystem::path folder) {
+  report_ = std::move(folder);
+}
+
 Rml::FileHandle UiResourceFiles::Open(const Rml::String &path) {
-  const size_t slash = path.rfind('/');
-  const UiResource found = find_ui_resource(
-      slash == Rml::String::npos ? path : path.substr(slash + 1));
+  const size_t slash = path.find_last_of("/\\");
+  const Rml::String name =
+      slash == Rml::String::npos ? path : path.substr(slash + 1);
+  std::error_code none;
+  if (!report_.empty() &&
+      std::filesystem::is_regular_file(report_ / name, none)) {
+    std::ifstream file(report_ / name, std::ios::binary);
+    auto open = std::make_unique<OpenResource>();
+    open->from_disk.assign(std::istreambuf_iterator<char>(file), {});
+    open->resource = {open->from_disk.data(), open->from_disk.size()};
+    return handle_of(std::move(open));
+  }
+  const UiResource found = find_ui_resource(name);
   if (!found.data) {
     x2_log_error("RMLUI: a document asked for %s, which is not built in.\n",
                  path.c_str());
     return 0;
   }
-  return reinterpret_cast<Rml::FileHandle>(
-      std::make_unique<OpenResource>(OpenResource{found, 0}).release());
+  return handle_of(std::make_unique<OpenResource>(OpenResource{found, 0, {}}));
 }
 
 void UiResourceFiles::Close(Rml::FileHandle file) {
