@@ -22,6 +22,8 @@
 #ifndef GPU_UPLOAD_BATCH_H
 #define GPU_UPLOAD_BATCH_H
 
+#include "gpu_staging_ring.h"
+
 struct SDL_GPUCopyPass;
 struct SDL_GPUDevice;
 
@@ -33,6 +35,14 @@ struct SDL_GPUCopyPass *gpu_upload_batch_pass(struct SDL_GPUDevice *device);
 /* End and submit the open batch, if there is one. Call before submitting any
    command buffer whose commands read what the batch wrote. */
 void gpu_upload_batch_flush(struct SDL_GPUDevice *device);
+
+/* Where an upload's bytes landed, for a copy recorded in the pass. When the
+   ring is full the open batch is submitted first: uploads arrive between
+   frames too, and those of a level that loads while no frame can be shown are
+   more than the ring holds. */
+x2::gpu::GpuStagingWrite gpu_upload_batch_stage(struct SDL_GPUDevice *device,
+                                                const void *data,
+                                                uint32_t bytes);
 
 /* Copy command buffers submitted. Against gpu_draw's upload count this says
    whether batching is happening: a ratio near one upload per command buffer

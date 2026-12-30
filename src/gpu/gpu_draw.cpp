@@ -249,7 +249,7 @@ static int upload_bytes(Res *r, uint32_t offset, const void *data,
     r->buf = r->index.buffer;
     base = r->index.region.offset;
   }
-  staged = x2::gpu::gpu_staging_write(g_gpu, data, bytes);
+  staged = gpu_upload_batch_stage(g_gpu, data, bytes);
   if (!staged.buffer)
     return 0;
   t1 = x2::gpu::gpu_host_timer_ns();
@@ -456,7 +456,7 @@ int gpu_texture_upload_region(GpuTexture t, uint32_t face, uint32_t level,
   }
   t0 = x2::gpu::gpu_host_timer_ns();
 
-  staged = x2::gpu::gpu_staging_write(g_gpu, upload_data, upload_bytes);
+  staged = gpu_upload_batch_stage(g_gpu, upload_data, upload_bytes);
   free(expanded);
   if (!staged.buffer)
     return 0;

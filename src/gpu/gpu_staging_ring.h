@@ -53,6 +53,10 @@ struct GpuStagingWrite {
 GpuStagingWrite gpu_staging_write(struct SDL_GPUDevice *device,
                                   const void *data, uint32_t bytes);
 
+/* Whether a write of `bytes` still finds a page. Without it the copies
+   recorded so far have to be submitted first. */
+int gpu_staging_has_room(uint32_t bytes);
+
 /*
  * The frame's copies have been submitted: every page's bytes are referenced
  * now, so the next write to a page must cycle it.

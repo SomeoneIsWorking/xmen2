@@ -28,3 +28,7 @@ So the bytes are right when the port hands them over, and what is left is the pl
 own driver will not do; that is a guess. The log names the card and driver since this day, so a bug report tells. Next:
 which card and driver it is (asked for in the answer on issue 22), then a run on such a card.
 Iceman's and Rogue's textures (issue 270) were also reported from Windows and may be the same.
+
+The player answered on 2026-12-30: still wrong in the newest version. Their logs end on 28 December, before the card was
+named in them, but show uploads being lost while a level loads in a minimised window (issue 0298), which leaves a face
+with other data in part. To ask once a version with that fix is out: whether the icon is right in it, and the card.

@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 
 int gpu_upload_reuse_selftest(void) {
   enum { kBuffers = 8, kUploadsEach = 8 };
@@ -78,6 +79,34 @@ int gpu_upload_reuse_selftest(void) {
               "shared one staging page.\n",
               uploads_after - uploads_before);
   return 0;
+}
+
+/* A level loads its pictures while no frame can be shown, as in a minimised
+   window: nothing submits the batch for far more bytes than the ring holds,
+   and none of them may be lost. The last one is larger than a page. */
+int gpu_upload_without_frames_selftest(void) {
+  constexpr unsigned kPiece = 3u * 1024u * 1024u;
+  constexpr unsigned kLarge = 6u * 1024u * 1024u;
+  constexpr int kPieces = 24;
+  int placed = 0;
+  int i;
+
+  if (!gpu_device_create()) {
+    x2_log_info("gpu upload without frames: FAILED -- no GPU device.\n");
+    return 1;
+  }
+  const std::vector<unsigned char> data(kLarge, 0x5a);
+  const GpuBuffer buffer = gpu_buffer_create(GPU_BUF_VERTEX, kLarge);
+  for (i = 0; buffer && i < kPieces; i++)
+    placed += gpu_buffer_upload(buffer, 0, data.data(), kPiece);
+  if (buffer)
+    placed += gpu_buffer_upload(buffer, 0, data.data(), kLarge);
+  gpu_upload_batch_flush(g_gpu);
+  gpu_buffer_destroy(buffer);
+  gpu_device_destroy();
+  x2_log_info("gpu upload without frames: %s -- %d of %d upload(s) placed.\n",
+              placed == kPieces + 1 ? "PASSED" : "FAILED", placed, kPieces + 1);
+  return placed == kPieces + 1 ? 0 : 1;
 }
 
 /*

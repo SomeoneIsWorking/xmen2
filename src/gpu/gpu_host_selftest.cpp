@@ -5,6 +5,10 @@
 
 #include <stddef.h>
 
+#ifdef X2_WITH_SDL
+#include <SDL3/SDL.h>
+#endif
+
 /*
  * EVERY check runs, and the battery says so with a denominator.
  *
@@ -32,6 +36,7 @@ static const GpuSelftestEntry kBattery[] = {
     {"present", gpu_present_selftest},
     {"device", gpu_device_selftest},
     {"upload reuse", gpu_upload_reuse_selftest},
+    {"uploads without frames", gpu_upload_without_frames_selftest},
     {"upload order", gpu_upload_order_selftest},
     {"index upload order", gpu_index_upload_order_selftest},
     {"frame init", gpu_frame_init_selftest},
@@ -63,6 +68,11 @@ int gpu_host_selftest(void) {
   int first_failure = 0;
   size_t i;
 
+#ifdef X2_WITH_SDL
+  /* SDL turns the end signal into an event nobody reads here, so a check that
+     hangs, as on a desktop that never shows its window, could not be ended. */
+  SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+#endif
   for (i = 0; i < total; i++) {
     const int result = kBattery[i].run();
     if (result == 0) {

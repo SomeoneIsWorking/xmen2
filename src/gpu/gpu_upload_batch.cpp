@@ -2,7 +2,6 @@
 #include "gpu_upload_batch.h"
 
 #include "../native/x2_log.h"
-#include "gpu_staging_ring.h"
 
 #include <SDL3/SDL.h>
 
@@ -52,6 +51,14 @@ void gpu_upload_batch_flush(SDL_GPUDevice *device) {
      cycled before they are written again rather than overwritten under a
      copy that has not run yet. */
   x2::gpu::gpu_staging_ring_submitted();
+}
+
+x2::gpu::GpuStagingWrite gpu_upload_batch_stage(SDL_GPUDevice *device,
+                                                const void *data,
+                                                uint32_t bytes) {
+  if (!x2::gpu::gpu_staging_has_room(bytes))
+    gpu_upload_batch_flush(device);
+  return x2::gpu::gpu_staging_write(device, data, bytes);
 }
 
 unsigned long gpu_upload_batch_submits(void) { return g_batches; }

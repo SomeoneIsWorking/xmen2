@@ -15,8 +15,9 @@ namespace x2::gpu {
  * that a run holding a few of them costs nothing worth counting.
  */
 enum { kPageBytes = 4u * 1024u * 1024u };
-/* More pages than a driver can have frames in flight, so the ring never has
-   to wait for one; past that a page is a bug, not a workload. */
+/* Past this many the batch is submitted and its pages are used again
+   (gpu_upload_batch_stage), so a level that loads while no frame is shown, as
+   in a minimised window, needs no more memory than this. */
 enum { kMaxPages = 8 };
 /* See the header: the strictest offset alignment a buffer or image copy on
    any supported device asks for. */
@@ -65,11 +66,9 @@ static int create_page(SDL_GPUDevice *device, int index, uint32_t capacity) {
   return 1;
 }
 
-/* The page this write belongs in, or -1. A write that does not fit in what
-   is left of the current page moves to the next one; one larger than a whole
-   page gets a page sized to it. */
-static int page_for(SDL_GPUDevice *device, uint32_t bytes, uint32_t alignment,
-                    uint32_t *offset) {
+/* Room for a write in the pages there are: its page and offset, or -1. */
+static int page_with_room(uint32_t bytes, uint32_t alignment,
+                          uint32_t *offset) {
   int index;
 
   for (index = 0; index < g_page_count; index++) {
@@ -82,12 +81,50 @@ static int page_for(SDL_GPUDevice *device, uint32_t bytes, uint32_t alignment,
     const uint32_t start =
         g_pages[at].referenced ? 0u : aligned_up(g_pages[at].used, alignment);
     if (g_pages[at].buffer && start + bytes <= g_pages[at].capacity) {
-      g_current = at;
       *offset = start;
       return at;
     }
   }
+  return -1;
+}
+
+int gpu_staging_has_room(uint32_t bytes) {
+  uint32_t offset;
+  return g_page_count < kMaxPages ||
+         page_with_room(bytes, kCopyAlignment, &offset) >= 0;
+}
+
+/* A submitted page made as large as a write that fits in none. */
+static int grown_page(SDL_GPUDevice *device, uint32_t bytes) {
+  int index;
+
+  for (index = 0; index < g_page_count; index++) {
+    if (g_pages[index].referenced) {
+      SDL_ReleaseGPUTransferBuffer(device, g_pages[index].buffer);
+      return create_page(device, index, bytes) ? index : -1;
+    }
+  }
+  return -1;
+}
+
+/* The page this write belongs in, or -1. A write that does not fit in what
+   is left of the current page moves to the next one; one larger than a whole
+   page gets a page sized to it. */
+static int page_for(SDL_GPUDevice *device, uint32_t bytes, uint32_t alignment,
+                    uint32_t *offset) {
+  int index = page_with_room(bytes, alignment, offset);
+
+  if (index >= 0) {
+    g_current = index;
+    return index;
+  }
   if (g_page_count >= kMaxPages) {
+    index = grown_page(device, bytes);
+    if (index >= 0) {
+      g_current = index;
+      *offset = 0;
+      return index;
+    }
     x2_log_error("gpu: this frame's uploads exceeded %d staging page(s) of "
                  "%u byte(s); %u more byte(s) could not be placed.\n",
                  kMaxPages, (unsigned)kPageBytes, bytes);

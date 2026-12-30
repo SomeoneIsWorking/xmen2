@@ -32,6 +32,7 @@ int gpu_tfactor_selftest(void);
 int gpu_bc1_texture_selftest(void);
 int gpu_multistage_selftest(void);
 int gpu_upload_reuse_selftest(void);
+int gpu_upload_without_frames_selftest(void);
 int gpu_upload_order_selftest(void);
 int gpu_index_upload_order_selftest(void);
 int gpu_shadow_selftest(void);
