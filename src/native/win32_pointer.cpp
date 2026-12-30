@@ -247,7 +247,12 @@ void win32_pointer_touch_client(const input::TouchPointer *pointer,
     *client_y = (int32_t)pointer->y;
     return;
   }
-  map_point(pointer->x, pointer->y, client_x, client_y, &screen_x, &screen_y);
+  /* A contact is in pixels and the mouse in window units, fewer on a screen
+     with display scaling. */
+  const float density = SDL_GetWindowPixelDensity(g_window);
+  const float unit = density > 0.0f ? density : 1.0f;
+  map_point(pointer->x / unit, pointer->y / unit, client_x, client_y, &screen_x,
+            &screen_y);
 }
 
 } // namespace x2::native
