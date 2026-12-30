@@ -45,6 +45,10 @@ struct AutoMapView {
   bool disc;     /* the round minimap, faded out at its rim */
 };
 
+/* The reach that fills a screen this large, in scene units, at any turn of the
+   map about its middle. */
+int32_t automap_screen_reach(float width, float height, float scale);
+
 /* The cells [first, last) of one axis within the hero's reach. */
 struct AutoMapCells {
   int32_t first, last;

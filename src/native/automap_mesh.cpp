@@ -58,6 +58,12 @@ bool automap_unseen(const AutoMapFog &fog, int32_t x, int32_t y) {
   return FogPlace(fog, x, y).unseen(0, 0);
 }
 
+int32_t automap_screen_reach(float width, float height, float scale) {
+  const float corner = std::hypot(width, height) * 0.5f;
+  /* The last cell of a reach is left out (automap_cells). */
+  return (int32_t)std::ceil(corner / (scale * kAutoMapCellUnits)) + 1;
+}
+
 AutoMapCells automap_cells(float hero, int16_t origin, int32_t reach) {
   const int32_t cell = truncated((x87_real)hero * kAutoMapPerUnit - origin);
   AutoMapCells cells{cell - reach, cell + reach};

@@ -17,6 +17,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_memory.h"
+#include "touch_menu_source.hpp"
 #include "x2_log.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -184,7 +185,19 @@ bool build_native(CPU *C) {
   return true;
 }
 
+/* The game draws ten cells about the middle on the full-screen map, whatever
+   the screen; a wide one shows more. */
+void fill_screen() {
+  const auto scale = (float)RDF32(exe::g_AutoMapScale);
+  const auto plane = live_scene_plane();
+  if (RD32(exe::g_AutoMapMode) != kDiscMode && scale > 0.0f && plane) {
+    WR32(exe::g_AutoMapCells, (uint32_t)automap_screen_reach(
+                                  plane->width(), plane->height(), scale));
+  }
+}
+
 void override_build(CPU *C) {
+  fill_screen();
   if (!build_native(C)) {
     x86_guest_body(C, kModule, exe::AutoMapMesh_Build);
   }

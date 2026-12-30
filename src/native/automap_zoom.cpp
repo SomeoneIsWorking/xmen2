@@ -7,14 +7,13 @@
 #include "xmen2_symbols.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 namespace x2::native {
 namespace {
 
 namespace exe = x2::symbols::xmen2;
 
-/* Farther, the map's cells in reach grow with the square of it. */
+/* Farther, the map's vertices grow with the square of it. */
 constexpr float kFarthest = 0.5F;
 constexpr float kNearest = 3.0F;
 
@@ -22,7 +21,6 @@ constexpr float kNearest = 3.0F;
 
 void AutomapZoom::opened() {
   scale_ = automap_scale();
-  cells_ = RD32(exe::g_AutoMapCells);
   zoom_ = 1.0F;
 }
 
@@ -44,10 +42,6 @@ void AutomapZoom::by(std::uint32_t menu, float times,
                                   scale_ * zoom_, scale_ * next));
   zoom_ = next;
   WRF32(exe::g_AutoMapScale, scale_ * zoom_);
-  /* The game draws the cells this near the middle. */
-  WR32(exe::g_AutoMapCells,
-       static_cast<std::uint32_t>(
-           std::ceil(static_cast<float>(cells_) / std::min(zoom_, 1.0F))));
 }
 
 } // namespace x2::native

@@ -59,6 +59,16 @@ static void test_cells() {
   expect("clamped high", high.last, 40);
 }
 
+/* The game's scale at half size on a 21:9 screen: its corner is 487 units off,
+   23.2 cells of 21, and the cell the hero stands in may lose nearly one. */
+static void test_reach_fills_a_wide_screen() {
+  const int32_t reach = automap_screen_reach(896.0f, 384.0f, 0.0875f);
+  const AutoMapCells cells = automap_cells(30.0f * 240.0f - 1.0f, 0, reach);
+  expect("to the lower corner", cells.first <= 29 - 24, true);
+  const AutoMapCells low = automap_cells(240.0f - 1.0f, 0, reach);
+  expect("to the upper corner", low.last >= 1 + 24, true);
+}
+
 static void test_strips() {
   const AutoMapVertex vertices[] = {{1000, 2000, 0x80112233u},
                                     {1240, 2000, 0x80112233u},
@@ -116,6 +126,7 @@ static void test_colours() {
 int main() {
   test_fog();
   test_cells();
+  test_reach_fills_a_wide_screen();
   test_strips();
   test_colours();
   if (failures == 0) {

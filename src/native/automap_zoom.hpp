@@ -22,7 +22,6 @@ public:
 
 private:
   float scale_ = 0.0F;
-  std::uint32_t cells_ = 0;
   float zoom_ = 1.0F;
 };
 
