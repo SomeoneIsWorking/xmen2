@@ -4,6 +4,7 @@
 #include "hero_entries.hpp"
 #include "mod_manifest.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -25,6 +26,16 @@ struct Mod {
   bool on = true;
   /* The friend it was taken from; empty for one the player added. */
   std::string from;
+  /* The file name of the archive beside it that it was unpacked from. */
+  std::string archive{};
+};
+
+/* An archive that lies in the folder. */
+struct Archive {
+  std::string file;
+  std::uintmax_t size = 0;
+  std::filesystem::file_time_type written{};
+  bool operator==(const Archive &) const = default;
 };
 
 /* What the mods that are on give the game, read once per run. */
@@ -57,6 +68,14 @@ public:
   /* At the start of a run: finishes removals and takes in the archives put
      into the folder by hand. */
   void prepare();
+  std::vector<Archive> archives() const;
+  /* The name of the mod an archive in the folder is unpacked as: its own
+     without the ending, by which openSU finds the folder again. */
+  std::string name_of(const Archive &archive) const;
+  bool unpacked(const Archive &archive) const;
+  /* Unpacks an archive that lies in the folder; as `add`, but a mod that is
+     off stays off. */
+  std::optional<std::string> unpack(const Archive &archive, std::string &why);
   /* A later mod in the list wins a file two of them have. */
   LoadedMods load() const;
   /* These mods, on or off, in this order. */
@@ -74,6 +93,10 @@ public:
                                   std::string &why);
 
 private:
+  std::optional<std::string> add_as(const std::filesystem::path &source,
+                                    std::optional<std::string> name,
+                                    std::string &why);
+
   std::filesystem::path root_;
 };
 

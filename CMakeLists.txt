@@ -2889,11 +2889,11 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT EMSCRIPTEN)
     set(X2_OPENSU_SDK "${CMAKE_BINARY_DIR}/opensu-port-sdk")
     set(X2_OPENSU_SDK_URL
-        "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/0ad5aab5a96af0d8c559759d6d7d5c47971f8512/sdk/port")
+        "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/96d5c63e04dcfb1ccc25c9f64a9c677cf341f311/sdk/port")
     file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.hpp" "${X2_OPENSU_SDK}/port.hpp"
-         EXPECTED_HASH SHA256=0d2bc89c23ecf86ff79141d30a1c8c34271317f5102edbcb365988815b081cde)
+         EXPECTED_HASH SHA256=dce553c2f5e1fd9c3d16bd04d083884b3dde5c9724de979cb4a68d9004b3bd60)
     file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.cpp" "${X2_OPENSU_SDK}/port.cpp"
-         EXPECTED_HASH SHA256=03b61377fcd9a665e1777b73f34050fdfb22deb13ae2fd0465b68aa2e87fc958)
+         EXPECTED_HASH SHA256=b37afc5616c814f9275efc8c8d3b148ab1744d45bdb9fe6804a57c9388abb7ec)
     file(DOWNLOAD "https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp"
          "${X2_OPENSU_SDK}/nlohmann/json.hpp"
          EXPECTED_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63)

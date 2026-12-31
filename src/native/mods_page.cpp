@@ -2,6 +2,7 @@
 
 #include "gpu_device.h"
 #include "mod_library.hpp"
+#include "mod_manifest.hpp"
 #include "mod_session.hpp"
 #include "port_option_catalog.hpp"
 #include "win_path.h"
@@ -11,10 +12,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <system_error>
@@ -25,6 +29,7 @@
 namespace x2::native {
 namespace {
 
+using x2::mods::Archive;
 using x2::mods::Mod;
 using x2::mods::ModLibrary;
 
@@ -72,7 +77,8 @@ public:
     const std::vector<Mod> &mods = listed();
     return index < mods.size()
                ? std::optional(
-                     ModRow{mods[index].name, mods[index].from, mods[index].on})
+                     ModRow{x2::mods::mod_folder_name(mods[index].name),
+                            mods[index].from, mods[index].on})
                : std::nullopt;
   }
 
@@ -109,7 +115,11 @@ public:
   }
 
   void step(std::size_t index) {
-    const auto mod = row(index);
+    const auto mod = [&]() -> std::optional<Mod> {
+      const std::lock_guard<std::mutex> hold(lock_);
+      const std::vector<Mod> &mods = listed();
+      return index < mods.size() ? std::optional(mods[index]) : std::nullopt;
+    }();
     if (busy_ || !mod) {
       return;
     }
@@ -135,7 +145,83 @@ public:
   void refresh() {
     const std::lock_guard<std::mutex> hold(lock_);
     mods_.reset();
+    ++changes_;
   }
+
+  std::vector<ModInFolder> in_folder() {
+    /* The session takes in what lay there at the start. */
+    x2::mods::mods_in_play();
+    std::vector<Archive> now = library_.archives();
+    bool gone = false;
+    {
+      const std::lock_guard<std::mutex> hold(lock_);
+      for (const Archive &had : seen_) {
+        if (std::ranges::find(now, had.file, &Archive::file) == now.end()) {
+          /* The game may still open its files, so the folder goes at the next
+             start. */
+          library_.remove(library_.name_of(had));
+          refused_.erase(had.file);
+          gone = true;
+        }
+      }
+      for (const Archive &one : now) {
+        const auto had = std::ranges::find(seen_, one.file, &Archive::file);
+        if (had == seen_.end() ? !library_.unpacked(one) || looked_
+                               : *had != one) {
+          refused_.erase(one.file);
+          std::erase_if(waiting_, [&](const Archive &other) {
+            return other.file == one.file;
+          });
+          waiting_.push_back(one);
+        }
+      }
+      looked_ = true;
+      seen_ = std::move(now);
+    }
+    if (gone) {
+      changed("");
+    }
+    const std::lock_guard<std::mutex> hold(lock_);
+    mods_.reset();
+    std::vector<ModInFolder> all;
+    for (const Mod &mod : listed()) {
+      all.push_back({mod.archive.empty() ? mod.name : mod.archive, mod.on, {}});
+    }
+    const auto listed_as = [&](const std::string &file) {
+      return std::ranges::find(all, file, &ModInFolder::id);
+    };
+    for (const Archive &one : waiting_) {
+      if (listed_as(one.file) == all.end()) {
+        all.push_back({one.file, true, {}});
+      }
+    }
+    for (const auto &[file, why] : refused_) {
+      if (const auto at = listed_as(file); at != all.end()) {
+        at->problem = why;
+      } else {
+        all.push_back({file, false, why});
+      }
+    }
+    return all;
+  }
+
+  bool turn(const std::string &id, bool on) {
+    const auto mods = library_.list();
+    const auto mod = std::ranges::find_if(mods, [&](const Mod &one) {
+      return (one.archive.empty() ? one.name : one.archive) == id;
+    });
+    if (mod == mods.end()) {
+      return false;
+    }
+    if (mod->on != on) {
+      changed(library_.set_on(mod->name, on)
+                  ? ""
+                  : "The folder for mods cannot be written.");
+    }
+    return true;
+  }
+
+  unsigned changes() const { return changes_; }
 
   void answered(std::filesystem::path source) {
     const std::lock_guard<std::mutex> hold(lock_);
@@ -163,11 +249,14 @@ public:
     if (!busy_) {
       if (const auto chosen = take_answer()) {
         add(*chosen);
+      } else if (const auto archive = next_waiting()) {
+        unpack(*archive);
       }
     }
     if (busy_ && done_) {
       worker_.join();
       busy_ = false;
+      unpacked();
       changed(added_ ? *added_ +
                            " is added. It is in the next game that is started "
                            "or loaded."
@@ -188,11 +277,7 @@ private:
   }
 
   void add(const std::filesystem::path &source) {
-    say("Adding the mod...");
-    busy_ = true;
-    done_ = false;
-    worker_ = std::thread([this, source] {
-      why_.clear();
+    work([this, source] {
       const std::string address = source.string();
       if (address.starts_with("content:")) {
         const auto copy = library_.root() / ".picked";
@@ -207,8 +292,43 @@ private:
       } else {
         added_ = library_.add(source, why_);
       }
+    });
+  }
+
+  void unpack(const Archive &archive) {
+    unpacking_ = archive.file;
+    work([this, archive] { added_ = library_.unpack(archive, why_); });
+  }
+
+  void work(std::function<void()> job) {
+    say("Adding the mod...");
+    busy_ = true;
+    done_ = false;
+    worker_ = std::thread([this, job = std::move(job)] {
+      why_.clear();
+      job();
       done_ = true;
     });
+  }
+
+  /* It waits until it is unpacked, so that openSU is not told it is gone. */
+  std::optional<Archive> next_waiting() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return waiting_.empty() ? std::nullopt : std::optional(waiting_.front());
+  }
+
+  void unpacked() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    if (unpacking_.empty()) {
+      return;
+    }
+    std::erase_if(waiting_, [this](const Archive &one) {
+      return one.file == unpacking_;
+    });
+    if (!added_) {
+      refused_[unpacking_] = why_;
+    }
+    unpacking_.clear();
   }
 
   std::optional<std::filesystem::path> take_answer() {
@@ -224,6 +344,7 @@ private:
     const std::lock_guard<std::mutex> hold(lock_);
     news_ = std::move(text);
     mods_.reset();
+    ++changes_;
     x2::mods::mods_changed();
   }
   /* With the lock held. */
@@ -238,10 +359,19 @@ private:
   std::mutex lock_;
   std::optional<std::vector<Mod>> mods_;
   std::string news_;
+  /* The archives in the folder when openSU last asked, those still to be
+     unpacked, and why one could not be. */
+  bool looked_ = false;
+  std::vector<Archive> seen_;
+  std::vector<Archive> waiting_;
+  std::map<std::string, std::string> refused_;
+  std::atomic<unsigned> changes_{0u};
   std::optional<std::filesystem::path> answer_;
   std::unique_ptr<setup_ui::SystemDialog> dialog_;
   std::thread worker_;
   bool busy_ = false;
+  /* The file name of the archive the worker unpacks, if it does. */
+  std::string unpacking_;
   std::atomic<bool> done_{false};
   /* The worker's, until it is done. */
   std::optional<std::string> added_;
@@ -276,6 +406,12 @@ void mods_page_step(std::size_t index) { page().step(index); }
 void mods_page_add(const std::string &path) { page().answered(path); }
 
 void mods_page_refresh() { page().refresh(); }
+
+std::vector<ModInFolder> mods_in_folder() { return page().in_folder(); }
+
+bool mods_turn(const std::string &id, bool on) { return page().turn(id, on); }
+
+unsigned mods_page_changes() { return page().changes(); }
 
 void mods_page_service() { page().service(); }
 

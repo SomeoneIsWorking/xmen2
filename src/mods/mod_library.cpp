@@ -180,6 +180,12 @@ std::vector<Mod> ModLibrary::list() const {
     }
   }
   std::ranges::sort(mods, {}, &Mod::name);
+  for (const Archive &archive : archives()) {
+    const auto mod = std::ranges::find(mods, name_of(archive), &Mod::name);
+    if (mod != mods.end()) {
+      mod->archive = archive.file;
+    }
+  }
   return mods;
 }
 
@@ -191,8 +197,55 @@ bool ModLibrary::remove(const std::string &name) {
   return mark(root_ / path_of(name), kRemoved, true);
 }
 
+std::vector<Archive> ModLibrary::archives() const {
+  std::vector<Archive> found;
+  std::error_code failed;
+  for (fs::directory_iterator at(root_, failed), end; !failed && at != end;
+       at.increment(failed)) {
+    std::error_code gone;
+    if (!at->is_regular_file(gone) ||
+        text_of(at->path().filename()).starts_with(kOwn)) {
+      continue;
+    }
+    if (const Kind kind = kind_of(at->path());
+        kind == Kind::Zip || kind == Kind::SevenZip) {
+      found.push_back({text_of(at->path().filename()), at->file_size(gone),
+                       at->last_write_time(gone)});
+    }
+  }
+  std::ranges::sort(found, {}, &Archive::file);
+  return found;
+}
+
+std::string ModLibrary::name_of(const Archive &archive) const {
+  std::string own = text_of(path_of(archive.file).stem());
+  /* Releases up to 0.5.44 wrote some characters of it as spaces. */
+  std::string plain = mod_folder_name(own);
+  std::error_code failed;
+  return !fs::exists(root_ / path_of(own), failed) &&
+                 fs::exists(root_ / path_of(plain), failed)
+             ? plain
+             : own;
+}
+
+bool ModLibrary::unpacked(const Archive &archive) const {
+  std::error_code failed;
+  return fs::exists(root_ / path_of(name_of(archive)), failed);
+}
+
+std::optional<std::string> ModLibrary::unpack(const Archive &archive,
+                                              std::string &why) {
+  return add_as(root_ / path_of(archive.file), name_of(archive), why);
+}
+
 std::optional<std::string> ModLibrary::add(const fs::path &source,
                                            std::string &why) {
+  return add_as(source, std::nullopt, why);
+}
+
+std::optional<std::string> ModLibrary::add_as(const fs::path &source,
+                                              std::optional<std::string> called,
+                                              std::string &why) {
   std::error_code failed;
   const fs::path unpacked = root_ / kUnpacked;
   const fs::path adding = root_ / kAdding;
@@ -244,8 +297,12 @@ std::optional<std::string> ModLibrary::add(const fs::path &source,
     }
   }
   if (error.empty()) {
-    name = name_for(source, kind, files);
+    const bool again = called.has_value();
+    name = called ? *std::move(called) : name_for(source, kind, files);
     const fs::path place = root_ / path_of(name);
+    if (again && marked(place, kOff) && !marked(place, kRemoved)) {
+      mark(adding, kOff, true);
+    }
     fs::remove_all(place, failed);
     fs::rename(adding, place, failed);
     if (failed) {
@@ -265,28 +322,21 @@ std::optional<std::string> ModLibrary::add(const fs::path &source,
 
 void ModLibrary::prepare() {
   std::error_code failed;
-  std::vector<fs::path> archives;
   std::vector<fs::path> removed;
   for (fs::directory_iterator at(root_, failed), end; !failed && at != end;
        at.increment(failed)) {
-    if (at->is_regular_file(failed)) {
-      archives.push_back(at->path());
-    } else if (marked(at->path(), kRemoved)) {
+    if (marked(at->path(), kRemoved)) {
       removed.push_back(at->path());
     }
   }
-  for (const fs::path &archive : archives) {
-    if (const Kind kind = kind_of(archive);
-        kind != Kind::Zip && kind != Kind::SevenZip) {
-      continue;
-    }
-    const fs::path place = root_ / path_of(name_for(archive, Kind::Zip, {}));
+  for (const Archive &archive : archives()) {
+    const fs::path place = root_ / path_of(name_of(archive));
     if (std::ranges::find(removed, place) != removed.end()) {
-      fs::remove(archive, failed);
-    } else if (!fs::exists(place, failed)) {
-      if (std::string why; !add(archive, why)) {
-        x2_log_error("MODS: \"%s\" was not added. %s\n",
-                     text_of(archive.filename()).c_str(), why.c_str());
+      fs::remove(root_ / path_of(archive.file), failed);
+    } else if (!unpacked(archive)) {
+      if (std::string why; !unpack(archive, why)) {
+        x2_log_error("MODS: \"%s\" was not added. %s\n", archive.file.c_str(),
+                     why.c_str());
       }
     }
   }

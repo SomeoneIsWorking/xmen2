@@ -74,10 +74,24 @@ static void a_mod_put_in_the_folder_is_taken_in(const fs::path &root,
   ModLibrary library(root);
   library.prepare();
   CHECK(library.list().size() == 1u);
-  CHECK(library.remove("hero mod"));
+  /* openSU finds the folder by the archive's name. */
+  CHECK(library.list()[0].name == "hero_mod");
+  CHECK(library.list()[0].archive == "hero_mod.7z");
+  /* A newer one takes its place, and stays off. */
+  CHECK(library.set_on("hero_mod", false));
+  std::string why;
+  CHECK(library.unpack(library.archives().at(0), why));
+  CHECK(library.list().size() == 1u && !library.list()[0].on);
+  CHECK(library.remove("hero_mod"));
   library.prepare();
   library.prepare();
-  CHECK(library.list().empty());
+  CHECK(library.list().empty() && library.archives().empty());
+
+  /* One an earlier release unpacked is not there twice. */
+  CHECK(library.add(archive, why) == "hero mod");
+  fs::copy_file(archive, root / "hero_mod.7z");
+  library.prepare();
+  CHECK(library.list().size() == 1u);
 }
 
 static void what_cannot_work_is_refused() {

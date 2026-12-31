@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 struct SDL_Window;
 
@@ -35,6 +36,21 @@ void mods_page_step(std::size_t index);
 void mods_page_add(const std::string &path);
 /* The library was changed elsewhere. From any thread. */
 void mods_page_refresh();
+/* The folder as openSU sees it, looked at again: it puts archives there and
+   takes them away while the game runs. A new one is unpacked by the next
+   passes of mods_page_service. */
+struct ModInFolder {
+  /* The archive's file name, or the mod's folder where there is none. */
+  std::string id;
+  bool on = true;
+  /* Why it cannot be used, for the player. */
+  std::string problem;
+};
+std::vector<ModInFolder> mods_in_folder();
+/* False when there is no such mod. */
+bool mods_turn(const std::string &id, bool on);
+/* Another number once anything about the mods changed. From any thread. */
+unsigned mods_page_changes();
 /* Once a pass of the event pump. */
 void mods_page_service();
 

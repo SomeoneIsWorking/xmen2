@@ -2,13 +2,19 @@
 
 #ifdef X2_OPENSU
 
+#include "config_directory.h"
 #include "game_update.hpp"
+#include "mod_session.hpp"
+#include "mods_page.hpp"
 #include "online_requests.hpp"
 
 #include <port.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace x2::native {
 namespace {
@@ -35,7 +41,30 @@ Online::State state_of(OnlineView::State state) {
 
 /* What was told last, so that openSU is told of each change once. */
 OnlineView g_told;
+unsigned g_mods_told = 0;
 std::optional<opensu::port::Link> g_link;
+
+/* How the game takes mods, for an openSU that adds them while the game is
+   closed (its sdk/port/mods.schema.json). The menu entry names the file, and
+   nothing in an AppImage can be named there, so it lies beside the mods. */
+constexpr const char *kModsDescription = R"({
+  "mods": 1,
+  "folder": { "in": "config", "path": "xmen2/mods" },
+  "files": [".zip", ".7z"],
+  "unpacked": true
+}
+)";
+
+void describe_mods() {
+  const char *own = x2::config::config_directory();
+  if (own == nullptr || mods::mods_folder() != std::string(own) + "/mods") {
+    return;
+  }
+  std::error_code failed;
+  std::filesystem::create_directories(own, failed);
+  std::ofstream(std::filesystem::path(own) / "opensu-mods.json")
+      << kModsDescription;
+}
 
 Online online() {
   g_told = lan::online_requests().online();
@@ -69,12 +98,27 @@ opensu::port::Port port() {
   };
   /* Mods are other people's work, and the game itself is the player's. */
   port.share = [] { return opensu::port::Share{}; };
+  port.mods = [] {
+    std::vector<opensu::port::Mod> mods;
+    for (ModInFolder &mod : mods_in_folder()) {
+      mods.push_back({.id = std::move(mod.id),
+                      .on = mod.on,
+                      .problem = std::move(mod.problem)});
+    }
+    return mods;
+  };
+  port.turnMod = [](const std::string &id, bool on) {
+    if (!mods_turn(id, on)) {
+      throw Refused{"This mod is not there."};
+    }
+  };
   return port;
 }
 
 } // namespace
 
 void opensu_link_begin() {
+  describe_mods();
   g_link.emplace(port());
   g_link->poll();
 }
@@ -87,6 +131,10 @@ void opensu_link_poll() {
   if (!(lan::online_requests().online() == g_told)) {
     g_told = lan::online_requests().online();
     g_link->onlineChanged();
+  }
+  if (const unsigned now = mods_page_changes(); now != g_mods_told) {
+    g_mods_told = now;
+    g_link->modsChanged();
   }
 }
 
