@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "suspended_game.h"
 #include "x2_log.h"
 /*
  * x2native -- the guest game code running through a native/JIT host.
@@ -1993,10 +1994,8 @@ int main(int argc, char **argv) {
          threads.cpp says. */
       x2::native::game_update_begin();
       x2::native::opensu_link_begin();
-      /* Not a call that returns: the game leaves through exit(). */
-      x2::native::engine_program_entry(entry);
       guest_lock();
-      x86_dispatch(&C, entry);
+      x2::native::game_run(C, entry);
       guest_unlock();
       x2_log_info("run: returned eax=0x%08x\n", C.reg[kX86pEax]);
       if (arkprobe) {

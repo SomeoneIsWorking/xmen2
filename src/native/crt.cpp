@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * MSVCR71 -- the C runtime XMen2.exe imports, on libc.
@@ -46,6 +47,7 @@
 #include "x86rt_native.h"
 #include "x87crt.h"
 
+#include <algorithm>
 #include <ctype.h>
 #include <math.h>
 #include <setjmp.h>
@@ -55,6 +57,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <time.h>
+#include <vector>
 
 #define AP(i) guest_memory_pointer(A(i))
 #define AS(i) ((char *)guest_memory_pointer(A(i)))
@@ -697,6 +700,21 @@ void imp_MSVCR71___getmainargs(CPU *C) {
  * not a constraint, it is a bug with an error message. */
 static uint32_t *g_onexit;
 static int g_nonexit, g_onexit_cap;
+
+void x2::native::crt_onexit_state(x2::kept::Stream &stream) {
+  std::vector<uint32_t> functions(g_onexit, g_onexit + g_nonexit);
+  stream.list(functions);
+  if (!stream.loading())
+    return;
+  free(g_onexit);
+  g_onexit = static_cast<uint32_t *>(
+      malloc((functions.size() + 1u) * sizeof *g_onexit));
+  if (!g_onexit)
+    throw x2::kept::Error("There is not enough memory.");
+  std::copy(functions.begin(), functions.end(), g_onexit);
+  g_nonexit = static_cast<int>(functions.size());
+  g_onexit_cap = g_nonexit + 1;
+}
 
 void imp_MSVCR71__onexit(CPU *C) {
   if (g_nonexit == g_onexit_cap) {

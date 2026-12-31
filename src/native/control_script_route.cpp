@@ -7,6 +7,7 @@
 #include "guest_memory_view.hpp"
 #include "guest_modules.h"
 #include "host_dir_cache.h"
+#include "kept_state.h"
 #include "live_session.h"
 #include "xmen2_symbols.hpp"
 
@@ -33,6 +34,10 @@ inline constexpr std::uint32_t kCacheUsed = 0x261a8;
 inline constexpr std::uint32_t kCacheSlots = 0x78;
 
 std::map<std::string, unsigned> g_scripts;
+
+/* The last name given out; a game that goes on still has the earlier ones. */
+unsigned g_last_name = 0;
+X2_KEEP(g_last_name);
 
 bool cache_is_full() {
   const x2::native::LiveGuestMemory memory;
@@ -115,7 +120,7 @@ void script_route(x2::native::Socket fd, const char *query) {
                        std::strerror(errno));
     return;
   }
-  const auto number = static_cast<unsigned>(g_scripts.size() + 1);
+  const unsigned number = ++g_last_name;
   std::string path = directory + "/" + std::to_string(number) + ".py";
   const bool written = write_script(path, text.data());
   const int error = errno;

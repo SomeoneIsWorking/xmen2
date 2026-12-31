@@ -13,6 +13,7 @@
 #include "d3d8_com.h"
 #include "d3d8_device.h"
 #include "d3d8_host.h"
+#include "d3d8_kept.h"
 #include "d3d8_leaf_methods.h"
 #include "d3d8_resource.h"
 #include "d3d8_surface.h"
@@ -126,7 +127,13 @@ typedef struct {
 } D3D8Ctx;
 
 static D3D8Ctx g_d3d8;
+X2_KEEP(g_d3d8);
 static D3D8Object *g_d3d8_obj;
+
+void *x2::d3d8::d3d8_direct3d8_attach(D3D8Object *direct3d8) {
+  g_d3d8_obj = direct3d8;
+  return &g_d3d8;
+}
 
 static void d3d8_QueryInterface(D3D8Object *self, CPU *C) {
   uint32_t ppv = d3d8_arg(C, 1);
@@ -376,6 +383,16 @@ static const D3D8MethodFn g_impl[] = {d3d8_QueryInterface,
                                       d3d8_GetAdapterMonitor,
                                       d3d8_CreateDevice};
 
+/* What answers the game's calls on each kind of object. */
+static void methods_install() {
+  d3d8_iface_implement(D3D8_IF_IDirect3D8, g_impl,
+                       (int)(sizeof g_impl / sizeof g_impl[0]));
+  d3d8_device_install();
+  x2::d3d8::d3d8_surface_install();
+  d3d8_resource_install();
+  x2::d3d8::d3d8_leaf_methods_install();
+}
+
 static int g_enabled;
 
 int x2::d3d8::d3d8_host_enabled(void) { return g_enabled; }
@@ -412,12 +429,7 @@ void imp_d3d8_Direct3DCreate8(CPU *C) {
 
   if (!g_d3d8_obj) {
     x2::d3d8::d3d8_caps_limits_default(&g_d3d8.limits);
-    d3d8_iface_implement(D3D8_IF_IDirect3D8, g_impl,
-                         (int)(sizeof g_impl / sizeof g_impl[0]));
-    d3d8_device_install();
-    x2::d3d8::d3d8_surface_install();
-    d3d8_resource_install();
-    x2::d3d8::d3d8_leaf_methods_install();
+    methods_install();
     g_d3d8_obj = d3d8_object_new(D3D8_IF_IDirect3D8, &g_d3d8);
     x2_log_info("d3d8: Direct3DCreate8 -> IDirect3D8 at 0x%08x\n",
                 d3d8_object_guest(g_d3d8_obj));
@@ -463,3 +475,18 @@ int x2::d3d8::d3d8_the_direct3d8_addref(void) {
 }
 
 void x2::d3d8::d3d8_host_enable(void) { g_enabled = 1; }
+
+void x2::d3d8::d3d8_kept_state(x2::kept::Stream &stream) {
+  for (int id = 0; id < D3D8_IF_COUNT; id++)
+    d3d8_iface_vtable_state(static_cast<D3D8IfaceId>(id), stream);
+  if (stream.loading())
+    methods_install();
+  uint8_t device = d3d8_device_exists();
+  stream.value(device);
+  if (device)
+    d3d8_device_open_state(stream);
+  d3d8_objects_state(stream);
+  d3d8_shaders_state(stream);
+  if (device)
+    d3d8_device_bound_state(stream);
+}

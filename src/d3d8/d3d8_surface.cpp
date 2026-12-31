@@ -1,5 +1,6 @@
 #include "../native/x2_log.h"
 /* See d3d8_surface.h. */
+#include "d3d8_kept.h"
 #include "d3d8_resource.h"
 #include "d3d8_surface.h"
 #include "d3d8_types.h"
@@ -146,6 +147,18 @@ D3D8Object *d3d8_surface_new_texlevel(D3D8Object *owner, uint32_t level,
   o = d3d8_object_new(D3D8_IF_IDirect3DSurface8, s);
   d3d8_object_set_owner(o, owner);
   return o;
+}
+
+void *d3d8_surface_state(void *surface, x2::kept::Stream &stream) {
+  auto *s = static_cast<D3D8Surface *>(surface);
+  if (!s && !(s = static_cast<D3D8Surface *>(calloc(1, sizeof *s))))
+    throw x2::kept::Error("There is not enough memory.");
+  D3D8Object *owner = s->owner;
+  stream.raw(s, sizeof *s);
+  kept_object(owner, stream);
+  s->owner = owner;
+  s->pixels = guest_memory_as<unsigned char>(s->guest_pixels);
+  return s;
 }
 
 void d3d8_surface_storage_gone(D3D8Object *o) {

@@ -33,6 +33,7 @@
  */
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 #include "x86rt_native.h"
 
 #include "platform_mman.h"
@@ -64,6 +65,7 @@ static uint64_t g_binmap[BINMAP_WORDS];
 static unsigned long g_live;
 static uint32_t g_used, g_highwater;
 static int g_exhaustion_reported;
+X2_KEEP(g_base, g_size, g_bin, g_binmap, g_live, g_used, g_highwater);
 
 static uint32_t *word(uint32_t address) {
   return (uint32_t *)guest_memory_pointer(address);

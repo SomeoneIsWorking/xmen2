@@ -155,16 +155,6 @@ void x2_trace_004b15b0(CPU *C) {
   x86_guest_body(C, "XMen2.exe", 0x004b15b0u);
 }
 
-void x2_trace_0046baf0(CPU *C) {
-  uint32_t caller = RD32(C->reg[kX86pEsp]);
-
-  mark_with_u32(x2::save::SAVE_TRACE_SAVE_004B1746,
-                caller == 0x004b174cu ? x2::save::SAVE_TRACE_ANSWER_YES
-                                      : x2::save::SAVE_TRACE_ANSWER_NO,
-                "return", caller);
-  x86_guest_body(C, "XMen2.exe", 0x0046baf0u);
-}
-
 void x2_trace_0055fe70(CPU *C) {
   uint32_t caller = RD32(C->reg[kX86pEsp]);
 
@@ -305,7 +295,6 @@ __attribute__((constructor)) static void x2_save_trace_register(void) {
   x86_register_override("XMen2.exe", 0x004aeb80u, x2_trace_004aeb80);
   x86_register_override("XMen2.exe", 0x004ae990u, x2_trace_004ae990);
   x86_register_override("XMen2.exe", 0x004b15b0u, x2_trace_004b15b0);
-  x86_register_override("XMen2.exe", 0x0046baf0u, x2_trace_0046baf0);
   x86_register_override("XMen2.exe", 0x0055fe70u, x2_trace_0055fe70);
   x86_register_override("XMen2.exe", 0x0049f860u, x2_trace_0049f860);
   x86_register_override("XMen2.exe", 0x004a6b50u, x2_trace_004a6b50);
@@ -313,5 +302,13 @@ __attribute__((constructor)) static void x2_save_trace_register(void) {
 }
 
 } // namespace
+
+void save_trace_write_save(const CPU &cpu) {
+  const uint32_t caller = RD32(cpu.reg[kX86pEsp]);
+  mark_with_u32(SAVE_TRACE_SAVE_004B1746,
+                caller == 0x004b174cu ? SAVE_TRACE_ANSWER_YES
+                                      : SAVE_TRACE_ANSWER_NO,
+                "return", caller);
+}
 
 } // namespace x2::save

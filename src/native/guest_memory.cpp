@@ -475,3 +475,35 @@ void *guest_memory_span(uint32_t address, size_t bytes) {
   }
   return guest_memory_pointer(address);
 }
+
+std::vector<GuestMemoryRun> guest_memory_runs(void) {
+  std::vector<GuestMemoryRun> runs;
+  for (uint32_t page = 0; page < GUEST_PAGE_COUNT; page++) {
+    const unsigned char state = g_pages[page];
+    if (!(state & PAGE_MAPPED))
+      continue;
+    const uint32_t at = page * GUEST_PAGE_SIZE;
+    const int protection = state & ~PAGE_MAPPED;
+    if (!runs.empty() && runs.back().protection == protection &&
+        runs.back().address + runs.back().size == at) {
+      runs.back().size += GUEST_PAGE_SIZE;
+    } else {
+      runs.push_back({at, GUEST_PAGE_SIZE, protection});
+    }
+  }
+  return runs;
+}
+
+bool guest_memory_replace(const std::vector<GuestMemoryRun> &runs) {
+  for (const GuestMemoryRun &old : guest_memory_runs()) {
+    if (guest_memory_release(old.address, old.size) != 0)
+      return false;
+  }
+  for (const GuestMemoryRun &run : runs) {
+    if (guest_memory_map_fixed(run.address, run.size,
+                               x2::native::kProtRead |
+                                   x2::native::kProtWrite) != 0)
+      return false;
+  }
+  return true;
+}

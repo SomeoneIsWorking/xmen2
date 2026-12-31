@@ -1,5 +1,6 @@
 #include "win32_events.h"
 #include "../diagnostics/bug_report_session.hpp"
+#include "kept_objects.h"
 #include "x2_log.h"
 
 #include "stdcall_import.h"
@@ -32,12 +33,14 @@ SDL_Window *g_window;
 static uint32_t g_hwnd;
 static uint32_t g_registered_wndproc;
 static uint32_t g_wndproc;
+X2_KEEP(g_registered_wndproc, g_wndproc);
 static int g_hidden;
 /* Track only a hide performed by this bridge. A hidden/detached test window
    must not impose a cursor state, but it must undo a hide it previously
    owned before giving the desktop back. */
 static int g_cursor_hidden;
 static x2::native::Win32Mouse g_mouse;
+X2_KEEP(g_mouse);
 /* Characters typed while text input is on, not yet handed to the game. */
 std::deque<std::uint8_t> g_typed;
 

@@ -21,6 +21,7 @@
 #include "guest_image_reader.hpp"
 #include "guest_memory_view.hpp"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "lobby_friend_cards.hpp"
 #include "main_menu_row.hpp"
 #include "menu_action.hpp"
@@ -302,6 +303,13 @@ public:
     buttons_.erase(found);
   }
 
+  void put_away(const CPU &cpu) {
+    while (!buttons_.empty()) {
+      restore(cpu, buttons_.begin()->first);
+      destroy(cpu, buttons_.begin()->first);
+    }
+  }
+
 private:
   /* One finger button of the option art over `area`, lit while held, with
      `label` in the item's font fitted inside it. */
@@ -532,6 +540,7 @@ private:
 };
 
 TextItemTouch g_text_item_touch;
+X2_PUT_AWAY([](const CPU &cpu) { g_text_item_touch.put_away(cpu); });
 
 } // namespace
 

@@ -3,6 +3,7 @@
    (external/xmen2-decomp/docs/notes/gear.md), so what they hold lives here and
    the places inside the game's own stay unused. */
 #include "item_pool.hpp"
+#include "kept_state.h"
 
 #include "guest_call.hpp"
 #include "guest_heap.h"
@@ -41,6 +42,14 @@ struct Pool {
 Pool g_items{"items", kItemPoolCapacity, 0x34u, exe::Item_Construct, 0x3854u};
 Pool g_effects{"item effects", kItemEffectPoolCapacity, 0x14u,
                exe::ItemEffect_Construct, 0x239cu};
+
+void pools_state(kept::Stream &stream) {
+  for (Pool *pool : {&g_items, &g_effects}) {
+    pool->slots.state(stream);
+    stream.value(pool->storage);
+  }
+}
+X2_KEEP_BY(pools_state);
 
 std::uint32_t argument(const CPU *cpu) { return RD32(cpu->reg[kX86pEsp] + 4u); }
 

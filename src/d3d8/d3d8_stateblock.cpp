@@ -2,6 +2,7 @@
 #include "../native/x2_log.h"
 /* See d3d8_stateblock.h. */
 #include "d3d8_com.h"
+#include "d3d8_kept.h"
 #include "d3d8_stateblock.h"
 
 #include <stdio.h>
@@ -33,6 +34,7 @@ typedef struct {
 
 static Block g_sb[SB_MAX];
 static uint32_t g_gen = 1;
+X2_KEEP(g_sb, g_gen);
 static unsigned long g_created, g_applied, g_captured, g_deleted, g_refused;
 /* What Apply actually DOES to the lighting inputs, over the whole run. */
 static unsigned long g_apply_light_changed, g_apply_light_darkened,

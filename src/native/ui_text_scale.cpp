@@ -1,3 +1,4 @@
+#include "kept_state.h"
 #include "x2_log.h"
 /*
  * UI text size, owned by the port instead of by the font asset.
@@ -137,6 +138,7 @@ static FontOriginal g_tracked[TRACKED_FONTS];
 static FontOriginal g_overflow;
 static unsigned g_tracked_count;
 static unsigned long g_untracked;
+X2_KEEP(g_fonts, g_applied, g_tracked, g_overflow, g_tracked_count);
 
 namespace x2::native {
 float ui_text_scale(void) {

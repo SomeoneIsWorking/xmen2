@@ -1,4 +1,5 @@
 #include "gpu_viewport.h"
+#include "../native/kept_state.h"
 
 #include <algorithm>
 
@@ -13,6 +14,7 @@ struct Request {
 };
 
 Request g_request;
+X2_KEEP(g_request);
 
 } // namespace
 

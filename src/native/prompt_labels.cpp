@@ -10,6 +10,7 @@
  * replaced.
  */
 #include "prompt_labels.h"
+#include "kept_state.h"
 #include "pad_glyphs.h"
 #include "retail_front_end.hpp"
 #include "x2_log.h"
@@ -37,6 +38,7 @@ static unsigned long g_unchanged, g_pad_labels, g_keycap_labels;
 static unsigned long g_buffer_failures;
 
 static uint32_t g_styled_label;
+X2_KEEP(g_styled_label);
 
 } // namespace
 

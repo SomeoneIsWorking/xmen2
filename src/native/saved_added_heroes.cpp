@@ -1,8 +1,10 @@
 #include "saved_added_heroes.hpp"
+#include "kept_state.h"
 
 #include "../mods/added_hero.hpp"
 #include "../mods/mod_layout.hpp"
 #include "../mods/saved_heroes.hpp"
+#include "../save/save_trace_runtime.h"
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
@@ -146,6 +148,18 @@ std::vector<MoreHero> added_heroes(const CPU &cpu, std::uint32_t table) {
 /* The heroes of the last save who are not in the game now. */
 std::vector<mods::SavedHero> g_kept;
 
+void heroes_of_the_save_state(x2::kept::Stream &stream) {
+  auto count = static_cast<std::uint32_t>(g_kept.size());
+  stream.count(count);
+  g_kept.resize(count);
+  for (mods::SavedHero &hero : g_kept) {
+    stream.text(hero.name);
+    stream.list(hero.bytes);
+    stream.value(hero.at);
+  }
+}
+X2_KEEP_BY(heroes_of_the_save_state);
+
 const mods::SavedHero *find(const std::vector<mods::SavedHero> &heroes,
                             const std::string &name) {
   const auto at = std::ranges::find(heroes, mods::small_letters(name),
@@ -192,6 +206,7 @@ void write_table(CPU *cpu) {
 
 void write_save(CPU *cpu) {
   const CPU before = *cpu;
+  x2::save::save_trace_write_save(before);
   const std::uint32_t save = RD32(cpu->reg[kX86pEsp] + 4u);
   x86_guest_body(cpu, "XMen2.exe", exe::Game_WriteSave);
   const std::uint32_t table = RD32(exe_linked(exe::g_characterTable));

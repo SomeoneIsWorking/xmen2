@@ -10,6 +10,7 @@
  */
 #include "ui_transform.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 #include "x2_log.h"
 
 #include "gpu_matrix.h"
@@ -33,6 +34,7 @@ static float g_projection[16], g_world[16], g_view[16];
 static uint32_t g_context;
 static int g_have_context;
 static unsigned g_valid;
+X2_KEEP(g_projection, g_world, g_view, g_context, g_have_context, g_valid);
 static unsigned long g_calls, g_context_selections, g_captured, g_unreadable;
 static unsigned long g_published, g_context_refused;
 

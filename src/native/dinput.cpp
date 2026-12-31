@@ -1,3 +1,5 @@
+#include "guest_vtable.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * DirectInput 7, as much of it as this game asks for.
@@ -72,6 +74,7 @@ static const char *const VT_NAME[VT_COUNT] = {
 
 static uint32_t g_vtable; /* guest address of the shared vtable */
 static uint32_t g_object; /* the single IDirectInput7 we hand out */
+X2_KEEP(g_vtable, g_object);
 
 /* ---- the methods ------------------------------------------------------- */
 
@@ -404,24 +407,18 @@ static void build(void) {
       m_CreateDevice,    m_EnumDevices, m_GetDeviceStatus,
       m_RunControlPanel, m_Initialize,  NULL, /* FindDevice */
       m_CreateDeviceEx};
-  int k;
-  if (g_object)
-    return;
-
-  g_vtable = guest_malloc(VT_COUNT * 4u);
-  g_object = guest_malloc(8u);
-  if (!g_vtable || !g_object) {
-    x2_log_error("DINPUT: no guest memory for the IDirectInput7 "
-                 "object\n");
+  x2::native::guest_vtable_fill(g_vtable, "IDirectInput7", impl, VT_NAME,
+                                m_unimplemented);
+  if (!g_object && !(g_object = guest_malloc(8u))) {
+    x2_log_error("DINPUT: no guest memory for the IDirectInput7 object\n");
     abort();
   }
-  for (k = 0; k < VT_COUNT; k++)
-    WR32(g_vtable + (uint32_t)k * 4u,
-         x86_native_callback(
-             impl[k] ? impl[k] : m_unimplemented, "IDirectInput7", VT_NAME[k],
-             const_cast<void *>(static_cast<const void *>(VT_NAME[k]))));
   WR32(g_object + 0u, g_vtable);
-  WR32(g_object + 4u, 1u); /* refcount */
+}
+
+void x2::native::dinput_object_again(void) {
+  if (g_object)
+    build();
 }
 
 void imp_DINPUT_DirectInputCreateEx(CPU *C) {
@@ -436,7 +433,10 @@ void imp_DINPUT_DirectInputCreateEx(CPU *C) {
     C->reg[kX86pEsp] += 4u + 5u * 4u;
     return;
   }
-  build();
+  if (!g_object) {
+    build();
+    WR32(g_object + 4u, 1u); /* refcount */
+  }
   if (!told++)
     x2_log_error("DINPUT: DirectInputCreateEx(version=0x%x) -> a native "
                  "IDirectInput7 at 0x%08x (SDL-backed input pending)\n",

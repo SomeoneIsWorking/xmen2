@@ -12,6 +12,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "load_game_menu_runtime.h"
 #include "menu_action.hpp"
 #include "menu_scene.hpp"
@@ -126,6 +127,8 @@ public:
       bar = 0u;
     }
   }
+
+  void state(x2::kept::Stream &stream) { stream.value(bars_); }
 
   /* The touch draw; false leaves the popup to retail's. */
   bool draw(const CPU &cpu, std::uint32_t popup) {
@@ -478,6 +481,8 @@ private:
 };
 
 PopupTouch g_popup_touch;
+void popup_state(x2::kept::Stream &stream) { g_popup_touch.state(stream); }
+X2_KEEP_BY(popup_state);
 
 bool on_touch() { return x2::input::touch_runtime_active() != 0; }
 

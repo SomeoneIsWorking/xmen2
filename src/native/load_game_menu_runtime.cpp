@@ -1,4 +1,5 @@
 #include "load_game_menu_runtime.h"
+#include "kept_state.h"
 #include "x2_log.h"
 
 #include "exact_save_load.h"
@@ -61,6 +62,9 @@ static unsigned g_autosave_choices;
 static int g_active;
 static int g_last_manager_selection = -1;
 static char g_selected_leaf[32];
+X2_KEEP(g_exe, g_ui, g_page, g_manager, g_autosaves, g_autosave_count,
+        g_autosave_metadata, g_rows, g_plan, g_window, g_active,
+        g_last_manager_selection, g_selected_leaf);
 
 static uint32_t dialog_page(uint32_t ui) {
   if (!ui)

@@ -1,3 +1,4 @@
+#include "kept_state.h"
 #include "x2_log.h"
 /* Hotswap and controller-table invariant ownership. See dinput8_hotplug.h. */
 #include "dinput8_hotplug.h"
@@ -28,6 +29,7 @@ namespace x2::native {
 
 /* The enumeration entry, admitted once the game's own call is seen. */
 static uint32_t g_pad_enum;
+X2_KEEP(g_pad_enum);
 static x2::input::ControllerHotplug g_hotplug;
 
 void dinput8_check_controller_table(void);

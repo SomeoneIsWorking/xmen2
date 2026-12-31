@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "kept_state.h"
 #include "x2_log.h"
 /*
  * KERNEL32 -- the 39 entry points XMen2.exe imports, on POSIX.
@@ -536,7 +537,7 @@ void imp_KERNEL32_CreateFileA(CPU *C) {
     return;
   }
   h = x2::native::k32_handle_alloc(x2::native::H_FILE);
-  x2::native::k32_handle_get(h, 0)->fd = fd;
+  x2::native::k32_handle_file(h, fd, path, flags);
   k32_file_trace("CreateFile", ACS(0), path,
                  (access_ & GENERIC_WRITE) ? "opened for WRITING"
                                            : "opened for reading");
@@ -757,14 +758,9 @@ void imp_KERNEL32_ReleaseMutex(CPU *C) {
  * shared -- TlsAlloc reserves a slot for everyone.
  */
 /*
- * ONE ARRAY PER GUEST THREAD, selected by the scheduler -- not __thread.
- *
- * Every guest thread runs on the SAME host thread now (see threads.cpp: they
- * are coroutines, so the schedule is ours and deterministic). A __thread array
- * would therefore be one array shared by every guest thread, which is the
- * exact opposite of what TlsGetValue means. threads.cpp calls k32_tls_switch()
- * with the slot of the thread it is about to run, and that is the only place
- * this pointer moves.
+ * One array per guest thread. threads.cpp calls k32_tls_switch() with the slot
+ * of the thread it is about to run, and that is the only place this pointer
+ * moves.
  */
 #define K32_TLS_SLOTS 32
 static uint32_t g_tls_store[K32_TLS_SLOTS][MAX_TLS];
@@ -789,6 +785,7 @@ static uint32_t g_tls_store[K32_TLS_SLOTS][MAX_TLS];
  */
 static uint32_t *g_tls = g_tls_store[GUEST_MAIN_TLS_SLOT];
 static unsigned char g_tls_used[MAX_TLS];
+X2_KEEP(g_tls_store, g_tls_used);
 
 void k32_tls_switch(int slot) {
   if (slot < 0 || slot >= K32_TLS_SLOTS) {
@@ -1431,6 +1428,7 @@ static uint32_t module_base_by_name(const char *want) {
 #define MAX_SYSMOD 16
 static char g_sysmod[MAX_SYSMOD][32];
 static int g_nsysmod;
+X2_KEEP(g_sysmod, g_nsysmod, g_priority_class, g_last_error);
 
 /* Already handed out? GetModuleHandleA must NOT create one: it answers "is
    this module in the address space", and allocating on the way would make the
@@ -1444,10 +1442,8 @@ static uint32_t sysmod_lookup(const char *name) {
 }
 
 static uint32_t sysmod_handle(const char *name) {
-  int i;
-  for (i = 0; i < g_nsysmod; i++)
-    if (strcasecmp(g_sysmod[i], name) == 0)
-      return SYSMOD_BASE + (uint32_t)i * SYSMOD_STRIDE;
+  if (const uint32_t known = sysmod_lookup(name))
+    return known;
   if (g_nsysmod == MAX_SYSMOD)
     return 0;
   snprintf(g_sysmod[g_nsysmod], sizeof g_sysmod[0], "%s", name);
@@ -1715,6 +1711,7 @@ static struct {
   uint32_t addr;
   size_t len;
 } g_views[MAX_VIEWS];
+X2_KEEP(g_views);
 
 void imp_KERNEL32_CreateFileMappingA(CPU *C) {
   x2::native::Handle *hf = x2::native::k32_handle_get(A(0), x2::native::H_FILE);
@@ -1750,7 +1747,7 @@ void imp_KERNEL32_CreateFileMappingA(CPU *C) {
   }
 
   h = x2::native::k32_handle_alloc(x2::native::H_MAP);
-  x2::native::k32_handle_get(h, 0)->fd = fd;
+  x2::native::k32_handle_file(h, fd, hf->dirpath, hf->flags);
   x2::native::k32_handle_get(h, 0)->maplen =
       size_lo ? (size_t)size_lo : (size_t)st.st_size;
   ret_std(C, h, 6);
@@ -2188,6 +2185,7 @@ void imp_KERNEL32_SetEnvironmentVariableA(CPU *C) {
 #define STD_ERROR_HANDLE ((uint32_t)-12)
 
 static uint32_t g_std[3]; /* by fd: 0, 1, 2 */
+X2_KEEP(g_std, g_heaps);
 
 void imp_KERNEL32_GetStdHandle(CPU *C) {
   uint32_t which = A(0);
@@ -2780,6 +2778,7 @@ void imp_KERNEL32_TerminateProcess(CPU *C) {
  * chain to it).
  */
 static uint32_t g_ueh_filter;
+X2_KEEP(g_ueh_filter);
 void imp_KERNEL32_SetUnhandledExceptionFilter(CPU *C) {
   uint32_t prev = g_ueh_filter;
   static int said;

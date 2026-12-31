@@ -1,6 +1,7 @@
 #include "mod_session.hpp"
 
 #include "config_directory.h"
+#include "kept_state.h"
 #include "mod_library.hpp"
 #include "shell32.h"
 #include "x2_log.h"
@@ -126,6 +127,45 @@ public:
     return trouble_;
   }
 
+  /* For a suspended game, which goes on with the same mods only. */
+  void state(kept::Stream &stream) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    std::vector<std::string> names = in_play_.back()->names;
+    auto count = static_cast<std::uint32_t>(names.size());
+    stream.count(count);
+    names.resize(count);
+    for (std::string &name : names) {
+      stream.text(name);
+    }
+    if (stream.loading()) {
+      auto now = std::make_unique<LoadedMods>(library_.load(names));
+      if (now->names != names) {
+        throw kept::Error("The mods of the suspended game are not all there.");
+      }
+      in_play_.push_back(std::move(now));
+    }
+    bool changed = changed_;
+    unsigned number = number_;
+    std::vector<int> ids(ids_.begin(), ids_.end());
+    auto more = native::xmlb::serialise({"more", {}, more_});
+    stream.value(changed);
+    stream.value(number);
+    stream.value(added_);
+    stream.list(ids);
+    stream.list(more);
+    stream.text(trouble_);
+    if (stream.loading()) {
+      const auto list = native::xmlb::parse(more);
+      if (!list) {
+        throw kept::Error("The suspended game's file is damaged.");
+      }
+      changed_ = changed;
+      number_ = number;
+      ids_ = {ids.begin(), ids.end()};
+      more_ = list->children;
+    }
+  }
+
 private:
   static bool same_heroes(const LoadedMods &a, const LoadedMods &b) {
     const auto list_of = [](const LoadedMods &mods) {
@@ -161,6 +201,9 @@ Session &session() {
   static Session one;
   return one;
 }
+
+void session_state(kept::Stream &stream) { session().state(stream); }
+X2_KEEP_BY(session_state);
 
 const char *file_at(const std::string &place) {
   const auto &files = session().loaded().files;

@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "kept_state.h"
 #include "x2_log.h"
 /* Guest Windows path resolution, replacement packs, and file-open evidence.
  * Every native file consumer goes through this owner so CRT, KERNEL32, and
@@ -257,6 +258,7 @@ int k32_file_gate_open(void) {
 }
 
 static char g_last_map[160];
+X2_KEEP(g_last_map);
 
 /* A map's scene: an .igb under a Maps directory, either separator. */
 static int is_map_scene(const char *guest_path) {

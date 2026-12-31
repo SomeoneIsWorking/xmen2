@@ -4,6 +4,7 @@
 #include "d3d8_drawcall.h"
 #include "d3d8_resource.h"
 #include "d3d8_vertex_shader.h"
+#include "d3d8_vsconst_census.h"
 #include "x2_log.h"
 
 #include <stdint.h>

@@ -7,6 +7,7 @@
  * keeps those handles, so every slot carries a generation; deleting and then
  * reusing a slot cannot make an old handle silently name a different shader.
  */
+#include "d3d8_kept.h"
 #include "d3d8_vertex_shader_internal.h"
 #include "d3d8_vs_draw.h"
 
@@ -18,6 +19,22 @@
 
 static D3D8VertexShader g_shader[x2::d3d8::VS_MAX];
 static uint16_t g_generation = 1;
+X2_KEEP(g_generation);
+
+/* The programs as the game gave them; the decoded forms are made on use. */
+void x2::d3d8::d3d8_shaders_state(x2::kept::Stream &stream) {
+  for (D3D8VertexShader &shader : g_shader) {
+    stream.value(shader.used);
+    if (!shader.used)
+      continue;
+    stream.value(shader.generation);
+    stream.value(shader.usage);
+    stream.value(shader.declaration);
+    stream.value(shader.function);
+    stream.value(shader.declaration_dwords);
+    stream.value(shader.function_dwords);
+  }
+}
 static unsigned long g_created, g_deleted, g_refused;
 
 static uint32_t make_handle(unsigned slot, uint16_t generation) {

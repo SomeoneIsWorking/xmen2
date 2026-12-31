@@ -1,3 +1,5 @@
+#include "guest_vtable.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * IDirectInputDevice8 for the system keyboard and mouse, backed by SDL3.
@@ -133,6 +135,7 @@ static const char *const VT_NAME[VT_COUNT] = {"QueryInterface",
 typedef x2::native::DInputDevice Device;
 
 static uint32_t g_vtable;
+X2_KEEP(g_vtable);
 
 static Device *dev_of(uint32_t guest) {
   return x2::native::dinput_device_registry_find(guest);
@@ -480,19 +483,13 @@ static void build_vtable(void) {
       NULL,
       NULL /* the DX8 tail */
   };
-  int k;
+  x2::native::guest_vtable_fill(g_vtable, "IDirectInputDevice8", impl, VT_NAME,
+                                m_unimplemented);
+}
+
+void x2::native::dinput_devices_again(void) {
   if (g_vtable)
-    return;
-  g_vtable = guest_malloc(VT_COUNT * 4u);
-  if (!g_vtable) {
-    x2_log_error("DINPUT8: no guest memory for the device vtable\n");
-    abort();
-  }
-  for (k = 0; k < VT_COUNT; k++)
-    WR32(g_vtable + (uint32_t)k * 4u,
-         x86_native_callback(impl[k] ? impl[k] : m_unimplemented,
-                             "IDirectInputDevice8", VT_NAME[k],
-                             (void *)VT_NAME[k]));
+    build_vtable();
 }
 
 static uint32_t device_alloc(DInputDeviceKind kind,
@@ -534,7 +531,8 @@ static uint32_t device_alloc(DInputDeviceKind kind,
                              const unsigned char pad_guid[16]) {
   Device *d;
   uint32_t obj;
-  build_vtable();
+  if (!g_vtable)
+    build_vtable();
   obj = guest_malloc(8u);
   if (!obj) {
     x2_log_error("DINPUT8: no guest memory for a device\n");

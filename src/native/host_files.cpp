@@ -1,4 +1,5 @@
 #include "host_files.h"
+#include "kept_objects.h"
 
 #include "host_dir_cache.h"
 
@@ -317,6 +318,19 @@ int host_sync_directory(const char *path) {
   errno = saved;
   return synced;
 #endif
+}
+
+void host_directory_state(HostDirectory *&directory, x2::kept::Stream &stream) {
+  if (stream.loading())
+    directory = new HostDirectory;
+  auto count = static_cast<uint32_t>(directory->names.size());
+  stream.count(count);
+  directory->names.resize(count);
+  for (std::string &name : directory->names)
+    stream.text(name);
+  uint64_t next = directory->next;
+  stream.value(next);
+  directory->next = next;
 }
 
 HostDirectory *host_opendir(const char *path) {

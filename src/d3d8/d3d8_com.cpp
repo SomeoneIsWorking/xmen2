@@ -1,7 +1,7 @@
 #include "../native/x2_log.h"
 /* See d3d8_com.h. */
 #include "d3d8_com.h"
-#include "d3d8_objects_by_guest.h"
+#include "d3d8_kept.h"
 
 #include "../native/stdcall_import.h"
 #include "guest_heap.h"
@@ -107,151 +107,6 @@ static void check_order(void) {
     abort();
   }
 }
-
-/* ---- objects ----------------------------------------------------------- */
-
-/*
- * What the guest sees: the vtable pointer and nothing else. COM objects are
- * opaque to their holders, and the engine only ever dereferences [obj] to
- * reach the vtable.
- */
-#define D3D8_OBJ_SIZE 4u
-
-struct D3D8Object {
-  uint32_t guest;
-  D3D8IfaceId iface;
-  void *ctx;
-  long refs;
-  void (*destroy)(D3D8Object *);
-  int live;
-  D3D8Object *owner; /* see d3d8_object_set_owner */
-};
-
-static D3D8Object **g_objs;
-static int g_nobjs, g_objcap;
-
-static x2::d3d8::ObjectsByGuest g_by_guest;
-
-D3D8Object *d3d8_object_new(D3D8IfaceId id, void *ctx) {
-  Iface *f = iface_of(id);
-  D3D8Object *o = (D3D8Object *)calloc(1, sizeof *o);
-  uint32_t g = guest_malloc(D3D8_OBJ_SIZE);
-
-  if (!o || !g) {
-    x2_log_error("d3d8: out of memory creating a %s\n", f->name);
-    abort();
-  }
-  if (g_nobjs == g_objcap) {
-    int cap = g_objcap ? g_objcap * 2 : 32;
-    D3D8Object **p = (D3D8Object **)realloc(g_objs, (size_t)cap * sizeof *p);
-    if (!p) {
-      x2_log_error("d3d8: out of memory\n");
-      abort();
-    }
-    g_objs = p;
-    g_objcap = cap;
-  }
-  o->guest = g;
-  o->iface = id;
-  o->ctx = ctx;
-  o->refs = 1;
-  o->live = 1;
-  WR32(g + 0u, d3d8_iface_vtable(id));
-  g_objs[g_nobjs++] = o;
-  g_by_guest.add(g, o);
-  return o;
-}
-
-uint32_t d3d8_object_guest(const D3D8Object *o) { return o->guest; }
-void *d3d8_object_ctx(const D3D8Object *o) { return o->ctx; }
-D3D8IfaceId d3d8_object_iface(const D3D8Object *o) { return o->iface; }
-
-void d3d8_object_set_destructor(D3D8Object *o, void (*fn)(D3D8Object *)) {
-  o->destroy = fn;
-}
-
-void d3d8_object_set_owner(D3D8Object *o, D3D8Object *owner) {
-  if (owner == o) {
-    x2_log_error("d3d8: a %s was made its own container; refusing, or "
-                 "AddRef would not terminate.\n",
-                 g_iface[o->iface].name);
-    return;
-  }
-  o->owner = owner;
-}
-
-D3D8Object *d3d8_object_owner(const D3D8Object *o) { return o->owner; }
-
-long d3d8_object_addref(D3D8Object *o) {
-  if (o->owner)
-    return d3d8_object_addref(o->owner);
-  if (!o->live)
-    x2_log_error("d3d8: AddRef on a %s that was already released to "
-                 "zero.\n",
-                 g_iface[o->iface].name);
-  return ++o->refs;
-}
-
-long d3d8_object_release(D3D8Object *o) {
-  if (o->owner)
-    return d3d8_object_release(o->owner);
-  if (o->refs <= 0) {
-    x2_log_error("d3d8: Release on a %s whose count is already 0. "
-                 "Returning 0 rather than going negative -- but the "
-                 "guest has released it more times than it took it.\n",
-                 g_iface[o->iface].name);
-    return 0;
-  }
-  if (--o->refs == 0) {
-    if (o->destroy)
-      o->destroy(o);
-    /*
-     * The object is RETIRED, not freed. Freeing it would return its guest
-     * block to the arena, and a stale guest pointer would then land in
-     * whatever was allocated next -- which reads as memory corruption
-     * rather than as a use-after-release. Keeping it costs a few bytes
-     * and makes the mistake say its own name.
-     */
-    o->live = 0;
-  }
-  return o->refs;
-}
-
-long d3d8_object_refs(const D3D8Object *o) {
-  if (!o)
-    return 0;
-  return o->owner ? d3d8_object_refs(o->owner) : o->refs;
-}
-
-void d3d8_object_report(void) {
-  int i, live = 0, retired = 0, owned = 0;
-  if (!g_nobjs) {
-    x2_log_info("  d3d8: no COM object was ever created.\n");
-    return;
-  }
-  for (i = 0; i < g_nobjs; i++) {
-    if (g_objs[i]->owner)
-      owned++;
-    else if (g_objs[i]->live)
-      live++;
-    else
-      retired++;
-  }
-  x2_log_info("  d3d8: %d COM object(s) -- %d still referenced, %d released to "
-              "zero\n",
-              g_nobjs - owned, live, retired);
-  if (owned)
-    x2_log_info("        and %d container-owned subresource(s), whose "
-                "references are counted on their container\n",
-                owned);
-  for (i = 0; i < g_nobjs; i++)
-    if (!g_objs[i]->owner && g_objs[i]->live && g_objs[i]->refs > 0)
-      x2_log_info("        %-26s 0x%08x  %ld reference(s)\n",
-                  g_iface[g_objs[i]->iface].name, g_objs[i]->guest,
-                  g_objs[i]->refs);
-}
-
-D3D8Object *d3d8_object_from_guest(uint32_t g) { return g_by_guest.find(g); }
 
 /* ---- dispatch ---------------------------------------------------------- */
 
@@ -374,13 +229,14 @@ static D3D8Object *called_object(const MethodRec *r, uint32_t this_ptr) {
     x86_diag_dump();
     abort();
   }
-  if (self->iface != r->id) {
+  if (d3d8_object_iface(self) != r->id) {
     /* Possible and legitimate for the IUnknown prefix, but nothing else:
        a texture called through a device vtable is a bug in whoever handed
        the pointer over. */
     x2_log_error("\n*** %s::%s was called on a %s. The vtable and the object "
                  "disagree about what this is.\n",
-                 g_iface[r->id].name, r->name, g_iface[self->iface].name);
+                 g_iface[r->id].name, r->name,
+                 g_iface[d3d8_object_iface(self)].name);
     abort();
   }
   return self;
@@ -421,15 +277,22 @@ static void dispatch(CPU *C) {
   g_returned = prev_returned;
 }
 
+void d3d8_iface_vtable_state(D3D8IfaceId id, x2::kept::Stream &stream) {
+  Iface *f = iface_of(id);
+  stream.value(f->vtable);
+}
+
 uint32_t d3d8_iface_vtable(D3D8IfaceId id) {
   Iface *f = iface_of(id);
   int k;
 
-  if (f->vtable)
+  if (f->recs)
     return f->vtable;
 
   check_order();
-  f->vtable = guest_malloc((uint32_t)f->nmethods * 4u);
+  /* A suspended game brings the table's place along. */
+  if (!f->vtable)
+    f->vtable = guest_malloc((uint32_t)f->nmethods * 4u);
   f->recs = (MethodRec *)calloc((size_t)f->nmethods, sizeof *f->recs);
   if (!f->vtable || !f->recs) {
     x2_log_error("d3d8: out of memory building %s's vtable\n", f->name);

@@ -1,4 +1,5 @@
 #include "main_menu_row.hpp"
+#include "kept_state.h"
 
 #include "../input/touch_cards.hpp"
 #include "game_update.hpp"
@@ -113,6 +114,8 @@ public:
     menu_ = row_ = 0u;
   }
 
+  void put_away(const CPU &cpu) { destroy(cpu, row_); }
+
   /* True when the pointer message was over the row, which takes it. */
   bool pointer(const CPU &cpu, std::uint32_t menu, ScenePoint point,
                std::uint32_t message) {
@@ -183,6 +186,7 @@ private:
 };
 
 SeventhRow g_row;
+X2_PUT_AWAY([](const CPU &cpu) { g_row.put_away(cpu); });
 
 bool on_main_menu(std::uint32_t menu) {
   return std::string_view(x2::menu::classify_menu(

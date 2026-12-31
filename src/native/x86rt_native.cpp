@@ -13,6 +13,7 @@
 #include "host_code_location.hpp"
 #include "host_imports.h"
 #include "module_name_memo.h"
+#include "native_thunks.h"
 #include "pe_map.h"
 #include "platform_posix.h"
 #include "platform_strings.h"
@@ -824,215 +825,31 @@ const char *x86_native_name_at(uint32_t addr) {
   return name;
 }
 
-/* ---- native import thunks ---------------------------------------------
- *
- * Some imports are implemented natively but are not another guest module,
- * so binding cannot point their IAT slot at a guest body. Their IAT entries
- * receive synthetic guest addresses owned by the host-import dispatcher.
- *
- * So each such slot gets a synthetic address in a range this dispatcher owns,
- * and a call to one runs the stub. The range is deliberately NOT mapped: it is
- * never executed as code and never dereferenced, so leaving it unmapped means
- * a stray READ of one faults instead of returning a plausible word.
- *
- * The test for "implemented natively" is the one thing here that must not be
- * assumed: it compares the stub's address against the aborting default. A
- * module whose import is still the weak stub gets no thunk, and stays
- * poisoned, so nothing is silently promoted to "working".
- */
-static struct {
-  void (*stub)(CPU *);
-  const char *mod, *sym;
-  void *ctx;
-} g_thunk[THUNK_MAX];
-static int g_nthunk;
-
 /* The context of the callback currently executing, for x86_callback_ctx. A
    native class's hooks are shared C functions -- what distinguishes one
    class's getClassMetaSafe from another's is the synthetic address the guest
    called, so the dispatcher hands that identity to the callee. */
 static void *g_cb_ctx;
 
-/*
- * A guest-callable address for an import this host implements.
- *
- * The answer comes from the host import registry (host_imports.h), which is a
- * property of this binary: an entry in the registry is an implementation.
- *
- * `sym` NULL means look up `ordinal` instead; WS2_32 is imported that way.
- *
- * The same import asked for twice gets the same address: GetProcAddress can be
- * called in a loop, and minting a fresh thunk per call both exhausts the table
- * and makes two pointers to one function compare unequal.
- */
-uint32_t x86_native_thunk_at(const char *mod, const char *sym,
-                             uint32_t ordinal) {
-  const char *dll = NULL;
-  const HostImport *e = host_import_find(mod, sym, ordinal, &dll);
-  int i;
-  if (!e)
-    return 0;
-  for (i = 0; i < g_nthunk; i++)
-    if (g_thunk[i].stub == e->stub && g_thunk[i].mod == dll)
-      return THUNK_BASE + (uint32_t)i * 16u;
-  if (g_nthunk == THUNK_MAX)
-    return 0;
-  /* The registry's strings, not the caller's: `mod` and `sym` can point into
-     a mapped image's import directory, and a report reads them much later. */
-  g_thunk[g_nthunk].stub = e->stub;
-  g_thunk[g_nthunk].mod = dll;
-  g_thunk[g_nthunk].sym = e->sym;
-  g_nthunk++;
-  return THUNK_BASE + (uint32_t)(g_nthunk - 1) * 16u;
-}
-
-uint32_t x86_native_thunk(const char *mod, const char *sym) {
-  return sym ? x86_native_thunk_at(mod, sym, 0) : 0;
-}
-
-/*
- * A synthetic guest address for a native C function that is NOT an import.
- *
- * The thunk range above exists so guest code can call native implementations of
- * things it imports. Substituting an engine class through ARK needs the same
- * trick for a different reason: libIGCore is handed function POINTERS at
- * registration (getClassMetaSafe, retrieveVTablePointer, arkRegisterInitialize)
- * and calls them back later, and every slot of the class's vtable is a pointer
- * the engine will dispatch through. Those must be addresses the guest can call,
- * and a host function pointer is 64 bits and in the wrong address space.
- *
- * Same table, same dispatch, same ring entries -- the only difference is that
- * the slot is claimed directly rather than found by import name. `owner` and
- * `name` are what a boundary-ring line or a fault report will say, so they are
- * required: an anonymous callback is one that cannot be identified in the very
- * report that needs to name it.
- */
-uint32_t x86_native_callback(void (*fn)(CPU *), const char *owner,
-                             const char *name, void *ctx) {
-  if (!fn || !owner || !name) {
-    x2_log_error("x86_native_callback: refusing to register an "
-                 "unnamed or NULL callback (fn=%p owner=%s name=%s)\n",
-                 (void *)fn, owner ? owner : "(null)", name ? name : "(null)");
-    abort();
-  }
-  if (g_nthunk == THUNK_MAX) {
-    x2_log_error("x86_native_callback: the %d-entry synthetic address "
-                 "table is full; %s::%s cannot be given a guest "
-                 "address. Raise THUNK_MAX.\n",
-                 THUNK_MAX, owner, name);
-    abort();
-  }
-  g_thunk[g_nthunk].stub = fn;
-  g_thunk[g_nthunk].mod = owner;
-  g_thunk[g_nthunk].sym = name;
-  g_thunk[g_nthunk].ctx = ctx;
-  g_nthunk++;
-  return THUNK_BASE + (uint32_t)(g_nthunk - 1) * 16u;
-}
-
 void *x86_callback_ctx(void) { return g_cb_ctx; }
-
-/*
- * Entry points of a module this host implements but NOTHING statically imports.
- *
- * x86_native_thunk above answers by searching the mapped modules' IMPORT
- * tables, which is right for a symbol some module links against -- and useless
- * for one the guest resolves at run time. XMen2.exe builds the path to
- * dinput8.dll from GetSystemDirectoryA, LoadLibraryAs it and asks for
- * DirectInput8Create by name; no import table mentions either, so there was
- * nothing for GetProcAddress to find and input was disabled wholesale
- * (issue #32).
- *
- * Registering here is also what makes "does this host implement that module"
- * answerable from ONE place: LoadLibraryA used to consult a hand-written list
- * of module names, which is a second source of truth that drifts from the set
- * of functions actually implemented.
- */
-#define NATIVE_EXPORT_MAX 32
-static struct {
-  const char *mod, *sym;
-  uint32_t addr;
-} g_nexport[NATIVE_EXPORT_MAX];
-static int g_nnexport;
-
-void x86_native_export(const char *mod, const char *sym, void (*fn)(CPU *)) {
-  if (g_nnexport == NATIVE_EXPORT_MAX) {
-    x2_log_error("x86_native_export: the %d-entry table is full; "
-                 "%s!%s cannot be published.\n",
-                 NATIVE_EXPORT_MAX, mod, sym);
-    abort();
-  }
-  g_nexport[g_nnexport].mod = mod;
-  g_nexport[g_nnexport].sym = sym;
-  g_nexport[g_nnexport].addr = x86_native_callback(fn, mod, sym, NULL);
-  g_nnexport++;
-}
-
-uint32_t x86_native_export_addr(const char *mod, const char *sym) {
-  int i;
-  if (!mod || !sym)
-    return 0;
-  for (i = 0; i < g_nnexport; i++)
-    if (strcasecmp(g_nexport[i].mod, mod) == 0 &&
-        strcmp(g_nexport[i].sym, sym) == 0)
-      return g_nexport[i].addr;
-  return 0;
-}
-
-int x86_native_module_implemented(const char *mod) {
-  int i;
-  if (!mod)
-    return 0;
-  for (i = 0; i < g_nnexport; i++)
-    if (strcasecmp(g_nexport[i].mod, mod) == 0)
-      return 1;
-  return 0;
-}
-
-void x86_native_export_report(void) {
-  int i;
-  if (!g_nnexport) {
-    x2_log_info("  native exports: none registered -- no module is offered to "
-                "LoadLibraryA beyond the ones this host maps.\n");
-    return;
-  }
-  x2_log_info(
-      "  native exports (resolvable by LoadLibraryA + GetProcAddress):\n");
-  for (i = 0; i < g_nnexport; i++)
-    x2_log_info("        %-14s %-24s 0x%08x\n", g_nexport[i].mod,
-                g_nexport[i].sym, g_nexport[i].addr);
-}
-
-/* Which import a thunk address belongs to, for diagnostics. A thunk that is
-   DEREFERENCED rather than called means the import is data, not a function --
-   and a thunk cannot serve data, so that import needs a real value. */
-const char *x86_thunk_name(uint32_t addr, const char **mod) {
-  uint32_t i;
-  if (addr < THUNK_BASE || addr >= THUNK_BASE + (uint32_t)THUNK_MAX * 16u)
-    return NULL;
-  i = (addr - THUNK_BASE) / 16u;
-  if ((int)i >= g_nthunk)
-    return NULL;
-  *mod = g_thunk[i].mod;
-  return g_thunk[i].sym;
-}
 
 int x86_native_thunk_call(uint32_t addr, CPU *C) {
   uint32_t i, in;
   if (addr < THUNK_BASE || addr >= THUNK_BASE + (uint32_t)THUNK_MAX * 16u)
     return 0;
   i = (addr - THUNK_BASE) / 16u;
-  if ((int)i >= g_nthunk || !g_thunk[i].stub)
+  if ((int)i >= x2::native::g_native_thunk_count ||
+      !x2::native::g_native_thunk[i].stub)
     return 0;
   in = C->reg[kX86pEsp];
   g_sample_ep = addr;
   {
     void *save = g_cb_ctx;
     unsigned long long excl = 0;
-    g_cb_ctx = g_thunk[i].ctx;
+    g_cb_ctx = x2::native::g_native_thunk[i].ctx;
     if (x86_hotep_armed())
       span_push();
-    g_thunk[i].stub(C);
+    x2::native::g_native_thunk[i].stub(C);
     if (x86_hotep_armed()) {
       excl = span_pop();
       g_host_import_ns += excl;
@@ -1040,7 +857,8 @@ int x86_native_thunk_call(uint32_t addr, CPU *C) {
     g_cb_ctx = save;
     x2::native::x86_thunk_probe_note(i, excl);
   }
-  ring_note(g_thunk[i].sym, addr, 0, in, C->reg[kX86pEsp], 0);
+  ring_note(x2::native::g_native_thunk[i].sym, addr, 0, in, C->reg[kX86pEsp],
+            0);
   /* Imports are recorded TOO. A hand-written stub has to pop its own
      arguments the way the __stdcall function it replaces does, and getting
      that wrong shifts the guest stack by a word -- the exact failure the
@@ -1049,7 +867,10 @@ int x86_native_thunk_call(uint32_t addr, CPU *C) {
   if (g_sc_armed && g_sc_out) {
     g_sc_records++;
     fprintf(g_sc_out, "IMPORT:%s %08x %08x %08x\n",
-            g_thunk[i].sym ? g_thunk[i].sym : "?", addr, in, C->reg[kX86pEsp]);
+            x2::native::g_native_thunk[i].sym
+                ? x2::native::g_native_thunk[i].sym
+                : "?",
+            addr, in, C->reg[kX86pEsp]);
   }
   return 1;
 }
@@ -1072,7 +893,10 @@ int x86_native_thunk_call(uint32_t addr, CPU *C) {
 int x86_native_body_at(uint32_t addr) {
   if (x86_is_thunk(addr)) {
     uint32_t t = (addr - THUNK_BASE) / 16u;
-    return (int)t < g_nthunk && g_thunk[t].stub ? 1 : 0;
+    return (int)t < x2::native::g_native_thunk_count &&
+                   x2::native::g_native_thunk[t].stub
+               ? 1
+               : 0;
   }
   return x86_override_bloom_has(addr) && owned_find(addr) >= 0;
 }
@@ -1126,8 +950,6 @@ static unsigned long g_ring_n;
  * point of a ring this size.
  */
 unsigned long x86_crossings(void) { return g_ring_n; }
-unsigned int x86_thunk_count(void) { return (unsigned int)g_nthunk; }
-unsigned int x86_thunk_capacity(void) { return (unsigned int)THUNK_MAX; }
 
 /* ---- the sampling profiler ----------------------------------------------
  *

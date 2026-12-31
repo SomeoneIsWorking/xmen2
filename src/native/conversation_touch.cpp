@@ -7,6 +7,7 @@
  * strings, and takes the conversation's pointer handler.
  */
 #include "conversation_touch.hpp"
+#include "kept_state.h"
 
 #include "../input/conversation_touch_layout.hpp"
 #include "../input/menu_touch_gaps.hpp"
@@ -254,6 +255,31 @@ public:
     restore(cpu);
   }
 
+  void state(x2::kept::Stream &stream) {
+    bool composed = composed_line_.has_value();
+    stream.value(composed);
+    std::string line = composed_line_.value_or("");
+    stream.text(line);
+    composed_line_.reset();
+    if (composed) {
+      composed_line_ = line;
+    }
+    auto count = static_cast<std::uint32_t>(responses_.size());
+    stream.count(count);
+    responses_.resize(count);
+    for (Response &response : responses_) {
+      stream.value(response.record);
+      stream.text(response.text);
+    }
+    stream.value(line_);
+    stream.value(bars_);
+    stream.value(bar_art_);
+    stream.value(panel_entity_);
+    stream.value(panel_art_);
+    stream.value(first_row_);
+    stream.value(attached_);
+  }
+
   /* The conversation's models go; the cards go with them. */
   void release(const CPU &cpu) {
     hidden(cpu);
@@ -463,6 +489,10 @@ private:
 };
 
 ConversationTouch g_conversation_touch;
+void conversation_state(x2::kept::Stream &stream) {
+  g_conversation_touch.state(stream);
+}
+X2_KEEP_BY(conversation_state);
 
 bool on_touch() { return x2::input::touch_runtime_active() != 0; }
 

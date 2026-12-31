@@ -9,6 +9,7 @@
  */
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 #include "stdcall_import.h"
 #include "threads.h"
 #include "winsock_host.h"
@@ -34,6 +35,7 @@ enum {
 };
 
 static uint32_t g_answer;
+X2_KEEP(g_answer);
 
 static uint32_t answer_block(void) {
   if (!g_answer) {

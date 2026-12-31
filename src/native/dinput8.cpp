@@ -1,3 +1,4 @@
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * DirectInput 8, as the EXE reaches it: not through an import, but by name at
@@ -27,6 +28,7 @@
 #include "dinput_pad.h"
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "guest_vtable.h"
 #include "player_input.h"
 #include "stdcall_import.h"
 #include "x86rt.h"
@@ -99,6 +101,7 @@ static const char *devclass_name(uint32_t t) {
 }
 
 static uint32_t g_vtable, g_object;
+X2_KEEP(g_vtable, g_object);
 static unsigned long g_creates;
 
 /* ---- the methods ------------------------------------------------------- */
@@ -440,23 +443,18 @@ static void build(void) {
       NULL, /* EnumDevicesBySemantics */
       NULL  /* ConfigureDevices */
   };
-  int k;
-  if (g_object)
-    return;
-
-  g_vtable = guest_malloc(VT_COUNT * 4u);
-  g_object = guest_malloc(8u);
-  if (!g_vtable || !g_object) {
-    x2_log_error("DINPUT8: no guest memory for the IDirectInput8 "
-                 "object\n");
+  x2::native::guest_vtable_fill(g_vtable, "IDirectInput8", impl, VT_NAME,
+                                m_unimplemented);
+  if (!g_object && !(g_object = guest_malloc(8u))) {
+    x2_log_error("DINPUT8: no guest memory for the IDirectInput8 object\n");
     abort();
   }
-  for (k = 0; k < VT_COUNT; k++)
-    WR32(g_vtable + (uint32_t)k * 4u,
-         x86_native_callback(impl[k] ? impl[k] : m_unimplemented,
-                             "IDirectInput8", VT_NAME[k], (void *)VT_NAME[k]));
   WR32(g_object + 0u, g_vtable);
-  WR32(g_object + 4u, 1u); /* refcount */
+}
+
+void x2::native::dinput8_object_again(void) {
+  if (g_object)
+    build();
 }
 
 /*
@@ -476,7 +474,10 @@ void imp_DINPUT8_DirectInput8Create(CPU *C) {
     C->reg[kX86pEsp] += 4u + 5u * 4u;
     return;
   }
-  build();
+  if (!g_object) {
+    build();
+    WR32(g_object + 4u, 1u); /* refcount */
+  }
   if (!g_creates++)
     x2_log_error("DINPUT8: DirectInput8Create(version=0x%x) -> a native "
                  "IDirectInput8 at 0x%08x. Input is no longer disabled "

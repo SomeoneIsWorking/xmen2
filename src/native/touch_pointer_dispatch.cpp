@@ -15,6 +15,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
+#include "suspended_game.h"
 #include "touch_menu_source.hpp"
 #include "win32_events.h"
 #include "win32_mouse.h"
@@ -159,6 +160,7 @@ TouchPointerDispatch g_touch_pointer;
 } // namespace
 
 extern "C" void x2_override_00401d70(CPU *cpu) {
+  x2::native::suspended_game_service(*cpu);
   g_touch_pointer.deliver(*cpu, x2::native::win32_events_hwnd());
   x86_guest_body(cpu, "XMen2.exe", kFrameUpdate);
 }

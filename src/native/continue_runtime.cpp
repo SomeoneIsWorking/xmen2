@@ -7,6 +7,7 @@
 #include "guest_heap.h"
 #include "guest_memory.h"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "lan_session.h"
 #include "main_menu_row.hpp"
 #include "save_catalog.h"
@@ -68,6 +69,10 @@ static int g_latest_ready;
 static int g_continue_command_armed;
 static bool g_online_offered;
 static x2::save::ContinueTransaction g_transaction;
+X2_KEEP(g_exe, g_text, g_seventh_label, g_continue_command, g_join_command,
+        g_join_text, g_original_command, g_original_commands_ready,
+        g_latest_leaf, g_strings_ready, g_latest_ready,
+        g_continue_command_armed, g_online_offered, g_transaction);
 
 static void continue_load_completed(int succeeded);
 

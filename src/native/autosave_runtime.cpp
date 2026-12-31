@@ -1,4 +1,5 @@
 #include "autosave_runtime.h"
+#include "kept_state.h"
 
 #include "../input/gameplay_control.h"
 #include "autosave_format.h"
@@ -49,17 +50,18 @@ uint32_t g_exe;
 
 x2::native::CampaignSnapshot *g_snapshot;
 
+int g_initialized;
+
 uint32_t g_last_manager_mode;
 
 X2GameplayControl g_last_control;
+X2_KEEP(g_policy, g_exe, g_last_manager_mode, g_last_control, g_initialized);
 
 AutosaveLastResult g_last_result;
 
 int g_last_errno;
 
 char g_last_leaf[x2::save::kSaveLeafCapacity];
-
-int g_initialized;
 
 void initialize(void) {
   if (g_initialized)

@@ -1,4 +1,5 @@
 #include "more_heroes.hpp"
+#include "kept_state.h"
 
 #include "../mods/mod_layout.hpp"
 #include "guest_body.h"
@@ -98,6 +99,20 @@ bool g_adding = false;
    looked for in vain while the table is filled. */
 std::map<std::string, int, std::less<>> g_ids;
 std::string g_missed;
+X2_KEEP(g_table, g_records, g_round, g_filling, g_adding);
+
+void more_ids_state(kept::Stream &stream) {
+  auto count = static_cast<std::uint32_t>(g_ids.size());
+  stream.count(count);
+  std::vector<std::pair<std::string, int>> ids(g_ids.begin(), g_ids.end());
+  ids.resize(count);
+  for (auto &[name, id] : ids) {
+    stream.text(name);
+    stream.value(id);
+  }
+  g_ids = {ids.begin(), ids.end()};
+}
+X2_KEEP_BY(more_ids_state);
 
 std::uint32_t argument(const CPU *cpu, std::uint32_t index = 0u) {
   return RD32(cpu->reg[kX86pEsp] + 4u + index * 4u);

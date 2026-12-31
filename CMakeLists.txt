@@ -1307,7 +1307,8 @@ add_test(NAME prompt_glyph_draw COMMAND test_prompt_glyph_draw)
 
 # The registry store: unbounded, with stable value addresses as it grows.
 add_executable(test_advapi32_store tests/test_advapi32_store.cpp
-               src/native/advapi32.cpp src/native/guest_memory.cpp
+               src/native/advapi32.cpp src/native/registry_open_keys.cpp
+               src/native/guest_memory.cpp
                src/native/guest_memory_arena.cpp tests/native_stubs.cpp)
 target_include_directories(test_advapi32_store
                            PRIVATE src/runtime/x86_abi src/native src/config)
@@ -2400,6 +2401,7 @@ set(X2_NATIVE_SOURCES
     src/native/pe_export_search.cpp
     src/native/platform_file_map.cpp
     src/native/win32_sdl.cpp
+    src/native/win32_keyboard_layout.cpp
     src/native/win32_mouse.cpp
     src/native/win32_pointer.cpp
     src/native/win32_events.cpp
@@ -2433,6 +2435,7 @@ set(X2_NATIVE_SOURCES
     src/native/win_path.cpp
     src/native/guest_path.cpp
     src/native/advapi32.cpp
+    src/native/registry_open_keys.cpp
     src/native/advapi32_host_store.cpp
     src/native/fault_selftest.cpp
     src/native/ole32.cpp
@@ -2601,6 +2604,11 @@ set(X2_NATIVE_SOURCES
     src/native/lan_coordinator.cpp
     src/native/online_requests.cpp
     src/native/opensu_link.cpp
+    src/native/native_thunks.cpp
+    src/native/suspended_game.cpp
+    src/native/kernel32_handles_state.cpp
+    src/native/threads_state.cpp
+    src/d3d8/d3d8_objects.cpp
     src/net/mod_download.cpp
     src/net/mod_request.cpp
     src/net/mod_share.cpp
@@ -2699,6 +2707,7 @@ set(X2_NATIVE_SOURCES
     src/d3d8/d3d8_lightlog.cpp
     src/d3d8/d3d8_surface.cpp
     src/d3d8/d3d8_resource.cpp
+    src/d3d8/d3d8_gpu_format.cpp
     src/d3d8/d3d8_texture_layout.cpp
     src/d3d8/d3d8_texture_luma.cpp
     src/d3d8/d3d8_pixel_shader.cpp
@@ -2712,6 +2721,7 @@ set(X2_NATIVE_SOURCES
     src/d3d8/d3d8_light_dump.cpp
     src/d3d8/d3d8_light_survey.cpp
     src/d3d8/d3d8_vertex_shader.cpp
+    src/d3d8/d3d8_vsconst_census.cpp
     src/d3d8/d3d8_vs_decode.cpp
     src/d3d8/d3d8_vs_execute.cpp
     src/d3d8/d3d8_vs_gpu.cpp

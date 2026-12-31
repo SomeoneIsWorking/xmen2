@@ -1,4 +1,5 @@
 #include "load_screen.h"
+#include "kept_state.h"
 
 #include "boot_mode_runtime.h"
 #include "mod_session.hpp"
@@ -54,6 +55,15 @@ void load_screen_frame_presented(void) {
       config::BootMode::Normal)
     progress.begin(LoadProgress::Kind::Start, presented_at);
 }
+
+/* A game that goes on has loaded already. */
+static void loaded_state(kept::Stream &stream) {
+  if (!stream.loading())
+    return;
+  presented_any = true;
+  game_thread = std::this_thread::get_id();
+}
+X2_KEEP_BY(loaded_state);
 
 void load_screen_level_begin(const char *map) {
   x2::mods::mods_level_loads();

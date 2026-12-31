@@ -1,4 +1,5 @@
 #include "outline_text.hpp"
+#include "kept_state.h"
 
 #include "guest_memory.h"
 #include "x2_log.h"
@@ -236,6 +237,7 @@ private:
 };
 
 Registry g_registry;
+X2_KEEP(g_registry);
 int g_enabled = -1;
 
 std::uint16_t drawn_code(const OutlineFont &font, std::uint16_t c) {

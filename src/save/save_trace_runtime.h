@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+struct X86pCpu;
+
 namespace x2::save {
 
 /* Runtime wiring for the bounded save evidence collector. The retail function
@@ -12,6 +14,8 @@ namespace x2::save {
    which then explicitly report disabled rather than pretending zero events. */
 void save_trace_asset_open(const char *guest_path, int succeeded);
 void save_trace_menu_open();
+/* The game is about to write a save; `cpu` stands at the function that does. */
+void save_trace_write_save(const X86pCpu &cpu);
 void save_trace_map_return(std::uint32_t map, int succeeded);
 std::size_t save_trace_runtime_report(char *out, std::size_t capacity);
 void save_trace_runtime_print();

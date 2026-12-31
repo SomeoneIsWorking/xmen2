@@ -3,6 +3,7 @@
 
 #include "guest_heap.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 #include "pe_map.h"
 #include "x2_log.h"
 #include "x86rt_native.h"
@@ -27,6 +28,7 @@ typedef struct TlsTemplate {
 
 static TlsTemplate g_templates[MAX_IMAGES];
 static uint32_t g_count;
+X2_KEEP(g_templates, g_count);
 
 int guest_teb_register_image(uint32_t base) {
   PeTlsDirectory dir;

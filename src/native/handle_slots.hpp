@@ -1,6 +1,8 @@
 #ifndef X2_HANDLE_SLOTS_HPP
 #define X2_HANDLE_SLOTS_HPP
 
+#include "kept_state.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -28,6 +30,13 @@ public:
   }
   std::uint32_t used() const {
     return static_cast<std::uint32_t>(slots_.size() - free_.size());
+  }
+
+  void state(kept::Stream &stream) {
+    stream.list(slots_);
+    std::vector<std::uint32_t> free(free_.begin(), free_.end());
+    stream.list(free);
+    free_.assign(free.begin(), free.end());
   }
 
 private:

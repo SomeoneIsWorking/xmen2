@@ -12,6 +12,7 @@
  */
 #include "cutscene_player.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 
 #include "../input/cutscene_skip.h"
 #include "../input/gameplay_control.h"
@@ -71,6 +72,7 @@ typedef struct CutscenePlayerRuntime {
 } CutscenePlayerRuntime;
 
 static CutscenePlayerRuntime g_player;
+X2_KEEP(g_player);
 
 static uint32_t current_context(void);
 

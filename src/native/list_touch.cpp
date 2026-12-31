@@ -13,6 +13,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "menu_action.hpp"
 #include "menu_item_access.hpp"
 #include "menu_item_memory.hpp"
@@ -252,6 +253,13 @@ public:
       card.release(call);
     }
     lists_.erase(found);
+  }
+
+  void put_away(const CPU &cpu) {
+    while (!lists_.empty()) {
+      restore(cpu, lists_.begin()->first);
+      destroy(cpu, lists_.begin()->first);
+    }
   }
 
   std::optional<x2::native::ListTouchDrawn> drawn(std::uint32_t self) const {
@@ -579,6 +587,7 @@ private:
 };
 
 ListTouch g_list_touch;
+X2_PUT_AWAY([](const CPU &cpu) { g_list_touch.put_away(cpu); });
 
 } // namespace
 

@@ -26,6 +26,15 @@ uint32_t k32_handle_alloc(int kind) {
   abort();
 }
 
+Handle *k32_handle_table(void) { return g_h; }
+
+void k32_handle_file(uint32_t handle, int fd, const char *path, int flags) {
+  Handle &h = g_h[handle - 1];
+  h.fd = fd;
+  h.flags = flags;
+  snprintf(h.dirpath, sizeof h.dirpath, "%s", path);
+}
+
 Handle *k32_handle_get(uint32_t h, int kind) {
   if (h == 0 || h > MAX_HANDLES || !g_h[h - 1].kind) {
     x2_log_error("kernel32: handle %u is not open\n", h);

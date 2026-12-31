@@ -1,4 +1,5 @@
 #include "boot_mode_runtime.h"
+#include "kept_state.h"
 
 #include "save_catalog.h"
 
@@ -16,6 +17,8 @@ x2::save::SaveCandidate g_latest;
 int g_ready;
 
 int g_continue_pending;
+
+X2_KEEP(g_ready, g_decision, g_latest, g_continue_pending);
 
 int g_catalog_failed;
 

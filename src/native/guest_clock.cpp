@@ -1,4 +1,6 @@
 #include "guest_clock.h"
+#include "kept_objects.h"
+#include "kept_state.h"
 #include <lucent/log_c.h>
 
 #include <atomic>
@@ -71,6 +73,14 @@ double guest_clock_now_s(void) {
   if (g_frozen_at != 0.0)
     return g_frozen_at;
   return real_now_s() + g_skew;
+}
+
+void x2::native::guest_clock_state(x2::kept::Stream &stream) {
+  double now = guest_clock_now_s();
+  stream.value(now);
+  stream.value(g_start_real);
+  if (stream.loading())
+    g_skew = now - real_now_s();
 }
 
 void guest_clock_freeze(void) {

@@ -7,6 +7,7 @@
 #include "guest_heap.h"
 #include "guest_layout.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 #include "kernel32_handles.h"
 #include "platform_mman.h"
 #include "stdcall_import.h"
@@ -115,6 +116,7 @@ static struct {
   uint32_t base, size;
 } g_decommit[MAX_DECOMMIT];
 static int g_ndecommit, g_decommit_lost;
+X2_KEEP(g_reserved_bytes, g_reserved, g_nreserved, g_decommit, g_ndecommit);
 
 /* The decommitted range containing `addr`, if any. */
 static int guest_decommitted(uint32_t addr, uint32_t *base, uint32_t *size) {

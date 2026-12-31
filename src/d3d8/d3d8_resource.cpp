@@ -16,6 +16,8 @@
  * that.
  */
 #include "d3d8_com.h"
+#include "d3d8_gpu_format.h"
+#include "d3d8_kept.h"
 #include "d3d8_resource.h"
 #include "d3d8_surface.h"
 #include "d3d8_texture_layout.h"
@@ -132,45 +134,6 @@ static const Resource *const_res_of(const D3D8Object *o) {
   return (const Resource *)d3d8_object_ctx(o);
 }
 
-/* ---- format translation ------------------------------------------------ */
-
-/*
- * D3D format to backend format.
- *
- * Returns 0 for anything this backend does not have, and the CALLER refuses
- * with the D3D name -- rather than substituting a format that "looks close",
- * which produces a texture that samples wrong and gets blamed on the art.
- */
-static GpuFormat gpu_format_of(uint32_t d3dfmt) {
-  switch (d3dfmt) {
-  case D3DFMT_R8G8B8:
-    return GPU_FMT_BGR8;
-  case D3DFMT_A8R8G8B8:
-  case D3DFMT_X8R8G8B8:
-    return GPU_FMT_BGRA8;
-  case D3DFMT_DXT1:
-    return GPU_FMT_BC1;
-  case D3DFMT_DXT2:
-  case D3DFMT_DXT3:
-    return GPU_FMT_BC2;
-  case D3DFMT_DXT4:
-  case D3DFMT_DXT5:
-    return GPU_FMT_BC3;
-  case D3DFMT_R5G6B5:
-    return GPU_FMT_R5G6B5;
-  case D3DFMT_X1R5G5B5:
-    return GPU_FMT_X1R5G5B5;
-  case D3DFMT_A1R5G5B5:
-    return GPU_FMT_A1R5G5B5;
-  case D3DFMT_A4R4G4B4:
-    return GPU_FMT_A4R4G4B4;
-  case D3DFMT_A8:
-    return GPU_FMT_A8;
-  default:
-    return (GpuFormat)0;
-  }
-}
-
 /* ---- addressing one mip level of one face ------------------------------ */
 
 static uint32_t level_offset(Resource *r, uint32_t level) {
@@ -225,7 +188,7 @@ static void sub_dims(Resource *r, uint32_t sub, uint32_t *w, uint32_t *h) {
 static D3D8Object *texture_new(uint32_t w, uint32_t h, uint32_t levels,
                                uint32_t usage, uint32_t format, uint32_t pool,
                                uint32_t faces) {
-  GpuFormat gf = gpu_format_of(format);
+  GpuFormat gf = d3d8_gpu_format(format);
   Resource *r;
   const char *who = (faces == 6) ? "CreateCubeTexture" : "CreateTexture";
 
@@ -983,6 +946,58 @@ void d3d8_resource_install(void) {
                        (int)(sizeof g_vbuf_impl / sizeof g_vbuf_impl[0]));
   d3d8_iface_implement(D3D8_IF_IDirect3DIndexBuffer8, g_ibuf_impl,
                        (int)(sizeof g_ibuf_impl / sizeof g_ibuf_impl[0]));
+}
+
+void *x2::d3d8::d3d8_resource_state(void *resource, D3D8IfaceId kind,
+                                    x2::kept::Stream &stream) {
+  auto *r = static_cast<Resource *>(resource);
+  if (!r && !(r = static_cast<Resource *>(calloc(1, sizeof *r))))
+    throw x2::kept::Error("There is not enough memory.");
+  D3D8Object **surfaces = r->level_surface;
+  uint8_t has_surfaces = surfaces != nullptr;
+  stream.raw(r, sizeof *r);
+  stream.value(has_surfaces);
+  if (stream.loading())
+    surfaces =
+        has_surfaces
+            ? static_cast<D3D8Object **>(calloc(sub_count(r), sizeof *surfaces))
+            : nullptr;
+  for (uint32_t i = 0; has_surfaces && i < sub_count(r); i++)
+    kept_object(surfaces[i], stream);
+  if (!stream.loading())
+    return r;
+  r->level_surface = surfaces;
+  r->gtex = 0;
+  r->gbuf = 0;
+  if (!r->guest_bytes) /* released */
+    return r;
+  if (r->is_texture) {
+    r->gtex = r->faces == 6
+                  ? gpu_texture_create_cube(r->w, d3d8_gpu_format(r->format),
+                                            r->levels)
+                  : gpu_texture_create(r->w, r->h, d3d8_gpu_format(r->format),
+                                       r->levels);
+    for (uint32_t sub = 0; r->gtex && sub < sub_count(r); sub++) {
+      uint32_t w, h;
+      sub_dims(r, sub, &w, &h);
+      if (!gpu_texture_upload_face(
+              r->gtex, sub / r->levels, sub % r->levels,
+              guest_memory_const_pointer(r->guest_bytes + sub_offset(r, sub)),
+              d3d8_level_bytes(r->format, w, h)))
+        throw x2::kept::Error("A picture could not be made again.");
+    }
+  } else {
+    r->gbuf = gpu_buffer_create(
+        kind == D3D8_IF_IDirect3DIndexBuffer8 ? GPU_BUF_INDEX : GPU_BUF_VERTEX,
+        r->bytes);
+    if (r->gbuf &&
+        !gpu_buffer_upload(
+            r->gbuf, 0, guest_memory_const_pointer(r->guest_bytes), r->bytes))
+      throw x2::kept::Error("A shape could not be made again.");
+  }
+  if (!r->gtex && !r->gbuf)
+    throw x2::kept::Error("A picture could not be made again.");
+  return r;
 }
 
 void d3d8_resource_attach_destructor(D3D8Object *o) {

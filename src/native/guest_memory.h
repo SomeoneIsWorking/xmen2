@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <vector>
 
 #include "guest_layout.h"
 
@@ -207,5 +208,16 @@ int guest_memory_map_any(uint32_t first, uint32_t last, size_t alignment,
 int guest_memory_protect(uint32_t address, size_t size, int protection);
 int guest_memory_release(uint32_t address, size_t size);
 int guest_memory_is_readable(uint32_t address, size_t size);
+
+/* Mapped pages of one protection, side by side. */
+struct GuestMemoryRun {
+  uint32_t address, size;
+  int protection;
+};
+/* All of the guest's memory, in order. */
+std::vector<GuestMemoryRun> guest_memory_runs(void);
+/* The guest has these runs instead of the ones it had, all of them zero,
+   readable and writable; guest_memory_protect gives them their protection. */
+bool guest_memory_replace(const std::vector<GuestMemoryRun> &runs);
 
 #endif

@@ -1,4 +1,5 @@
 #include "exact_save_load.h"
+#include "kept_state.h"
 #include "x2_log.h"
 
 #include "guest_call.hpp"
@@ -32,6 +33,7 @@ enum {
 };
 
 static uint32_t g_leaf_guest;
+X2_KEEP(g_leaf_guest);
 static uint32_t g_pending_exe;
 static x2::native::ExactSaveLoadOwner g_owner;
 static x2::native::ExactSaveLoadCompletion g_completion;

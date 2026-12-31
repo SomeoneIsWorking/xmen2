@@ -19,7 +19,8 @@ struct Handle {
   int fd;
   HostDirectory *dir;
   char pattern[256];
-  char dirpath[1024];
+  char dirpath[1024]; /* where a search looks; the path of a file */
+  int flags;          /* a file's, as opened */
   void *map;
   size_t maplen;
   /* How many guest threads are blocked on this object right now, and how
@@ -63,6 +64,10 @@ Handle *k32_handle_get(uint32_t handle, int kind);
 /* A free slot of the given kind, zeroed with fd -1; stops the process when the
    table is full. */
 uint32_t k32_handle_alloc(int kind);
+
+/* The host file behind a handle, and how to open it again. */
+void k32_handle_file(uint32_t handle, int fd, const char *path, int flags);
+Handle *k32_handle_table(void);
 
 /* The handle-table half of a guest thread: threads.cpp owns the thread. */
 uint32_t k32_handle_for_thread(void *rec);

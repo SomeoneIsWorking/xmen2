@@ -11,6 +11,7 @@
 #include "guest_memory.h"
 #include "guest_memory_view.hpp"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "retail_entities.hpp"
 #include "retail_hero_table.hpp"
 #include "settings_store.h"
@@ -363,8 +364,18 @@ void ExtractionRevive::forget_getting_up() {
   getting_up_.clear();
 }
 
+void ExtractionRevive::state(kept::Stream &stream) {
+  const std::lock_guard lock(mutex_);
+  stream.value(next_scan_);
+  stream.value(visit_);
+  stream.list(getting_up_);
+}
+
 namespace {
 ExtractionRevive g_revive;
+
+void revive_state(kept::Stream &stream) { g_revive.state(stream); }
+X2_KEEP_BY(revive_state);
 
 void get_up_end_override(CPU *cpu) { g_revive.get_up_end(cpu); }
 

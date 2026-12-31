@@ -23,6 +23,7 @@
 #include "guest_body.h"
 #include "guest_call.hpp"
 #include "guest_modules.h"
+#include "kept_state.h"
 #include "list_touch.hpp"
 #include "menu_action.hpp"
 #include "menu_item_access.hpp"
@@ -301,6 +302,12 @@ public:
       art.card.release(call);
     }
     owners_.erase(found);
+  }
+
+  void put_away(const CPU &cpu) {
+    while (!owners_.empty()) {
+      destroy(cpu, owners_.begin()->first);
+    }
   }
 
   /* Before CMenuTeam's update, so before any draw: on touch the skill rows
@@ -786,6 +793,7 @@ private:
 };
 
 TeamTouch g_team_touch;
+X2_PUT_AWAY([](const CPU &cpu) { g_team_touch.put_away(cpu); });
 
 } // namespace
 

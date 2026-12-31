@@ -1,3 +1,4 @@
+#include "kept_state.h"
 #include "x2_log.h"
 /*
  * WINMM -- the four multimedia-timer entry points libCriMovie imports.
@@ -189,6 +190,7 @@ static struct {
 } g_timer[MAX_TIMERS];
 static unsigned long g_pumps, g_fires, g_late_ms_total;
 static int g_pumping;
+X2_KEEP(g_timer);
 
 static void fire(int i) {
   /* void CALLBACK TimeProc(UINT id, UINT msg, DWORD user,

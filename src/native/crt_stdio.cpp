@@ -1,4 +1,5 @@
 #include "crt_format.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 
 /*
@@ -26,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -40,6 +42,10 @@
  */
 #define MAX_FILES 64
 static FILE *g_files[MAX_FILES];
+/* What each was opened with, to open it again. */
+static struct {
+  std::string path, mode;
+} g_opened[MAX_FILES];
 
 /*
  * _iob -- the guest's stdin/stdout/stderr.
@@ -57,6 +63,7 @@ static FILE *g_files[MAX_FILES];
 #define IOB_N 3
 #define IOB_SIZEOF_FILE 32u
 static uint32_t g_iob; /* guest address of _iob[0] */
+X2_KEEP(g_iob);
 
 namespace x2::native {
 
@@ -89,6 +96,31 @@ FILE *crt_file(uint32_t h) {
   return g_files[h - 1];
 }
 
+void crt_files_state(x2::kept::Stream &stream) {
+  for (int i = 0; i < MAX_FILES; i++) {
+    uint8_t open = g_files[i] != NULL;
+    stream.value(open);
+    if (!open)
+      continue;
+    auto &[path, mode] = g_opened[i];
+    stream.text(path);
+    stream.text(mode);
+    if (!stream.loading())
+      fflush(g_files[i]);
+    int64_t at = stream.loading() ? 0 : ftello(g_files[i]);
+    stream.value(at);
+    if (!stream.loading())
+      continue;
+    /* Opened again, a file being written must not be emptied. */
+    std::string again = mode;
+    if (const size_t w = again.find('w'); w != std::string::npos)
+      again.replace(w, 1, again.find('+') == std::string::npos ? "r+" : "r");
+    g_files[i] = host_fopen(path.c_str(), again.c_str());
+    if (!g_files[i] || fseeko(g_files[i], (off_t)at, SEEK_SET) != 0)
+      throw x2::kept::Error("A file the game was using is gone: " + path);
+  }
+}
+
 } // namespace x2::native
 
 void imp_MSVCR71_fopen(CPU *C) {
@@ -110,6 +142,7 @@ void imp_MSVCR71_fopen(CPU *C) {
     int repl = k32_open_replaced(guest, wr);
     const char *host = k32_open_path(guest, wr);
     g_files[i] = x2::native::host_fopen(host, mode);
+    g_opened[i] = {host, mode ? mode : ""};
     if (wr)
       host_dir_forget_for(host);
     k32_open_note(guest, g_files[i] != NULL, repl, host);

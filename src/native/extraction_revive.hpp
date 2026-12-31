@@ -13,6 +13,10 @@
 #include <mutex>
 #include <vector>
 
+namespace x2::kept {
+class Stream;
+}
+
 namespace x2::native {
 
 /* Where every extraction pad of the loaded map stands. */
@@ -24,6 +28,8 @@ public:
   void poll(CPU *cpu, double now);
   /* The get-up timer end (0x004220d0), for actors this revived. */
   void get_up_end(CPU *cpu);
+  /* For a suspended game. */
+  void state(kept::Stream &stream);
 
 private:
   double next_scan_ = 0.0;

@@ -9,6 +9,7 @@
  */
 #include "cutscene_dialogue.h"
 #include "guest_memory.h"
+#include "kept_state.h"
 
 #include "conversation_player.h"
 #include "guest_body.h"
@@ -36,6 +37,7 @@ typedef struct CutsceneDialogueRuntime {
 } CutsceneDialogueRuntime;
 
 static CutsceneDialogueRuntime g_dialogue;
+X2_KEEP(g_dialogue);
 
 static int stop_active_voice(CPU *cpu, uint32_t manager) {
   CPU call;

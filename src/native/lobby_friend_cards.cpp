@@ -1,4 +1,5 @@
 #include "lobby_friend_cards.hpp"
+#include "kept_state.h"
 
 #include "../input/touch_cards.hpp"
 #include "../input/touch_runtime.h"
@@ -109,6 +110,16 @@ public:
     }
   }
 
+  void put_away(const CPU &cpu) {
+    x2::guest::GuestCall call(cpu);
+    for (auto &[menu, lobby] : lobbies_) {
+      for (Row &row : lobby.rows) {
+        row.art.release(call);
+      }
+    }
+    lobbies_.clear();
+  }
+
   /* True when the pointer message was over a card, which takes it. */
   bool pointer(const CPU &cpu, std::uint32_t menu, ScenePoint point,
                std::uint32_t message) {
@@ -214,6 +225,7 @@ private:
 };
 
 LobbyCards g_cards;
+X2_PUT_AWAY([](const CPU &cpu) { g_cards.put_away(cpu); });
 
 bool on_lobby(std::uint32_t menu) {
   return std::string_view(x2::menu::classify_menu(

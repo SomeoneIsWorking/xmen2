@@ -14,6 +14,7 @@
  * the timeout killed the process during its own clean shutdown.
  */
 #include "../d3d8/d3d8_host.h"
+#include "../d3d8/d3d8_vsconst_census.h"
 #include "../input/touch_runtime.h"
 #include "alchemy_controller_bridge.h"
 #include "boot_blackout.h"
@@ -57,7 +58,6 @@ extern void k32_asset_report(void), ws2_report(void);
 extern void conversation_report(void);
 extern void x86_profiler_report(void);
 extern void shell32_report(void);
-extern void d3d8_vsconst_caller_report(void);
 
 namespace x2::native {
 

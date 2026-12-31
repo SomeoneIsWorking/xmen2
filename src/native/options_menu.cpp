@@ -1,3 +1,4 @@
+#include "kept_objects.h"
 #include "x2_log.h"
 /* The port's own menu commands.
  *
@@ -48,6 +49,7 @@ typedef struct {
 } PortCommand;
 
 static int g_registered;
+X2_KEEP(g_registered);
 /* The ctx of the next and previous step commands. */
 static const int kRowSteps[2] = {1, -1};
 
@@ -77,17 +79,21 @@ std::string port_option_command(int direction) {
 
 } // namespace x2::native
 
-static std::vector<PortCommand> port_commands() {
-  std::vector<PortCommand> commands = {
-      {"port_lan_join", x2::native::lan_join_command, "lan_session", nullptr},
-      {std::string(x2::native::kFriendRowCommand),
-       x2::native::friend_row_command, "friend_code_rows", nullptr}};
-  for (const int &direction : kRowSteps) {
-    commands.push_back({x2::native::port_option_command(direction),
-                        x2::native::port_option_step_command,
-                        "port_option_rows", const_cast<int *>(&direction)});
-  }
-  return commands;
+/* Kept, as the callbacks are named by them. */
+static const std::vector<PortCommand> &port_commands() {
+  static const std::vector<PortCommand> kept = [] {
+    std::vector<PortCommand> commands = {
+        {"port_lan_join", x2::native::lan_join_command, "lan_session", nullptr},
+        {std::string(x2::native::kFriendRowCommand),
+         x2::native::friend_row_command, "friend_code_rows", nullptr}};
+    for (const int &direction : kRowSteps) {
+      commands.push_back({x2::native::port_option_command(direction),
+                          x2::native::port_option_step_command,
+                          "port_option_rows", const_cast<int *>(&direction)});
+    }
+    return commands;
+  }();
+  return kept;
 }
 
 static void refuse_registration(const char *command, const char *reason) {
@@ -144,6 +150,14 @@ static void register_port_commands(const CPU *source) {
 }
 
 namespace x2::native {
+
+void options_commands_again(void) {
+  if (!g_registered)
+    return;
+  for (const PortCommand &command : port_commands())
+    x86_native_callback(command.run, command.owner, command.name.c_str(),
+                        command.ctx);
+}
 
 void override_005f4900(CPU *C) {
   x86_guest_body(C, "XMen2.exe", 0x005f4900u);

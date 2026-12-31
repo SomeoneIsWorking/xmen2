@@ -1,4 +1,5 @@
 #include "../diagnostics/last_seconds.hpp"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * The DirectSound voice registry, software mixer and host playback stream.
@@ -14,6 +15,7 @@
 #include "movie_audio.h"
 #include "win32_sdl.h"
 #include <atomic>
+#include <map>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -383,6 +385,47 @@ void dsound_mixer_fade_done(void) {
   for (int i = 0; i < g_nbuf; ++i)
     g_buf[i].faded = 0;
   dsound_mixer_unlock();
+}
+
+void dsound_mixer_state(x2::kept::Stream &stream) {
+  dsound_mixer_tick_silent();
+  dsound_mixer_lock();
+  stream.value(g_primary_rate);
+  int device = g_audio_attempted;
+  stream.value(device);
+  auto count = static_cast<std::uint32_t>(g_nbuf);
+  stream.count(count, sizeof(DSBuffer));
+  if (stream.loading()) {
+    free(g_buf);
+    g_buf = static_cast<DSBuffer *>(calloc(count + 1u, sizeof *g_buf));
+    if (!g_buf)
+      throw x2::kept::Error("There is not enough memory.");
+    g_nbuf = static_cast<int>(count);
+    g_capbuf = g_nbuf + 1;
+  }
+  /* Voices that play the same sound share its samples. */
+  std::map<std::uint32_t, SampleData *> samples;
+  for (DSBuffer *b = g_buf; b < g_buf + count; ++b) {
+    SampleData data = b->data ? *b->data : SampleData{};
+    stream.raw(b, sizeof *b);
+    stream.value(data);
+    if (!stream.loading())
+      continue;
+    b->data = nullptr;
+    if (b->used && data.guest_data) {
+      SampleData *&shared = samples[data.guest_data];
+      if (!shared) {
+        shared = static_cast<SampleData *>(malloc(sizeof *shared));
+        if (!shared)
+          throw x2::kept::Error("There is not enough memory.");
+        *shared = data;
+      }
+      b->data = shared;
+    }
+  }
+  dsound_mixer_unlock();
+  if (stream.loading() && device)
+    dsound_mixer_open_device();
 }
 
 int dsound_mixer_rate(void) { return g_primary_rate; }

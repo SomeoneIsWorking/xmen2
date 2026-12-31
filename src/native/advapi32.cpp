@@ -37,6 +37,7 @@
 #include "guest_memory.h"
 #include "host_files.h"
 #include "platform_strings.h"
+#include "registry_open_keys.h"
 #include "shell32.h"
 #include "stdcall_import.h"
 #include "x86rt.h"
@@ -81,33 +82,6 @@ static const char *hive_name(uint32_t h) {
   }
 }
 
-/* ---- open key handles --------------------------------------------------- */
-
-#define KEY_TOK 0x0E000000u
-/* Where the table starts. It GROWS; this is not a limit. */
-#define KEYS_INITIAL 32
-
-/*
- * The open-key table grows, because Windows has no small limit and the guest
- * leaks handles.
- *
- * It was a fixed 32, and the game opens more than that without closing them:
- * once the table was full every RegOpenKeyA returned 0, the game gave up on
- * its settings and quit before it ever reached CreateDevice -- an early exit
- * that looked intermittent and environmental for a whole session (issue #54)
- * because it depends on how many keys the stored registry makes it walk.
- *
- * The leak is REAL and still reported, once, with the count: a guest that
- * never calls RegCloseKey is worth knowing about. It is just not this host's
- * business to enforce a limit the platform does not have.
- */
-typedef struct {
-  int used;
-  char path[x2::native::MAX_PATH_];
-} KeyRec;
-static KeyRec *g_key;
-static int g_key_cap;
-
 /*
  * Resolve an HKEY to its path. A predefined hive is its own name; anything
  * else must be a handle this layer issued.
@@ -117,47 +91,8 @@ static int g_key_cap;
  * in the caller and inventing a path for it would hide it.
  */
 static const char *key_path(uint32_t h) {
-  const char *hv = hive_name(h);
-  if (hv)
-    return hv;
-  if (h >= KEY_TOK && h < KEY_TOK + (uint32_t)g_key_cap &&
-      g_key[h - KEY_TOK].used)
-    return g_key[h - KEY_TOK].path;
-  return NULL;
-}
-
-static uint32_t key_open(const char *path) {
-  int i, cap;
-  KeyRec *grown;
-
-  for (i = 0; i < g_key_cap; i++)
-    if (!g_key[i].used) {
-      g_key[i].used = 1;
-      snprintf(g_key[i].path, sizeof g_key[i].path, "%s", path);
-      return KEY_TOK + (uint32_t)i;
-    }
-  cap = g_key_cap ? g_key_cap * 2 : KEYS_INITIAL;
-  grown = static_cast<KeyRec *>(realloc(g_key, (size_t)cap * sizeof *grown));
-  if (!grown) {
-    x2_log_error("advapi32: out of memory growing the open-key table to "
-                 "%d; RegOpenKey will now FAIL and the guest will treat "
-                 "that as a missing setting.\n",
-                 cap);
-    return 0;
-  }
-  memset(grown + g_key_cap, 0, (size_t)(cap - g_key_cap) * sizeof *grown);
-  g_key = grown;
-  if (g_key_cap) {
-    static int told;
-    if (!told++)
-      x2_log_error("advapi32: more than %d registry keys are open at "
-                   "once -- the guest is not calling RegCloseKey. The "
-                   "table GROWS rather than failing (Windows has no "
-                   "such limit); the leak is counted at exit.\n",
-                   g_key_cap);
-  }
-  g_key_cap = cap;
-  return key_open(path);
+  const char *hive = hive_name(h);
+  return hive ? hive : x2::native::registry_key_path(h);
 }
 
 /* Join a parent path and a subkey, tolerating a NULL or empty subkey (which
@@ -337,7 +272,7 @@ static void reg_open(CPU *C, int ex) {
     return;
   }
   {
-    uint32_t h = key_open(full);
+    uint32_t h = x2::native::registry_key_open(full);
     if (!h) {
       ret_std(C, ERROR_ACCESS_DENIED, nargs);
       return;
@@ -381,7 +316,7 @@ static void reg_create(CPU *C, int ex) {
     x2::native::advapi32_store_save();
   }
   {
-    uint32_t h = key_open(full);
+    uint32_t h = x2::native::registry_key_open(full);
     if (!h) {
       ret_std(C, ERROR_ACCESS_DENIED, nargs);
       return;
@@ -635,9 +570,7 @@ void imp_ADVAPI32_RegEnumValueA(CPU *C) {
 }
 
 void imp_ADVAPI32_RegCloseKey(CPU *C) {
-  uint32_t h = A(0);
-  if (h >= KEY_TOK && h < KEY_TOK + (uint32_t)g_key_cap)
-    g_key[h - KEY_TOK].used = 0;
+  x2::native::registry_key_close(A(0));
   ret_std(C, ERROR_SUCCESS, 1);
 }
 
@@ -663,13 +596,10 @@ void x2::native::advapi32_install(void) {
 }
 
 void x2::native::advapi32_report(void) {
-  int i, n = 0, leaked = 0;
+  int i, n = 0;
   for (i = 0; i < static_cast<int>(g_val.size()); i++)
     if (g_val[i].used && strcmp(g_val[i].name, x2::native::KEY_MARK) != 0)
       n++;
-  for (i = 0; i < g_key_cap; i++)
-    if (g_key[i].used)
-      leaked++;
   x2::native::advapi32_store_save();
   if (!g_reads && !g_writes) {
     x2_log_info("  advapi32: the registry was never touched.\n");
@@ -678,8 +608,9 @@ void x2::native::advapi32_report(void) {
   x2_log_info("  advapi32: %lu read(s) (%lu found nothing), %lu write(s); %d "
               "value(s) now stored in %s\n",
               g_reads, g_misses, g_writes, n, store_path());
+  const size_t leaked = x2::native::registry_keys_open();
   if (leaked)
-    x2_log_info("         %d key handle(s) were never closed -- the guest is "
+    x2_log_info("         %zu key handle(s) were never closed -- the guest is "
                 "leaking them.\n",
                 leaked);
 }

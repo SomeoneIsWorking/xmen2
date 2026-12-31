@@ -1,3 +1,5 @@
+#include "guest_vtable.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * DirectSound 8 boundary used by XMen2.exe.
@@ -49,12 +51,13 @@ typedef struct {
   unsigned refs;
 } DSObject;
 
-static DSObject g_ds;
+static DSObject g_ds = {.guest = 0, .refs = 1};
 static uint32_t g_ds_vtable, g_buf_vtable;
 static unsigned long g_creates, g_secondary_created, g_duplicates;
 static unsigned long g_buffer_plays, g_buffer_locks;
 static unsigned long g_buffer_releases;
 static uint32_t g_coop_hwnd, g_coop_level;
+X2_KEEP(g_ds, g_ds_vtable, g_buf_vtable, g_coop_hwnd, g_coop_level);
 
 enum {
   DSVT_QueryInterface,
@@ -636,28 +639,21 @@ static void build_vtables(void) {
                                                    b_Stop,
                                                    b_Unlock,
                                                    b_Restore};
-  int i;
-  if (g_ds_vtable)
-    return;
-  g_ds_vtable = guest_malloc(DSVT_COUNT * 4u);
-  g_buf_vtable = guest_malloc(BVT_COUNT * 4u);
-  g_ds.guest = guest_malloc(8u);
-  g_ds.refs = 1;
-  if (!g_ds_vtable || !g_buf_vtable || !g_ds.guest) {
-    x2_log_error("DSOUND: no guest memory for COM objects\n");
+  x2::native::guest_vtable_fill(g_ds_vtable, "IDirectSound", ds_impl, DS_NAME,
+                                ds_unimplemented);
+  x2::native::guest_vtable_fill(g_buf_vtable, "IDirectSoundBuffer", b_impl,
+                                BVT_NAME, b_unimplemented);
+  if (!g_ds.guest && !(g_ds.guest = guest_malloc(8u))) {
+    x2_log_error("DSOUND: no guest memory for the IDirectSound object\n");
     abort();
   }
-  for (i = 0; i < DSVT_COUNT; i++)
-    WR32(g_ds_vtable + i * 4u,
-         x86_native_callback(ds_impl[i] ? ds_impl[i] : ds_unimplemented,
-                             "IDirectSound", DS_NAME[i], (void *)DS_NAME[i]));
-  for (i = 0; i < BVT_COUNT; i++)
-    WR32(g_buf_vtable + i * 4u,
-         x86_native_callback(b_impl[i] ? b_impl[i] : b_unimplemented,
-                             "IDirectSoundBuffer", BVT_NAME[i],
-                             (void *)BVT_NAME[i]));
   WR32(g_ds.guest, g_ds_vtable);
   WR32(g_ds.guest + 4, g_ds.refs);
+}
+
+void x2::native::dsound_objects_again(void) {
+  if (g_ds_vtable)
+    build_vtables();
 }
 
 static void imp_DSOUND_DirectSoundCreate(CPU *C) {
@@ -668,7 +664,8 @@ static void imp_DSOUND_DirectSoundCreate(CPU *C) {
     ret_std(C, DSERR_INVALIDPARAM, 3);
     return;
   }
-  build_vtables();
+  if (!g_ds.guest)
+    build_vtables();
   g_creates++;
   g_ds.refs++;
   WR32(g_ds.guest + 4, g_ds.refs);

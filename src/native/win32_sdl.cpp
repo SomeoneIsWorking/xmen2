@@ -1,4 +1,5 @@
 #include "../config/environment.h"
+#include "kept_objects.h"
 #include "x2_log.h"
 /*
  * The Win32 surface libIGDisplay actually calls, implemented on SDL3 and libc.
@@ -168,6 +169,7 @@ void imp_USER32_DefWindowProcA(CPU *C) { ret_std(C, 0, 4); }
    them per-window rather than discarding them is the whole contract. */
 #define GWL_SLOTS 8
 static uint32_t g_gwl[GWL_SLOTS];
+X2_KEEP(g_gwl);
 
 static int gwl_index(int32_t idx) {
   /* GWL_USERDATA (-21), GWL_WNDPROC (-4), GWL_STYLE (-16), GWL_EXSTYLE (-20) */
@@ -554,21 +556,16 @@ void imp_USER32_UnregisterClassA(CPU *C) {
   ret_std(C, 1, 2);
 }
 
-void imp_USER32_CreateWindowExA(CPU *C) {
-  uint32_t name = A(2);
-  int32_t w = (int32_t)A(6), h = (int32_t)A(7);
+/* The one window, titled `name`. */
+static bool open_window(const char *name) {
+  int w, h;
   unsigned window_w, window_h;
   x2::config::Settings *settings = x2::config::settings_store();
   SDL_WindowFlags window_flags;
   char why[256];
-  if (g_win_live) {
-    x2_log_error("win32_sdl: a second window was requested; this layer "
-                 "backs the guest's HWNDs with exactly one\n");
-    abort();
-  }
   x2::presentation::render_size_window(settings, &window_w, &window_h);
-  w = (int32_t)window_w;
-  h = (int32_t)window_h;
+  w = (int)window_w;
+  h = (int)window_h;
   window_flags = (g_hide_windows ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE) |
                  SDL_WINDOW_HIGH_PIXEL_DENSITY;
   /*
@@ -583,19 +580,14 @@ void imp_USER32_CreateWindowExA(CPU *C) {
    * Desktop video drivers ignore the hint.
    */
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-  g_win =
-      SDL_CreateWindow(name ? guest_memory_as<const char>(name) : "x2native", w,
-                       h, window_flags);
+  g_win = SDL_CreateWindow(name, w, h, window_flags);
   if (!g_win) {
     x2_log_error("win32_sdl: SDL_CreateWindow failed: %s\n", SDL_GetError());
-    ret_std(C, 0, 12);
-    return;
+    return false;
   }
   g_win_live = 1;
   x2::presentation::live_resolution_note_surface(SDL_GetTicks());
   x2::ui::WindowIcon().apply(g_win);
-  g_gwl[1] = x2::native::win32_events_registered_wndproc();
-  x2::native::win32_events_set_wndproc(g_gwl[1]);
   x2::native::win32_events_window(g_win, HWND_MAIN_TOK, g_hide_windows);
   if (!g_hide_windows && !x2::presentation::window_settings_apply(
                              g_win, settings, why, (int)sizeof why))
@@ -613,7 +605,34 @@ void imp_USER32_CreateWindowExA(CPU *C) {
       config_override_get(x2::config::ConfigOverride::Display)
           ? config_override_get(x2::config::ConfigOverride::Display)
           : "");
+  return true;
+}
+
+void imp_USER32_CreateWindowExA(CPU *C) {
+  const uint32_t name = A(2);
+  if (g_win_live) {
+    x2_log_error("win32_sdl: a second window was requested; this layer "
+                 "backs the guest's HWNDs with exactly one\n");
+    abort();
+  }
+  if (!open_window(name ? guest_memory_as<const char>(name) : "x2native")) {
+    ret_std(C, 0, 12);
+    return;
+  }
+  g_gwl[1] = x2::native::win32_events_registered_wndproc();
+  x2::native::win32_events_set_wndproc(g_gwl[1]);
   ret_std(C, HWND_MAIN_TOK, 12);
+}
+
+void x2::native::win32_window_state(x2::kept::Stream &stream) {
+  int open = g_win_live;
+  stream.value(open);
+  if (!open)
+    return;
+  std::string title = stream.loading() ? "" : SDL_GetWindowTitle(g_win);
+  stream.text(title);
+  if (stream.loading() && !open_window(title.c_str()))
+    throw x2::kept::Error("The window could not be opened.");
 }
 
 void imp_USER32_DestroyWindow(CPU *C) {
@@ -795,6 +814,7 @@ void imp_USER32_ReleaseCapture(CPU *C) {
  * Pentium FDIV-bug fixup flag, and no CPU this will ever run on has that bug.
  */
 static uint32_t g_data_arena, g_data_used, g_data_size;
+X2_KEEP(g_data_arena, g_data_used, g_data_size);
 
 void x86_native_data_arena(uint32_t base, uint32_t size) {
   g_data_arena = base;
@@ -843,176 +863,4 @@ uint32_t x86_native_data_export(const char *mod, const char *sym) {
     }
   }
   return 0;
-}
-
-/* ---- keyboard layout ---------------------------------------------------
- *
- * MapVirtualKeyA, which XMen2.exe uses to build a scancode -> character table
- * for all 256 scancodes at input init (FUN_00629210, the loop at 0x006292e0):
- * MapVirtualKeyA(scancode, MAPVK_VSC_TO_VK) then MapVirtualKeyA(vk,
- * MAPVK_VK_TO_CHAR), once per scancode, so it can print a key's name.
- *
- * THE LAYOUT IS US, AND THAT IS A CHOICE, not a fact about the machine. Win32
- * answers from the active keyboard layout; this host has none, and reading the
- * X11/Wayland layout through SDL would still not give the VK numbering this
- * function is defined in terms of. US is what the game's own fixups assume --
- * it special-cases the result 0xb4 (an acute accent, which is what VK_OEM_7
- * produces on several European layouts) and rewrites it to 0x27, an
- * apostrophe -- so answering as US is answering the way the caller expects.
- * A non-US user sees key NAMES from a US layout; the keys themselves come from
- * SDL scancodes and are unaffected.
- *
- * Everything outside the table answers 0, which is what Win32 returns for a
- * code with no mapping. That matters here: 256 scancodes are queried and most
- * of them do not exist.
- */
-#define MAPVK_VK_TO_VSC 0
-#define MAPVK_VSC_TO_VK 1
-#define MAPVK_VK_TO_CHAR 2
-#define MAPVK_VSC_TO_VK_EX 3
-
-/* Set-1 scancode -> virtual-key code. Index is the scancode; 0 means none.
-   This is the same numbering DirectInput indexes its keyboard block by, which
-   is why the DIK_ table in dinput_device.cpp and this one agree by construction
-   rather than by coincidence. */
-static const unsigned char VK_OF_SCANCODE[128] = {
-    /* 00 */ 0,    0x1B, '1',  '2',  '3',  '4',  '5',  '6',
-    /* 08 */ '7',  '8',  '9',  '0',  0xBD, 0xBB, 0x08, 0x09,
-    /* 10 */ 'Q',  'W',  'E',  'R',  'T',  'Y',  'U',  'I',
-    /* 18 */ 'O',  'P',  0xDB, 0xDD, 0x0D, 0x11, 'A',  'S',
-    /* 20 */ 'D',  'F',  'G',  'H',  'J',  'K',  'L',  0xBA,
-    /* 28 */ 0xDE, 0xC0, 0x10, 0xDC, 'Z',  'X',  'C',  'V',
-    /* 30 */ 'B',  'N',  'M',  0xBC, 0xBE, 0xBF, 0x10, 0x6A,
-    /* 38 */ 0x12, ' ',  0x14, 0x70, 0x71, 0x72, 0x73, 0x74,
-    /* 40 */ 0x75, 0x76, 0x77, 0x78, 0x79, 0x90, 0x91, 0x67,
-    /* 48 */ 0x68, 0x69, 0x6D, 0x64, 0x65, 0x66, 0x6B, 0x61,
-    /* 50 */ 0x62, 0x63, 0x60, 0x6E, 0,    0,    0,    0x7A,
-    /* 58 */ 0x7B, 0,    0,    0,    0,    0,    0,    0,
-    /* 60 */ 0,    0,    0,    0,    0,    0,    0,    0,
-    /* 68 */ 0,    0,    0,    0,    0,    0,    0,    0,
-    /* 70 */ 0,    0,    0,    0,    0,    0,    0,    0,
-    /* 78 */ 0,    0,    0,    0,    0,    0,    0,    0};
-
-/* The EXTENDED half, which DirectInput encodes at scancode | 0x80 and which
-   Win32 reaches through MAPVK_VSC_TO_VK_EX. Listed as pairs because it is
-   sparse -- a 128-entry array of mostly zeros would hide how few there are. */
-static const struct {
-  unsigned char sc, vk;
-} VK_OF_SCANCODE_EXT[] = {{0x9C, 0x0D}, /* numpad enter */
-                          {0x9D, 0x11}, /* right control */
-                          {0xB5, 0x6F}, /* numpad divide */
-                          {0xB8, 0x12}, /* right alt */
-                          {0xC7, 0x24}, /* home */
-                          {0xC8, 0x26}, /* up */
-                          {0xC9, 0x21}, /* page up */
-                          {0xCB, 0x25}, /* left */
-                          {0xCD, 0x27}, /* right */
-                          {0xCF, 0x23}, /* end */
-                          {0xD0, 0x28}, /* down */
-                          {0xD1, 0x22}, /* page down */
-                          {0xD2, 0x2D}, /* insert */
-                          {0xD3, 0x2E}, /* delete */
-                          {0xDB, 0x5B}, {0xDC, 0x5C}, {0xDD, 0x5D}};
-
-/* Virtual key -> the UNSHIFTED character it produces, or 0 for a key that
-   produces none. Letters answer uppercase, which is what Win32 does. */
-static uint32_t vk_to_char(uint32_t vk) {
-  if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))
-    return vk;
-  switch (vk) {
-  case 0x20:
-    return ' ';
-  case 0x0D:
-    return '\r';
-  case 0x08:
-    return '\b';
-  case 0x09:
-    return '\t';
-  case 0x1B:
-    return 0x1B;
-  case 0xBA:
-    return ';';
-  case 0xBB:
-    return '=';
-  case 0xBC:
-    return ',';
-  case 0xBD:
-    return '-';
-  case 0xBE:
-    return '.';
-  case 0xBF:
-    return '/';
-  case 0xC0:
-    return '`';
-  case 0xDB:
-    return '[';
-  case 0xDC:
-    return '\\';
-  case 0xDD:
-    return ']';
-  case 0xDE:
-    return '\'';
-  case 0x6A:
-    return '*';
-  case 0x6B:
-    return '+';
-  case 0x6D:
-    return '-';
-  case 0x6E:
-    return '.';
-  case 0x6F:
-    return '/';
-  default:
-    if (vk >= 0x60 && vk <= 0x69)
-      return (uint32_t)('0' + (vk - 0x60));
-    return 0; /* F-keys, modifiers, arrows: no character */
-  }
-}
-
-void imp_USER32_MapVirtualKeyA(CPU *C) {
-  uint32_t code = A(0), type = A(1), i;
-
-  switch (type) {
-  case MAPVK_VSC_TO_VK:
-  case MAPVK_VSC_TO_VK_EX:
-    if (code < 128u) {
-      ret_std(C, VK_OF_SCANCODE[code], 2);
-      return;
-    }
-    for (i = 0; i < sizeof VK_OF_SCANCODE_EXT / sizeof VK_OF_SCANCODE_EXT[0];
-         i++)
-      if (VK_OF_SCANCODE_EXT[i].sc == code) {
-        ret_std(C, VK_OF_SCANCODE_EXT[i].vk, 2);
-        return;
-      }
-    ret_std(C, 0, 2);
-    return;
-  case MAPVK_VK_TO_VSC:
-    for (i = 1; i < 128u; i++)
-      if (VK_OF_SCANCODE[i] == code) {
-        ret_std(C, i, 2);
-        return;
-      }
-    ret_std(C, 0, 2);
-    return;
-  case MAPVK_VK_TO_CHAR:
-    ret_std(C, vk_to_char(code), 2);
-    return;
-  default:
-    /* A map type this host does not know. Answering 0 would be
-       indistinguishable from "no mapping" and the caller would believe
-       it, so say which. */
-    {
-      static uint32_t said = 0xFFFFFFFFu;
-      if (said != type) {
-        said = type;
-        x2_log_error("win32_sdl: MapVirtualKeyA map type %u is not "
-                     "implemented; answering 0, which the caller "
-                     "will read as 'no mapping'.\n",
-                     type);
-      }
-    }
-    ret_std(C, 0, 2);
-    return;
-  }
 }

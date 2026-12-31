@@ -1,3 +1,4 @@
+#include "kept_state.h"
 #include "x2_log.h"
 /*
  * Guest threads, serialized by one process-wide mutex.
@@ -151,6 +152,7 @@ static unsigned long g_quanta;   /* preemptions actually taken */
 static unsigned long g_created, g_exited, g_suspends, g_resumes, g_reaped;
 static unsigned long g_resume_unknown, g_suspend_unknown, g_resume_noop;
 static uint32_t g_next_tid = 1000;
+X2_KEEP(g_next_tid);
 
 static void guest_suspend_point(void);
 int scheduler_has_waiter(void) {

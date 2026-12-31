@@ -20,7 +20,8 @@ It is shown on the PC first, through openSU's `suspend` and `resume`, then on th
 
 ## What the game holds, and how each is made again
 
-Read from the code on 2026-12-31; nothing is tried yet.
+Nothing the game holds stops it. Tried on the PC on 2026-12-31: a new process goes on about a third of a second after its
+start.
 
 | what | where | made again from |
 | --- | --- | --- |
@@ -41,7 +42,7 @@ Read from the code on 2026-12-31; nothing is tried yet.
 | Imported functions | `x86rt_native`, an address by order of first use | the table by name, so the same addresses mean the same functions |
 | Movies | the original decoder's threads and files, as above | nothing of its own |
 | Network | `ws2_32` | not: the online game is over |
-| The port's native parts | file-scope state in `src/native` and `src/mods` | to be gone through one by one |
+| The port's native parts | file-scope state in `src/native` and `src/mods` | named by each owner with `X2_KEEP` or `X2_KEEP_BY`; what draws with the game's models gives them back first (`X2_PUT_AWAY`) |
 
 ## How a thread is made again
 
@@ -50,19 +51,21 @@ are whole, with EIP at the call. A new host thread gets them and goes on there w
 call anew. What is written beside: how long a timed wait still has, and the thread's `tsc`. This holds while the thread
 has one guest call on its host stack (`x86_guest_call_stack`).
 
-## What could stop it
+## Where it is taken
 
-- **The host's own call stack.** A native function of the port that called guest code, which then waits, has frames that
-  no file holds. Where each thread stands between two frames is looked at first. The main thread can be taken at a place
-  of our choice; the others only where they wait.
-- **The port's native state**, spread over about 150 files. What only counts or caches is left out; what the game's
-  behaviour depends on is written.
+At the entry of the game's frame function (`0x00401d70`): one guest thread is running, and only one guest call stands on
+the host's stack. The game goes on by calling that function again. Memory is about 350 MB, of which 56 MB are not zero.
+
+It is refused while a level loads, and while a film plays: the original decoder then has three more threads. Each stands
+in one guest call, so they can be made again as above.
 
 ## Order
 
-1. Where every thread stands, in a level, a menu, a movie and a loading screen.
-2. On the PC: save, end the process, start, load, go on, in a level. Then a menu, a conversation, a cutscene, a fight.
-3. openSU's `suspend` and `resume`, then Android: leave with Home, `adb shell am kill`, open it from the launcher.
-
-A version that only puts the team back at its place in the level is the stopgap if step 2 shows something that cannot be
-made again. Which one it was is then written here.
+1. Done: save, end the process, start, load, go on, seen in the game: in a level, a menu with an open page, a
+   conversation, the middle of a cutscene and of a fight; suspended again after going on; the next map; a save made
+   afterwards; with two mods on.
+2. `shared/game-suspend` in place of the plain file: packing, versions, a slot of its own; another version or another list
+   of mods is refused with a message.
+3. openSU's `suspend` and `resume`.
+4. A film's threads.
+5. Android: leave with Home, `adb shell am kill`, open it from the launcher.

@@ -12,6 +12,7 @@
  * them.
  */
 #include "options_screen.hpp"
+#include "kept_state.h"
 
 #include "../input/menu_touch_gaps.hpp"
 #include "../input/options_screen_layout.hpp"
@@ -126,6 +127,10 @@ std::string item_text(x2::guest::GuestCall &call, std::uint32_t self) {
              : std::string(x2::guest::guest_string(at, menu_text::kLineBytes));
 }
 
+/* A page was open when the game was suspended. */
+bool g_was_open;
+X2_KEEP(g_was_open);
+
 class OptionsScreen {
 public:
   bool draw(const CPU &cpu, std::uint32_t self) {
@@ -193,6 +198,22 @@ public:
       screens_.erase(at);
       return;
     }
+  }
+
+  /* A page open now is open at once when it is made again. */
+  bool put_away(const CPU &cpu) {
+    x2::guest::GuestCall call(cpu);
+    bool open = false;
+    for (auto &[menu, screen] : screens_) {
+      if (screen.save_in > 0) {
+        x2::native::port_option_save_retail(cpu);
+      }
+      open = open || screen.opened == kOpenDraws;
+      screen.art.release(call);
+    }
+    screens_.clear();
+    press_ = {};
+    return open;
   }
 
   void choose(const CPU &cpu, std::uint32_t menu, const PortOptionRow &option,
@@ -455,6 +476,7 @@ private:
       return found->second;
     }
     Screen &screen = screens_[menu];
+    screen.opened = std::exchange(g_was_open, false) ? kOpenDraws : 0;
     screen.title = item::named(call, menu, kTitle);
     screen.title_bar = item::named(call, menu, kTitleBar);
     screen.footer = item::named(call, menu, kFooter);
@@ -1006,6 +1028,7 @@ private:
 };
 
 OptionsScreen g_screen;
+X2_PUT_AWAY([](const CPU &cpu) { g_was_open = g_screen.put_away(cpu); });
 
 /* A row to choose at the next draw, and which way. */
 std::atomic<const PortOptionRow *> g_asked{nullptr};
