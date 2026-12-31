@@ -318,57 +318,25 @@ static void raise_light(const float down[3], float direction[3]) {
         down[k] * LOWEST_LIGHT_SINE;
 }
 
-/* The scene's sun among a draw's lights. The title hands its lamps over as
- * directional lights too, each pointing from the lamp to the object drawn and
- * as long as that way is; the sun's direction has length one. A lamp's shadows
- * would swing with whatever a frame draws first. */
-static const GpuLight *find_sun(const GpuDraw *draw) {
-  for (int i = 0; draw->lighting && i < draw->nlights; i++) {
-    const GpuLight *light = &draw->light[i];
-    if (light->type == GPU_LIGHT_DIRECTIONAL &&
-        (light->diffuse[0] != 0.0f || light->diffuse[1] != 0.0f ||
-         light->diffuse[2] != 0.0f) &&
-        fabsf(vector_dot(light->direction, light->direction) - 1.0f) < 0.01f)
-      return light;
-  }
-  return NULL;
+/* The way the light of the shadows falls, in the camera's space. */
+static void light_way(const GpuShadowScene *scene, float direction[3]) {
+  const float *view = scene->view;
+  const float down[3] = {-view[8], -view[9], -view[10]};
+  int k;
+  for (k = 0; k < 3; k++)
+    direction[k] = scene->sun[0] * view[k] + scene->sun[1] * view[4 + k] +
+                   scene->sun[2] * view[8 + k];
+  if (!scene->has_sun || !vector_normalize(direction) ||
+      vector_dot(direction, down) <= 0.0f)
+    memcpy(direction, down, sizeof down);
+  else
+    raise_light(down, direction);
 }
 
-bool gpu_shadow_draw_has_sun(const GpuDraw *draw) {
-  return find_sun(draw) != NULL;
-}
-
-/* The way the light of the shadows falls; 0 when this draw does not say. */
-static int light_way(const GpuDraw *draw, const GpuShadowScene *scene,
-                     float direction[3]) {
-  const GpuLight *light = find_sun(draw);
-  if (light) {
-    memcpy(direction, light->direction, sizeof light->direction);
-    if (!vector_normalize(direction))
-      return 0;
-  }
-  if (!scene)
-    return light != NULL;
-  {
-    const float *view = scene->view;
-    const float down[3] = {-view[8], -view[9], -view[10]};
-    if (!light && !scene->sunless)
-      return 0;
-    if (!light || vector_dot(direction, down) <= 0.0f)
-      memcpy(direction, down, sizeof down);
-    else
-      raise_light(down, direction);
-  }
-  return 1;
-}
-
-int gpu_shadow_frame_policy(const GpuDraw *draw, const GpuShadowScene *scene,
-                            uint32_t resolution, GpuShadowFramePolicy *out) {
-  float inverse_world[16], view_projection[16], inverse_view_projection[16];
-  static const float kSceneItself[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-                                         0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-                                         0.0f, 0.0f, 0.0f, 1.0f};
-  const float *view = scene ? scene->view : kSceneItself;
+int gpu_shadow_frame_policy(const GpuShadowScene *scene, uint32_t resolution,
+                            GpuShadowFramePolicy *out) {
+  float inverse_view_projection[16];
+  const float *view = scene->view;
   /* The map's axes hang on one of the scene's own, so it does not turn with
      the camera either. */
   const float *reference_up = &view[4];
@@ -376,14 +344,10 @@ int gpu_shadow_frame_policy(const GpuDraw *draw, const GpuShadowScene *scene,
   float bounds[GPU_SHADOW_CASCADES + 1];
   int i, x, y, z;
 
-  if (!draw || !out || resolution < 8 || !draw->lighting || draw->programmable)
+  if (resolution < 8 ||
+      !matrix_inverse(scene->view_projection, inverse_view_projection))
     return 0;
-  if (!light_way(draw, scene, out->light_direction) ||
-      !matrix_inverse(draw->world, inverse_world))
-    return 0;
-  gpu_matrix_multiply(inverse_world, draw->mvp, view_projection);
-  if (!matrix_inverse(view_projection, inverse_view_projection))
-    return 0;
+  light_way(scene, out->light_direction);
 
   i = 0;
   for (z = 0; z <= 1; z++)
@@ -408,7 +372,7 @@ int gpu_shadow_frame_policy(const GpuDraw *draw, const GpuShadowScene *scene,
   vector_cross(out->light_direction, right, up);
   if (!vector_normalize(up))
     return 0;
-  if (!fit_depth_plane(view_projection, corners, out) ||
+  if (!fit_depth_plane(scene->view_projection, corners, out) ||
       out->view_far - out->view_near < 1e-4f)
     return 0;
 

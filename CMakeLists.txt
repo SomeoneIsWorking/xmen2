@@ -2314,6 +2314,7 @@ set(X2_NATIVE_SOURCES
     src/native/attr_stack_verify.cpp
     src/native/box_cull.cpp
     src/native/box_cull_override.cpp
+    src/native/scene_render_override.cpp
     src/native/x87_exact.cpp
     src/native/skin_override.cpp
     src/native/ig_matrix.cpp

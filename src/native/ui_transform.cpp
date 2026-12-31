@@ -161,6 +161,14 @@ int ui_transform_current(uint32_t context, float mvp[16]) {
   return 1;
 }
 
+int ui_transform_camera(float view_projection[16]) {
+  const unsigned both = selector_bit(UI_VIEW) | selector_bit(UI_PROJECTION);
+  if ((g_valid & both) != both)
+    return 0;
+  x2::gpu::gpu_matrix_multiply(g_view, g_projection, view_projection);
+  return 1;
+}
+
 void ui_transform_report(void) {
   x2_log_info("  Engine UI transform: %lu computeMatrix_Dx call(s), %lu "
               "visual-context cache selection(s), %lu "

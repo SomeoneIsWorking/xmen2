@@ -17,7 +17,8 @@ void gpu_shadow_configure(int enabled, uint32_t resolution) {
   (void)resolution;
 }
 void gpu_shadow_frame_begin(void) {}
-void gpu_shadow_set_view(const float *) {}
+void gpu_shadow_scene_begin(const x2::gpu::GpuShadowScene *) {}
+void gpu_shadow_scene_end(void) {}
 bool gpu_shadow_light(float *) { return false; }
 void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
                        uint64_t vertex_serial, struct SDL_GPUBuffer *indices,
@@ -104,16 +105,11 @@ static SDL_GPUCommandBuffer *g_shadow_command;
 static SDL_GPURenderPass *g_shadow_pass;
 static x2::gpu::GpuShadowFramePolicy g_frame_policy;
 static int g_frame_policy_valid;
-static float g_view[16];
-static bool g_view_known;
-/* Whether the last whole frame had a light. */
-static bool g_lit;
-/* Whether this frame's draws had a sun so far, and the last one's none. */
-static bool g_sun_seen, g_sunless;
+/* The scene the policy was made for is being drawn. */
+static bool g_in_scene;
 static ShadowPipe g_pipelines[48];
 static unsigned g_pipeline_count;
 static unsigned long g_frames, g_frames_with_light, g_frames_submitted;
-static x2::gpu::GpuShadowFramePolicy g_last_policy;
 static GpuShadowReceiver g_frame_receiver;
 /* The frame command buffer (gpu_frame_epoch) that has a block pushed, and
    whether it is g_frame_receiver's. */
@@ -222,8 +218,8 @@ static int resources_ready(void) {
   }
   if (created)
     x2_log_info("gpu shadow: enabled, %u cascades of %ux%u in a sampleable "
-                "depth atlas; solid world packet policy, first title "
-                "directional light.\n",
+                "depth atlas; the solid draws of the title's scene, lit by its "
+                "sun.\n",
                 x2::gpu::GPU_SHADOW_CASCADES, tile_side(), tile_side());
   return 1;
 }
@@ -340,9 +336,6 @@ static SDL_GPUGraphicsPipeline *pipeline_for(const GpuDraw *draw) {
 }
 
 void gpu_shadow_frame_begin(void) {
-  g_lit = g_enabled && g_frame_policy_valid;
-  g_sunless = !g_sun_seen;
-  g_sun_seen = false;
   g_frame_policy_valid = 0;
   g_shadow_pass = NULL;
   g_shadow_command = NULL;
@@ -356,17 +349,12 @@ void gpu_shadow_frame_begin(void) {
   }
 }
 
-void gpu_shadow_set_view(const float view[16]) {
-  memcpy(g_view, view, sizeof g_view);
-  g_view_known = true;
-}
-
 bool gpu_shadow_light(float direction[3]) {
-  if (g_lit) {
-    memcpy(direction, g_last_policy.light_direction,
-           sizeof g_last_policy.light_direction);
+  if (g_in_scene) {
+    memcpy(direction, g_frame_policy.light_direction,
+           sizeof g_frame_policy.light_direction);
   }
-  return g_lit;
+  return g_in_scene;
 }
 
 static int begin_pass(void) {
@@ -412,6 +400,18 @@ static void build_frame_receiver(void) {
   pixel->darkness = SHADOW_DARKNESS;
 }
 
+void gpu_shadow_scene_begin(const x2::gpu::GpuShadowScene *scene) {
+  if (!g_shadow_command || g_frame_policy_valid ||
+      !x2::gpu::gpu_shadow_frame_policy(scene, tile_side(), &g_frame_policy))
+    return;
+  g_frame_policy_valid = 1;
+  g_in_scene = true;
+  g_frames_with_light++;
+  build_frame_receiver();
+}
+
+void gpu_shadow_scene_end(void) { g_in_scene = false; }
+
 void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
                        uint64_t vertex_serial, SDL_GPUBuffer *indices,
                        uint32_t first_index, SDL_GPUTexture *texture,
@@ -424,20 +424,10 @@ void gpu_shadow_record(const GpuDraw *draw, SDL_GPUBuffer *vertices,
   unsigned roles, cascade, tiles = 0;
   x2::gpu::GpuVertexBox box;
   int boxed;
-  if (!g_shadow_command || !draw || !vertices)
+  if (!g_in_scene || !draw || !vertices)
     return;
   roles = x2::gpu::gpu_shadow_draw_roles(draw);
-  g_sun_seen = g_sun_seen || x2::gpu::gpu_shadow_draw_has_sun(draw);
-  const x2::gpu::GpuShadowScene scene = {g_view, g_sunless};
-  if (!g_frame_policy_valid &&
-      x2::gpu::gpu_shadow_frame_policy(draw, g_view_known ? &scene : nullptr,
-                                       tile_side(), &g_frame_policy)) {
-    g_frame_policy_valid = 1;
-    g_frames_with_light++;
-    g_last_policy = g_frame_policy;
-    build_frame_receiver();
-  }
-  if (!(roles & x2::gpu::GPU_SHADOW_CASTER) || !g_frame_policy_valid)
+  if (!(roles & x2::gpu::GPU_SHADOW_CASTER))
     return;
   if (!resources_ready())
     return;
@@ -527,10 +517,11 @@ void gpu_shadow_frame_submit(void) {
     SDL_CancelGPUCommandBuffer(g_shadow_command);
   }
   g_shadow_command = NULL;
+  g_in_scene = false;
 }
 
 const GpuShadowReceiver *gpu_shadow_receiver(const GpuDraw *draw) {
-  if (!g_enabled || !g_frame_policy_valid || !g_shadow_pass ||
+  if (!g_in_scene || !g_shadow_pass ||
       !(x2::gpu::gpu_shadow_draw_roles(draw) & x2::gpu::GPU_SHADOW_RECEIVER))
     return nullptr;
   g_receivers++;
@@ -561,8 +552,8 @@ SDL_GPUTextureSamplerBinding gpu_shadow_binding(int enabled) {
 }
 
 void gpu_shadow_report(void) {
-  x2_log_info("  gpu shadow: %s, %ux%u; %lu/%lu frames selected a title "
-              "directional light, %lu submitted; %lu caster (%lu programmable) "
+  x2_log_info("  gpu shadow: %s, %ux%u; %lu/%lu frames had a scene of "
+              "the title, %lu submitted; %lu caster (%lu programmable) "
               "and %lu receiver (%lu programmable) draw(s), %lu resource/pass "
               "failure(s); %lu caster(s) kept the pipeline, %lu the vertex "
               "buffer, %lu the index buffer and %lu the sampler\n",
@@ -583,7 +574,7 @@ void gpu_shadow_report(void) {
     cascades[0] = '\0';
     for (i = 0; i < x2::gpu::GPU_SHADOW_CASCADES && used < sizeof cascades;
          i++) {
-      const x2::gpu::GpuShadowCascade *c = &g_last_policy.cascade[i];
+      const x2::gpu::GpuShadowCascade *c = &g_frame_policy.cascade[i];
       int n =
           snprintf(cascades + used, sizeof cascades - used,
                    "%s [%u] depth %.0f..%.0f: %.0f x %.0f world units "
@@ -597,7 +588,7 @@ void gpu_shadow_report(void) {
     }
     x2_log_info("  gpu shadow: last map spans%s; camera view %.0f..%.0f "
                 "deep\n",
-                cascades, g_last_policy.view_near, g_last_policy.view_far);
+                cascades, g_frame_policy.view_near, g_frame_policy.view_far);
   }
 }
 

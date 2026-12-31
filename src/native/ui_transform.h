@@ -14,6 +14,9 @@ void ui_transform_compute_matrix(CPU *C);
 /* Publish only the complete matrix set retained for this exact visual
    context. A matrix captured from another igDxVisualContext is never mixed. */
 int ui_transform_current(uint32_t context, float mvp[16]);
+/* The camera's space to clip, as it stands on the device; 0 before the engine
+   has set both of its matrices. */
+int ui_transform_camera(float view_projection[16]);
 void ui_transform_report(void);
 
 } // namespace x2::native

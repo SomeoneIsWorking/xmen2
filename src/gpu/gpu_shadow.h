@@ -35,11 +35,13 @@ struct SDL_GPUTexture;
 
 void gpu_shadow_configure(int enabled, uint32_t resolution);
 void gpu_shadow_frame_begin(void);
-/* The scene's world to the camera's space, in which the title hands over its
-   draws and lights; set while the frame's scene is walked, before its draws. */
-void gpu_shadow_set_view(const float view[16]);
-/* The way the light travels, in the camera's space, as of the last frame that
-   had one; false while no shadows are drawn. */
+/* The title draws one scene from here to the end: its solid draws cast and
+   receive shadows, whichever of them come first. A frame has shadows for one
+   scene, the first begun. */
+void gpu_shadow_scene_begin(const x2::gpu::GpuShadowScene *scene);
+void gpu_shadow_scene_end(void);
+/* The way the scene's light travels, in the camera's space; false while no
+   scene with shadows is drawn. */
 bool gpu_shadow_light(float direction[3]);
 void gpu_shadow_record(const GpuDraw *draw, struct SDL_GPUBuffer *vertices,
                        uint64_t vertex_serial, struct SDL_GPUBuffer *indices,

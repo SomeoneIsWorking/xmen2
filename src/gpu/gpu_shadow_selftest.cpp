@@ -51,12 +51,25 @@ static void describe_draw(GpuDraw *draw, GpuBuffer vertices,
   identity(draw->mvp);
 }
 
+/* The scene the draws belong to: the camera is the identity they are drawn
+   with, up is its y, and the sun comes from above and in front. */
+static void begin_scene(void) {
+  x2::gpu::GpuShadowScene scene{};
+  scene.view[0] = scene.view[9] = scene.view[15] = 1.0f;
+  scene.view[6] = -1.0f;
+  identity(scene.view_projection);
+  scene.has_sun = true;
+  scene.sun[1] = scene.sun[2] = -0.70710678f;
+  gpu_shadow_scene_begin(&scene);
+}
+
 static int render_answer(int enabled, int include_caster, GpuDraw *caster,
                          GpuDraw *receiver, uint32_t *pixels) {
   gpu_shadow_configure(enabled, 512);
   if (!gpu_offscreen_begin(SHADOW_TEST_W, SHADOW_TEST_H, 0.0f, 0.0f, 0.0f,
                            1.0f))
     return 0;
+  begin_scene();
   if ((include_caster && !gpu_draw(caster)) || !gpu_draw(receiver) ||
       !gpu_offscreen_read(pixels,
                           SHADOW_TEST_W * SHADOW_TEST_H * sizeof *pixels)) {
@@ -81,9 +94,7 @@ static unsigned rgb_sum(uint32_t pixel) {
  * shadow_vs11.vert (issue #187). `mov oPos, v0` places it where the fixed
  * stage's identity transform does. Neither caster has a normal, so both are lit
  * alike, and the two images must be identical -- and must hold a shadow, or
- * they agree about nothing. The receiver is drawn first: a programmable draw
- * cannot set the frame's light, and the product's frames have a lit
- * fixed-function draw ahead of their skinned casters in the same way.
+ * they agree about nothing.
  */
 static x2::gpu::GpuVsProgram g_caster_program;
 static float g_caster_constants[x2::gpu::GPU_VS_CONSTANTS][4];
@@ -97,6 +108,7 @@ static int render_receiver_first(GpuDraw *receiver, GpuDraw *caster,
   if (!gpu_offscreen_begin(SHADOW_TEST_W, SHADOW_TEST_H, 0.0f, 0.0f, 0.0f,
                            1.0f))
     return 0;
+  begin_scene();
   ok = gpu_draw(receiver) && gpu_draw(caster) &&
        gpu_offscreen_read(pixels,
                           SHADOW_TEST_W * SHADOW_TEST_H * sizeof *pixels);

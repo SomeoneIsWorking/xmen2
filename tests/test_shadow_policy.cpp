@@ -37,12 +37,6 @@ static GpuDraw scene_draw(void) {
   draw.depth_test = 1;
   draw.depth_write = 1;
   draw.lighting = 1;
-  draw.nlights = 1;
-  draw.light[0].type = GPU_LIGHT_DIRECTIONAL;
-  draw.light[0].diffuse[0] = draw.light[0].diffuse[1] = 1.0f;
-  draw.light[0].diffuse[2] = draw.light[0].diffuse[3] = 1.0f;
-  draw.light[0].direction[1] = -0.70710678f;
-  draw.light[0].direction[2] = -0.70710678f;
   identity(draw.world);
   identity(draw.mvp);
   return draw;
@@ -65,6 +59,22 @@ static GpuDraw camera_draw(float x, float y, float z) {
   return draw;
 }
 
+/* The scene `camera` looks at: z up, seen without a turn. */
+static x2::gpu::GpuShadowScene scene_of(const GpuDraw &camera) {
+  x2::gpu::GpuShadowScene scene;
+  memset(&scene, 0, sizeof scene);
+  identity(scene.view);
+  memcpy(scene.view_projection, camera.mvp, sizeof camera.mvp);
+  scene.has_sun = true;
+  scene.sun[1] = scene.sun[2] = -0.70710678f;
+  return scene;
+}
+
+static int policy(const GpuDraw &camera, x2::gpu::GpuShadowFramePolicy *out) {
+  const x2::gpu::GpuShadowScene scene = scene_of(camera);
+  return x2::gpu::gpu_shadow_frame_policy(&scene, RESOLUTION, out);
+}
+
 static void light_clip(const float matrix[16], const float p[3], float out[3]) {
   for (unsigned column = 0; column < 3; column++)
     out[column] = p[0] * matrix[column] + p[1] * matrix[4 + column] +
@@ -80,7 +90,7 @@ static void test_roles_and_matrices(void) {
   CHECK((roles & x2::gpu::GPU_SHADOW_CASTER) != 0);
   CHECK((roles & x2::gpu::GPU_SHADOW_RECEIVER) != 0);
   /* The identity camera is orthographic: view depth runs along its axis. */
-  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, nullptr, RESOLUTION, &frame));
+  CHECK(policy(draw, &frame));
   CHECK(frame.view_near == 0.0f && fabsf(frame.view_far - 1.0f) < 1e-5f);
   for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++) {
     x2::gpu::gpu_shadow_draw_matrix(&frame, c, &draw, matrix);
@@ -113,7 +123,7 @@ static void test_roles_and_matrices(void) {
 static void test_splits_and_fit(void) {
   GpuDraw draw = camera_draw(EYE_X, EYE_Y, EYE_Z);
   x2::gpu::GpuShadowFramePolicy frame;
-  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, nullptr, RESOLUTION, &frame));
+  CHECK(policy(draw, &frame));
   CHECK(fabsf(frame.view_near - NEAR_PLANE) < 0.1f);
   CHECK(fabsf(frame.view_far - FAR_PLANE) < 1.0f);
   CHECK(frame.cascade[0].slice_near == frame.view_near);
@@ -160,8 +170,7 @@ static void test_splits_and_fit(void) {
 static void test_texel_snapping(void) {
   GpuDraw base = camera_draw(500.0f, EYE_Y, 0.0f);
   x2::gpu::GpuShadowFramePolicy reference;
-  CHECK(
-      x2::gpu::gpu_shadow_frame_policy(&base, nullptr, RESOLUTION, &reference));
+  CHECK(policy(base, &reference));
   for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++) {
     const float texel = reference.cascade[c].texel_world;
     float previous[16];
@@ -172,8 +181,7 @@ static void test_texel_snapping(void) {
           camera_draw(500.0f + (float)step * 0.05f * texel, EYE_Y, 0.0f);
       x2::gpu::GpuShadowFramePolicy frame;
       const float *matrix;
-      CHECK(
-          x2::gpu::gpu_shadow_frame_policy(&draw, nullptr, RESOLUTION, &frame));
+      CHECK(policy(draw, &frame));
       matrix = frame.cascade[c].light_view_projection;
       if (step) {
         for (unsigned i = 0; i < 16; i++)
@@ -189,8 +197,7 @@ static void test_texel_snapping(void) {
     {
       GpuDraw moved = camera_draw(500.0f + 3.0f * texel, EYE_Y, 0.0f);
       x2::gpu::GpuShadowFramePolicy shifted;
-      CHECK(x2::gpu::gpu_shadow_frame_policy(&moved, nullptr, RESOLUTION,
-                                             &shifted));
+      CHECK(policy(moved, &shifted));
       CHECK(shifted.cascade[c].light_view_projection[12] !=
             reference.cascade[c].light_view_projection[12]);
     }
@@ -214,8 +221,7 @@ static void test_shadows_stay_while_the_camera_moves(void) {
     const float x[3] = {ct, st, 0.0f};
     const float y[3] = {st * sp, -ct * sp, cp};
     float ahead[3], view[16], length;
-    const x2::gpu::GpuShadowScene scene = {view, false};
-    GpuDraw draw = camera_draw(0.0f, 0.0f, 0.0f);
+    x2::gpu::GpuShadowScene scene = scene_of(camera_draw(0.0f, 0.0f, 0.0f));
     float at[3], spot_seen[3];
     x2::gpu::GpuShadowFramePolicy frame;
     /* The third axis completes the other two. */
@@ -233,13 +239,12 @@ static void test_shadows_stay_while_the_camera_moves(void) {
     for (unsigned column = 0; column < 3; column++) {
       view[12 + column] = -(eye[0] * view[column] + eye[1] * view[4 + column] +
                             eye[2] * view[8 + column]);
-      draw.light[0].direction[column] = light[0] * view[column] +
-                                        light[1] * view[4 + column] +
-                                        light[2] * view[8 + column];
       spot_seen[column] = spot[0] * view[column] + spot[1] * view[4 + column] +
                           spot[2] * view[8 + column] + view[12 + column];
     }
-    CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, &scene, RESOLUTION, &frame));
+    memcpy(scene.view, view, sizeof view);
+    memcpy(scene.sun, light, sizeof light);
+    CHECK(x2::gpu::gpu_shadow_frame_policy(&scene, RESOLUTION, &frame));
     for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++) {
       light_clip(frame.cascade[c].light_view_projection, spot_seen, at);
       for (unsigned k = 0; k < 2; k++) {
@@ -255,28 +260,22 @@ static void test_shadows_stay_while_the_camera_moves(void) {
   }
 }
 
-/* Lamps come as directional lights as long as their way to the object drawn,
- * and vary with it. Taken for the sun, they swing every shadow about. */
-static void test_lamps_are_not_the_sun(void) {
-  float view[16];
-  GpuDraw draw = camera_draw(0.0f, 0.0f, 0.0f);
+/* A level without a sun, or with one from below, is lit from above; a low sun
+ * is raised, or a street's houses darken all of it. */
+static void test_the_light_comes_from_above(void) {
+  x2::gpu::GpuShadowScene scene = scene_of(camera_draw(0.0f, 0.0f, 0.0f));
   x2::gpu::GpuShadowFramePolicy frame;
-  x2::gpu::GpuShadowScene scene = {view, false};
-  identity(view);
-  draw.light[1] = draw.light[0];
-  draw.light[0].direction[0] = -58.0f;
-  draw.light[0].direction[1] = -617.0f;
-  draw.light[0].direction[2] = -3.0f;
-  draw.nlights = 2;
-  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, &scene, RESOLUTION, &frame));
-  CHECK(fabsf(frame.light_direction[0]) < 1e-4f);
-  CHECK(fabsf(frame.light_direction[1] + 0.7071f) < 1e-3f);
-  /* A draw with lamps only waits for one with the sun, unless there is none. */
-  draw.nlights = 1;
-  CHECK(!x2::gpu::gpu_shadow_frame_policy(&draw, &scene, RESOLUTION, &frame));
-  scene.sunless = true;
-  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, &scene, RESOLUTION, &frame));
+  scene.has_sun = false;
+  CHECK(x2::gpu::gpu_shadow_frame_policy(&scene, RESOLUTION, &frame));
   CHECK(frame.light_direction[2] == -1.0f);
+  scene.has_sun = true;
+  scene.sun[2] = 0.5f;
+  CHECK(x2::gpu::gpu_shadow_frame_policy(&scene, RESOLUTION, &frame));
+  CHECK(frame.light_direction[2] == -1.0f);
+  scene.sun[2] = -0.1f;
+  CHECK(x2::gpu::gpu_shadow_frame_policy(&scene, RESOLUTION, &frame));
+  CHECK(fabsf(frame.light_direction[1] + 0.7071f) < 1e-3f);
+  CHECK(fabsf(frame.light_direction[2] + 0.7071f) < 1e-3f);
 }
 
 static float coordinate(uint32_t *state, float reach) {
@@ -325,7 +324,7 @@ static void test_casters_left_out(void) {
   unsigned left_out[x2::gpu::GPU_SHADOW_CASCADES] = {0};
   unsigned shadowing = 0;
   uint32_t state = 7;
-  CHECK(x2::gpu::gpu_shadow_frame_policy(&draw, nullptr, RESOLUTION, &frame));
+  CHECK(policy(draw, &frame));
   for (unsigned c = 0; c < x2::gpu::GPU_SHADOW_CASCADES; c++)
     CHECK(frame.cascade[c].outline.edges >= 4 &&
           frame.cascade[c].outline.edges <= 8);
@@ -392,7 +391,7 @@ int main(void) {
   test_splits_and_fit();
   test_texel_snapping();
   test_shadows_stay_while_the_camera_moves();
-  test_lamps_are_not_the_sun();
+  test_the_light_comes_from_above();
   test_casters_left_out();
   printf("test_shadow_policy: %d checks passed\n", checks);
   return 0;

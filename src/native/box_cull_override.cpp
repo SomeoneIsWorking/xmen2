@@ -243,7 +243,6 @@ static void follow_camera(uint32_t attributes, uint32_t view,
       RD32(attributes + 0x44u), RD32(RD32(attributes + 0x10u) + 0x10u),
       libigsg_mapped(igsg::imp_ViewMatrixAttrIndex));
   if (RD32(stack + 8u) != 0u && RD32(RD32(stack + 0x10u)) + 0xcu == view) {
-    gpu_shadow_set_view(from_view);
     memcpy(s_up, &from_view[8], sizeof s_up);
   }
   float light[3];
