@@ -62,7 +62,7 @@ std::optional<ModShare::Played> ModShare::heard(std::uint64_t instance) const {
 }
 
 void ModShare::fetch(std::uint64_t instance, std::filesystem::path folder,
-                     std::vector<Wanted> wanted) {
+                     const std::vector<Wanted> &wanted) {
   /* Reads what is in the folder, so not with the lock. */
   auto download = std::make_unique<ModDownload>(std::move(folder), wanted);
   const std::lock_guard hold(mutex_);

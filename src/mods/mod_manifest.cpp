@@ -210,7 +210,7 @@ std::optional<ModSet> read_set(std::span<const std::uint8_t> bytes) {
         mod.size > kLargestModBytes || (total += mod.size) > kLargestModBytes) {
       return std::nullopt;
     }
-    mod.name = mod_folder_name(std::move(mod.name));
+    mod.name = mod_folder_name(mod.name);
     set.push_back(std::move(mod));
   }
   return reader.finished() ? std::optional(std::move(set)) : std::nullopt;
@@ -238,7 +238,7 @@ Digest played_with(std::span<const Manifest> mods) {
   return digest_of(all);
 }
 
-std::string mod_folder_name(std::string name) {
+std::string mod_folder_name(std::string_view name) {
   std::string out;
   for (std::string_view left = name; !left.empty();) {
     const std::size_t length = character(left);

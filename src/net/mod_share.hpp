@@ -54,7 +54,7 @@ public:
 
   /* Fetches from that copy into `folder`; an earlier fetch ends. */
   void fetch(std::uint64_t instance, std::filesystem::path folder,
-             std::vector<Wanted> wanted);
+             const std::vector<Wanted> &wanted);
   void stop_fetching();
   struct Progress {
     bool done = false;

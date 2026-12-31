@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /* What a mod holds and which mods a game is played with, as one copy tells
@@ -80,7 +81,7 @@ Digest played_with(std::span<const Manifest> mods);
 /* `name` as a folder can have it on every system and as a menu shows it, with
    nothing the game reads as an order for its text; "Mod" when nothing of it is
    left. */
-std::string mod_folder_name(std::string name);
+std::string mod_folder_name(std::string_view name);
 
 } // namespace x2::mods
 
