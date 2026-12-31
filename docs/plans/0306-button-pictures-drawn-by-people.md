@@ -12,7 +12,7 @@ for it.
 ## To build
 
 - Kenney's Input Prompts (CC0) by default: the sets `kenney-xbox`, `kenney-playstation` and `kenney-keyboard` of
-  `port-assets`, there since `c395965`.
+  `port-assets`, with `kenney-nintendo` and `kenney-steamdeck`. Pin `15b5ab9` or later.
 - "Button art" in Options with "Kenney" and "Outlined". Outlined is what is there now (`gamepad-xbox360` and
   `keyboard`). It acts at once, in the menus, the prompts of the game and the Buttons page.
 - The user's own copies are set to Outlined.
@@ -23,8 +23,12 @@ for it.
 - `assets/buttons/glyphs.json` names one set of 24 pad pictures; `kenney-xbox` and `kenney-playstation` have all of them
   under the same names. The places in the font stay, so each look is a second atlas with the same layout, as in
   [plan 215](0215-button-icon-styles.md). That plan's choice by controller family can come with it.
-- Keys are one stretched cap with the key's name written on it, while `kenney-keyboard` has whole keys and only some of
-  them: no F1 to F12, Delete, Home or digits of the number pad. Look for those in the same pack first.
+- Keys are one stretched cap with the key's name written on it, while `kenney-keyboard` has whole keys. The pack draws no
+  number pad digits, minus, multiply, divide or decimal, no left and right Shift, Ctrl and Alt, no F13 and up, and no Menu
+  key, and its `key_backtick` shows a tilde. Players can bind these, so they are drawn here in the pack's style and marked so.
+- The white pictures are faint on a light background: look at every place they are shown.
+- A second pack, `zacksly-*` (CC BY 3.0, its credit line is required), can be a further choice. It has no
+  `dpad_horizontal`, `dpad_vertical` or plain stick; none of them is among our 24.
 - The picture of the whole controller (`gamepad-picture`) and the touch controls are looked at too: the pack's own where
   it has one, otherwise as they are.
 - Sparks of Hope is the example: its `docs/button-pictures.md`, `src/button_look.h`, `tools/draw_buttons.py`.
