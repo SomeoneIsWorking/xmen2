@@ -3,6 +3,8 @@
 
 #include "xmlb_tree.hpp"
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +27,8 @@ std::vector<Node> hero_entries(std::string_view text);
 struct HeroesPlaced {
   /* Where each hero is in the list, by its index. */
   std::vector<std::size_t> at;
+  /* The one of them who took the stand-in's place. */
+  std::optional<std::size_t> added;
   /* The names of those the list has no place for. */
   std::vector<std::string> left_out;
 };

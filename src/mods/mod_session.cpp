@@ -80,6 +80,7 @@ public:
     if (other_heroes) {
       trouble_.clear();
       ids_.clear();
+      added_ = 0;
     }
     in_play_.push_back(std::move(now));
     ++number_;
@@ -95,6 +96,7 @@ public:
   void heroes_placed(const HeroesPlaced &placed) {
     const std::lock_guard<std::mutex> hold(lock_);
     ids_.clear();
+    added_ = placed.added ? static_cast<int>(*placed.added) + 1 : 0;
     for (const std::size_t at : placed.at) {
       ids_.insert(static_cast<int>(at) + 1);
     }
@@ -107,6 +109,10 @@ public:
   bool unlocked(int id) {
     const std::lock_guard<std::mutex> hold(lock_);
     return ids_.contains(id);
+  }
+  int added() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return added_;
   }
   std::string trouble() {
     const std::lock_guard<std::mutex> hold(lock_);
@@ -133,6 +139,7 @@ private:
   std::optional<std::vector<std::string>> chosen_;
   std::atomic<unsigned> number_{0u};
   std::set<int> ids_;
+  int added_ = 0;
   std::string trouble_;
 
   static std::vector<std::unique_ptr<LoadedMods>> first() {
@@ -231,6 +238,7 @@ std::optional<Node> with_mod_portraits(const Node &retail, std::string *) {
 }
 
 bool mod_hero_unlocked(int id) { return session().unlocked(id); }
+int mod_hero_added() { return session().added(); }
 
 std::string mods_trouble() { return session().trouble(); }
 

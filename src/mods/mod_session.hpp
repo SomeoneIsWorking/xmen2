@@ -47,6 +47,9 @@ std::optional<Node> with_mod_portraits(const Node &retail, std::string *why);
 /* The unlock number of an added hero, who is always there to choose. The game
    numbers the heroes by their place in the list, from 1. */
 bool mod_hero_unlocked(int id);
+/* Of the hero who took the place of the stand-in nobody plays; 0 when none
+   did. */
+int mod_hero_added();
 
 /* What the player should know of this run's mods; empty when all is well. */
 std::string mods_trouble();

@@ -67,6 +67,9 @@ HeroesPlaced place_heroes(Node &list, const std::vector<Node> &heroes) {
     auto at = place_of(name_of(hero));
     if (at == list.children.end()) {
       at = place_of(kStandIn);
+      if (at != list.children.end()) {
+        placed.added = static_cast<std::size_t>(at - list.children.begin());
+      }
     }
     if (at == list.children.end()) {
       placed.left_out.emplace_back(

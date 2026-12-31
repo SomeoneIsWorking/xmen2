@@ -1,5 +1,6 @@
 /* A downloaded mod becomes files the game opens and a hero in its list, and
    one that cannot be used is refused without touching what is there. */
+#include "added_hero.hpp"
 #include "hero_entries.hpp"
 #include "mod_layout.hpp"
 #include "mod_library.hpp"
@@ -89,6 +90,23 @@ static void what_cannot_work_is_refused() {
         2u);
 }
 
+/* The numbers are what an older save, one played on with Cable in it, and a
+   save of his own held. */
+static void an_older_save_gives_no_hero_the_stand_ins_numbers() {
+  const HeroNumbers own{16u, 16u, 16u, 20u};
+  CHECK(hero_in_save({1u, 1u, 1u, 1u}, own, 1u, 1u) == HeroInSave::StandIn);
+  CHECK(hero_in_save({1u, 1u, 1u, 1u}, own, 1u, 16u) ==
+        HeroInSave::StandInsPlayed);
+  CHECK(hero_in_save({4u, 3u, 4u, 14u}, own, 7u, 16u) ==
+        HeroInSave::StandInsPlayed);
+  CHECK((from_own_numbers({4u, 3u, 4u, 17u}, own) ==
+         HeroNumbers{19u, 18u, 19u, 36u}));
+  CHECK(hero_in_save(own, own, 1u, 3u) == HeroInSave::Own);
+  CHECK(hero_in_save({19u, 18u, 19u, 36u}, own, 7u, 16u) == HeroInSave::Own);
+  /* Another mod's hero was there. */
+  CHECK(hero_in_save({24u, 16u, 20u, 8u}, own, 3u, 16u) == HeroInSave::Own);
+}
+
 /* Saves name the heroes by their place in the list. */
 static void nobody_moves_in_the_list() {
   Node list{"characters", {}, {hero("default"), hero("Bishop"), hero("Toad")}};
@@ -99,6 +117,7 @@ static void nobody_moves_in_the_list() {
   CHECK(list.children[1].get("name") == "Bishop");
   CHECK(list.children[2].get("name") == "toad");
   CHECK((placed.at == std::vector<std::size_t>{0u, 2u}));
+  CHECK(placed.added == 0u);
   CHECK((placed.left_out == std::vector<std::string>{"Beast"}));
 }
 
@@ -113,5 +132,6 @@ int main(int argc, char **argv) {
   a_mod_put_in_the_folder_is_taken_in(work / "three", archive);
   what_cannot_work_is_refused();
   nobody_moves_in_the_list();
+  an_older_save_gives_no_hero_the_stand_ins_numbers();
   std::puts("test_mod_library: passed");
 }

@@ -292,6 +292,7 @@ target_compile_options(x2_seven_zip PRIVATE -w)
 target_include_directories(x2_seven_zip SYSTEM PUBLIC "${seven_zip_SOURCE_DIR}/C")
 
 add_library(x2_mods STATIC
+    src/mods/added_hero.cpp
     src/mods/hero_entries.cpp
     src/mods/mod_layout.cpp
     src/mods/mod_library.cpp
@@ -2660,6 +2661,7 @@ set(X2_NATIVE_SOURCES
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
     src/native/port_option_catalog.cpp
+    src/native/added_hero_override.cpp
     src/native/mod_heroes_override.cpp
     src/mods/mod_session.cpp
     src/native/no_graphics.cpp
