@@ -1,7 +1,7 @@
 ---
 id: 303
 title: Room for more than one added hero
-status: in-progress
+status: done
 created: 2026-12-31
 ---
 
@@ -35,6 +35,6 @@ The first added hero still takes the place of the stand-in "default". Up to 20 m
 - A new game with three: the starting team, the added ones at level 1 with their mods' values.
 - A friend without the mods copies them and joins; both sides show the same team and levels.
 
-## Left
+## Not looked at
 
-- Not seen: mods of different heroes together, Windows, a phone.
+- Mods of different heroes together, Windows, a phone.
