@@ -59,6 +59,7 @@ std::atomic<unsigned> g_seat{0u};
 
 using x2::input::Kind;
 using x2::input::player_seats;
+std::atomic<unsigned> g_first_mod{0u};
 using x2::input::SeatDevice;
 
 std::string device_label(const SeatDevice &device) {
@@ -84,10 +85,15 @@ std::optional<SeatDevice> listed_device(const PortOptionRow &row) {
   return at < devices.size() ? std::optional(devices[at]) : std::nullopt;
 }
 
-/* The mod a row of the Mods page stands for. */
+/* The place in the list of the mod a row of the Mods page stands for. */
+std::optional<std::size_t> mod_index(std::string_view key) {
+  const int n = port_row_number(key, kModRowKey);
+  return n > 0 ? std::optional(g_first_mod + static_cast<std::size_t>(n - 1))
+               : std::nullopt;
+}
 std::optional<ModRow> listed_mod(const PortOptionRow &row) {
-  const int n = port_row_number(row.key, kModRowKey);
-  return n > 0 ? mods_page_row(static_cast<std::size_t>(n - 1)) : std::nullopt;
+  const auto at = mod_index(row.key);
+  return at ? mods_page_row(*at) : std::nullopt;
 }
 
 /* The set of keys the seat plays with. */
@@ -273,8 +279,8 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     return true;
   }
   if (row.page == PortPage::Mods) {
-    if (const int n = port_row_number(key, kModRowKey); n > 0) {
-      mods_page_step(static_cast<std::size_t>(n - 1));
+    if (const auto at = mod_index(key)) {
+      mods_page_step(*at);
     } else {
       mods_page_choose(key, window);
     }
@@ -383,6 +389,8 @@ void port_option_show_seat(unsigned seat) {
 
 unsigned port_option_seat() { return g_seat; }
 
+void port_option_show_mods(unsigned first) { g_first_mod = first; }
+
 std::uint32_t port_option_pad_code(const PortOptionRow &row) {
   const int n = port_row_number(row.key, kPadBindingRowKey);
   return n < 0 ? 0u
@@ -418,7 +426,7 @@ std::string port_option_drawn_value(const PortOptionRow &row) {
 }
 
 bool port_option_shown(const PortOptionRow &row) {
-  if (port_row_number(row.key, kModRowKey) > 0) {
+  if (mod_index(row.key)) {
     return listed_mod(row).has_value();
   }
   return row.page != PortPage::Devices || listed_device(row).has_value();

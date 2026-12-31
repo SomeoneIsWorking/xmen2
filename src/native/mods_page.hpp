@@ -25,6 +25,7 @@ struct ModRow {
   bool on = true;
 };
 std::optional<ModRow> mods_page_row(std::size_t index);
+std::size_t mods_page_count();
 /* The text under the page's rows. */
 std::string mods_page_text();
 

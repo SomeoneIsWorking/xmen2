@@ -35,6 +35,8 @@ struct OptionsScreenInput {
   int topics = 0;
   /* The page's lines, headings among its rows. */
   int lines = 0;
+  /* The most of them shown at once; 0 for as many as fit. */
+  int most = 0;
   /* The lines of the text that explains the page. */
   int notes = 0;
   int first = 0;

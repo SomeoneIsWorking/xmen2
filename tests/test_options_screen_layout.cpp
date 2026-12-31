@@ -1,4 +1,5 @@
 /* Where Options puts its parts, at the shapes of window it is shown in. */
+#include "list_window.hpp"
 #include "options_screen_layout.hpp"
 
 #include <cstdio>
@@ -114,7 +115,53 @@ static void a_row_steps_at_its_values_ends() {
   CHECK(bar_share({10.0F, 0.0F, 110.0F, 5.0F}, 500.0F) == 1.0F);
 }
 
+/* The ring of the game's rows: the page's own two and three for the list. */
+static void every_entry_of_a_long_list_is_reached() {
+  constexpr int kEntries = 30;
+  x2::input::ListWindow list{.before = 2, .slots = 3, .count = kEntries};
+  const auto step = [&list](int &row, int by) {
+    const int was = row;
+    row = (row + by + 5) % 5;
+    row = list.stepped(was, row).value_or(row);
+    if (list.holds(row)) {
+      const int entry = list.entry_of(row);
+      row = list.shown(entry, entry, row);
+      CHECK(list.entry_of(row) == entry);
+    }
+  };
+  int row = 1;
+  for (int entry = 0; entry < kEntries; ++entry) {
+    step(row, 1);
+    CHECK(list.holds(row) && list.entry_of(row) == entry);
+  }
+  step(row, 1);
+  CHECK(row == 0);
+  step(row, -1);
+  for (int entry = kEntries - 1; entry >= 0; --entry) {
+    CHECK(list.holds(row) && list.entry_of(row) == entry);
+    step(row, -1);
+  }
+  CHECK(row == 1);
+}
+
+/* A finger scrolls the list away under the focus. */
+static void the_focus_stays_on_its_entry_or_comes_along() {
+  x2::input::ListWindow list{.before = 4, .slots = 12, .count = 40};
+  int row = list.shown(0, 7, 9);
+  CHECK(list.entry_of(row) == 5);
+  row = list.shown(4, 13, row);
+  CHECK(list.entry_of(row) == 5);
+  row = list.shown(20, 29, row);
+  CHECK(list.holds(row) && list.entry_of(row) >= 18 &&
+        list.entry_of(row) <= 20);
+  for (int entry = 20; entry <= 29; ++entry) {
+    CHECK(list.holds(list.row_of(entry)));
+  }
+}
+
 int main() {
+  every_entry_of_a_long_list_is_reached();
+  the_focus_stays_on_its_entry_or_comes_along();
   parts_stay_apart();
   the_text_never_looks_like_a_row();
   the_followed_line_is_shown();

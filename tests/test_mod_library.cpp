@@ -94,6 +94,58 @@ static void a_mod_put_in_the_folder_is_taken_in(const fs::path &root,
   CHECK(library.list().size() == 1u);
 }
 
+static void put(const fs::path &file, const std::string &text) {
+  fs::create_directories(file.parent_path());
+  std::ofstream(file, std::ios::binary) << text;
+}
+static void put_hero(const fs::path &mod, const std::string &name,
+                     const std::string &skin) {
+  put(mod / "Actors" / (skin + "01.igb"), name);
+  put(mod / "Readme" / "herostat.txt",
+      "stats {\nname = " + name + " ;\nskin = " + skin + "01 ;\n}\n");
+}
+
+/* A folder with many unpacked mods in it, one right in it, one deeper than the
+   others and one in two versions: each hero comes with the files of the hero's
+   own mod. */
+static void a_folder_of_mods_brings_every_heros_files(const fs::path &root) {
+  const fs::path folder = root.parent_path() / "My heroes";
+  put_hero(folder, "Moon", "71");
+  put_hero(folder / "Sun mod", "Sun", "72");
+  put_hero(folder / "Star" / "Star v2" / "Star", "Star", "73");
+  put_hero(folder / "Star old", "Star", "74");
+  put(folder / "Sun mod" / "Extra" / "Actors" / "7201.igb", "other look");
+  ModLibrary library(root);
+  std::string why;
+  CHECK(library.add(folder, why) && why.empty());
+  const LoadedMods loaded = library.load();
+  CHECK(loaded.heroes.size() == 3u && loaded.files.size() == 3u);
+  for (const Node &one : loaded.heroes) {
+    const std::string file = "actors/" + std::string(*one.get("skin")) + ".igb";
+    CHECK(content(loaded.files.at(file)) == *one.get("name"));
+  }
+}
+
+static void a_hero_without_a_model_is_left_out() {
+  const auto one = [](const char *name, const char *skin) {
+    return Node{"stats",
+                {{"name", name},
+                 {"skin", skin},
+                 {"characteranims", "71_Moon"},
+                 {"skin_aoa", "02"},
+                 {"skin_70s", "03"}},
+                {}};
+  };
+  const HeroesWithFiles out = heroes_with_files(
+      {one("Moon", "7101"), one("Sun", "7201")}, [](const std::string &place) {
+        return place == "actors/7101.igb" || place == "actors/71_moon.igb" ||
+               place == "actors/7102.igb";
+      });
+  CHECK(out.heroes.size() == 1u && out.heroes[0].get("name") == "Moon");
+  CHECK(out.heroes[0].get("skin_aoa") && !out.heroes[0].get("skin_70s"));
+  CHECK((out.lacking == std::vector<std::string>{"Sun (actors/7201.igb)"}));
+}
+
 static void what_cannot_work_is_refused() {
   CHECK(!lay_out_mod({"Mod/XMen2.exe", "Mod/Data/a.xmlb"}).refused.empty());
   CHECK(!lay_out_mod({"1101.igb"}).refused.empty());
@@ -159,6 +211,8 @@ int main(int argc, char **argv) {
   a_download_is_ready_to_play(work / "one", archive);
   a_bad_file_leaves_the_mod_alone(work / "two", archive);
   a_mod_put_in_the_folder_is_taken_in(work / "three", archive);
+  a_folder_of_mods_brings_every_heros_files(work / "four" / "mods");
+  a_hero_without_a_model_is_left_out();
   what_cannot_work_is_refused();
   nobody_moves_in_the_list();
   an_older_save_gives_no_hero_the_stand_ins_numbers();

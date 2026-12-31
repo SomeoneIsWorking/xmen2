@@ -78,7 +78,8 @@ have the same one. Setup refuses another version of the game and shows its CRC32
 - **New Options pages** in the game's own art, for sound, video, camera, HUD, controls and
   gameplay. Keys and controller buttons can be changed for each player.
 - **Mods for the 2005 game**: Options > Mods > Add a Mod takes the ZIP or 7z as it was downloaded, and the
-  mod is in the next game that is started or loaded. Each can be turned off again, and the installed game stays as it is. Mods that
+  mod is in the next game that is started or loaded. Each can be turned off again, and the installed game stays as it is. Several mods
+  unpacked into one folder can be added at once with Add a Folder. Mods that
   add heroes (up to 21) or costumes, or change how the game looks, work; mods that change `XMen2.exe` do not.
   A friend who joins an online game is asked whether to copy the host's mods, and then plays with the same ones.
 - **Twice the room for gear**: 40 pieces carried and 120 in the stash.

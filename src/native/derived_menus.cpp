@@ -34,6 +34,16 @@ struct DerivedMenu {
   bool (*wanted)() = nullptr;
 };
 
+bool in_install(const std::string &place) {
+  struct stat found;
+  return host_stat(win_path(place.c_str()), &found) == 0;
+}
+
+std::optional<xmlb::Node> derive_heroes(const xmlb::Node &retail,
+                                        std::string *why) {
+  return mods::with_mod_heroes(retail, in_install, why);
+}
+
 constexpr std::string_view kDerivedDir = "derived";
 constexpr std::array<DerivedMenu, 7> kMenus{{
     {"ui/menus/main.", "the main menu", derive_main_menu},
@@ -41,7 +51,7 @@ constexpr std::array<DerivedMenu, 7> kMenus{{
     {"ui/menus/options.", "Options", derive_options_menu},
     {"packages/generated/maps/package/menus/options.", "the art of Options",
      derive_options_package},
-    {"data/herostat.", "the list of heroes", mods::with_mod_heroes,
+    {"data/herostat.", "the list of heroes", derive_heroes,
      mods::mods_add_heroes},
     {"packages/generated/maps/package/menus/characters_heads.", "the portraits",
      mods::with_mod_portraits, mods::mods_add_heroes},
@@ -100,10 +110,7 @@ bool read_file(const char *path, std::vector<std::uint8_t> *out) {
 }
 
 const char *modded_file(const std::string &name) {
-  return mods::mod_file(name, [&name] {
-    struct stat found;
-    return host_stat(win_path(name.c_str()), &found) == 0;
-  });
+  return mods::mod_file(name, [&name] { return in_install(name); });
 }
 
 /* What the game would open without the port's rows: a mod's file, or the

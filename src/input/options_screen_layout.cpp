@@ -40,11 +40,15 @@ constexpr float kPictureTop = 0.42F;
 /* A volume's bar in text heights. */
 constexpr float kBarHeight = 0.62F;
 
-CardStack rows_in(const SceneBox &area, float pitch, int entries, int first) {
+CardStack rows_in(const SceneBox &area, float pitch, int entries, int most,
+                  int first) {
   CardStack out;
   out.pitch = pitch;
   out.entries = std::max(0, entries);
   out.rows = std::max(1, static_cast<int>(std::floor(area.height() / pitch)));
+  if (most > 0) {
+    out.rows = std::min(out.rows, most);
+  }
   out.first = std::clamp(first, 0, std::max(0, out.entries - out.rows));
   const int shown = std::min(out.rows, out.entries - out.first);
   for (int i = 0; i < shown; ++i) {
@@ -123,13 +127,13 @@ OptionsScreenLayout layout_options_screen(const OptionsScreenInput &input) {
     area.bottom += over + static_cast<float>(notes) * note;
   }
   pitch = std::min(pitch, area.height());
-  out.lines = rows_in(area, pitch, input.lines, input.first);
+  out.lines = rows_in(area, pitch, input.lines, input.most, input.first);
   if (input.follow >= 0) {
     int first = out.lines.first;
     first = std::max(first, input.follow - out.lines.rows + 1);
     first = std::min(first, input.follow);
     if (first != out.lines.first) {
-      out.lines = rows_in(area, pitch, input.lines, first);
+      out.lines = rows_in(area, pitch, input.lines, input.most, first);
     }
   }
   const float last =

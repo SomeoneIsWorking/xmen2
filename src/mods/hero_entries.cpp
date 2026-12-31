@@ -58,6 +58,37 @@ std::vector<Node> hero_entries(std::string_view text) {
   return found;
 }
 
+HeroesWithFiles heroes_with_files(std::vector<Node> heroes,
+                                  const FileThere &there) {
+  constexpr std::string_view kCostume = "skin_";
+  const auto model = [](const std::string &name) {
+    return "actors/" + small_letters(name) + ".igb";
+  };
+  HeroesWithFiles out;
+  for (Node &hero : heroes) {
+    const std::string skin(hero.get("skin").value_or(""));
+    std::string file = model(skin);
+    if (there(file)) {
+      file = model(std::string(hero.get("characteranims").value_or("")));
+    }
+    if (!there(file)) {
+      out.lacking.push_back(
+          std::string(hero.get("charactername").value_or(*hero.get("name"))) +
+          " (" + file + ")");
+      continue;
+    }
+    /* "skin_aoa = 02" of 1801 is 1802. */
+    const std::string number =
+        skin.substr(0, skin.size() - std::min<std::size_t>(skin.size(), 2u));
+    std::erase_if(hero.attrs, [&](const auto &attr) {
+      return attr.first.starts_with(kCostume) &&
+             !there(model(number + attr.second));
+    });
+    out.heroes.push_back(std::move(hero));
+  }
+  return out;
+}
+
 HeroesPlaced place_heroes(Node &list, const std::vector<Node> &heroes) {
   HeroesPlaced placed;
   const auto place_of = [&](std::string_view name) {

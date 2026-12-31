@@ -15,6 +15,8 @@ namespace x2::native {
 /* The player whose devices, keys and buttons the seat's pages show. */
 void port_option_show_seat(unsigned seat);
 unsigned port_option_seat();
+/* The first of the mods the rows for them stand for. */
+void port_option_show_mods(unsigned first);
 
 /* The row stands for something now; a row of the Devices page may not. */
 bool port_option_shown(const PortOptionRow &row);

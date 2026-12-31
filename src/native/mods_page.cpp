@@ -4,7 +4,6 @@
 #include "mod_library.hpp"
 #include "mod_manifest.hpp"
 #include "mod_session.hpp"
-#include "port_option_catalog.hpp"
 #include "win_path.h"
 #include "x2_log.h"
 
@@ -82,6 +81,11 @@ public:
                : std::nullopt;
   }
 
+  std::size_t count() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return listed().size();
+  }
+
   std::string text() {
     const std::lock_guard<std::mutex> hold(lock_);
     if (!news_.empty()) {
@@ -95,8 +99,8 @@ public:
     if (busy_ || dialog_ != nullptr) {
       return;
     }
-    if (mods_page_row(kModRows - 1u)) {
-      say("There is room for " + std::to_string(kModRows) +
+    if (count() >= x2::mods::kMostSharedMods) {
+      say("There is room for " + std::to_string(x2::mods::kMostSharedMods) +
           " mods. Remove one first.");
       return;
     }
@@ -390,6 +394,8 @@ bool mods_offered() { return true; }
 std::optional<ModRow> mods_page_row(std::size_t index) {
   return page().row(index);
 }
+
+std::size_t mods_page_count() { return page().count(); }
 
 std::string mods_page_text() { return page().text(); }
 

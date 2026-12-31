@@ -4,6 +4,7 @@
 #include "xmlb_tree.hpp"
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +24,21 @@ using x2::native::xmlb::Node;
 
 /* Every complete entry with a name in `text`. */
 std::vector<Node> hero_entries(std::string_view text);
+
+/* Whether a mod or the install has the file "actors/1801.igb". */
+using FileThere = std::function<bool(const std::string &place)>;
+
+struct HeroesWithFiles {
+  std::vector<Node> heroes;
+  /* "Storm (actors/0403.igb)": who cannot be in the game, and the file that is
+     missing. */
+  std::vector<std::string> lacking;
+};
+
+/* The game stops when a hero is chosen whose model or animations are not
+   there, so such a hero is left out, and so is each costume without a model. */
+HeroesWithFiles heroes_with_files(std::vector<Node> heroes,
+                                  const FileThere &there);
 
 /* The game's own heroes, and how many more there is room for behind them
    (more_heroes.hpp). */

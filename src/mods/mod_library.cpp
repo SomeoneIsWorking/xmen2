@@ -289,10 +289,27 @@ std::optional<std::string> ModLibrary::add_as(const fs::path &source,
   const bool ours = kind != Kind::Folder;
   std::string name;
   if (error.empty()) {
-    const ModLayout layout = lay_out_mod(files);
+    const fs::path &from = ours ? unpacked : source;
+    const ModLayout layout =
+        lay_out_mods(files, [&from](const std::vector<std::string> &names) {
+          std::vector<std::string> texts;
+          std::ranges::copy_if(names, std::back_inserter(texts),
+                               [](const std::string &name) {
+                                 return small_letters(name).ends_with(".txt");
+                               });
+          std::vector<std::string> heroes;
+          for (const Node &hero : heroes_of(from, texts).children) {
+            heroes.push_back(small_letters(*hero.get("name")));
+          }
+          return heroes;
+        });
+    if (layout.replaced != 0u) {
+      x2_log_info("MODS: %zu file(s) of one mod in the folder have the place "
+                  "of another's.\n",
+                  layout.replaced);
+    }
     error = layout.refused;
-    if (error.empty() &&
-        !take_in(ours ? unpacked : source, ours, layout, adding)) {
+    if (error.empty() && !take_in(from, ours, layout, adding)) {
       error = "Its files could not be put in place. The disk may be full.";
     }
   }
@@ -360,8 +377,14 @@ LoadedMods ModLibrary::load(const std::vector<std::string> &names) const {
   loaded.names = names;
   for (const std::string &name : names) {
     const fs::path folder = root_ / path_of(name);
+    std::size_t replaced = 0;
     for (const std::string &file : files_under(folder / kFiles)) {
-      loaded.files[file] = text_of(folder / kFiles / path_of(file));
+      replaced += loaded.files
+                          .insert_or_assign(
+                              file, text_of(folder / kFiles / path_of(file)))
+                          .second
+                      ? 0u
+                      : 1u;
     }
     if (marked(folder, kHeroes)) {
       const std::vector<char> content = content_of(folder / kHeroes);
@@ -370,7 +393,9 @@ LoadedMods ModLibrary::load(const std::vector<std::string> &names) const {
         std::ranges::copy(heroes->children, std::back_inserter(loaded.heroes));
       }
     }
-    x2_log_info("MODS: \"%s\" is on.\n", name.c_str());
+    x2_log_info("MODS: \"%s\" is on; %zu of its files have the place of an "
+                "earlier mod's.\n",
+                name.c_str(), replaced);
   }
   return loaded;
 }

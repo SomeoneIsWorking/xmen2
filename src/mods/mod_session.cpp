@@ -94,7 +94,8 @@ public:
     std::filesystem::remove(library_.root() / kStarts, failed);
   }
 
-  void heroes_placed(const HeroesPlaced &placed) {
+  void heroes_placed(const HeroesPlaced &placed,
+                     const std::vector<std::string> &lacking) {
     const std::lock_guard<std::mutex> hold(lock_);
     ids_.clear();
     added_ = placed.added ? static_cast<int>(*placed.added) + 1 : 0;
@@ -102,7 +103,14 @@ public:
       ids_.insert(static_cast<int>(at) + 1);
     }
     more_ = placed.more;
-    if (!placed.left_out.empty()) {
+    if (!lacking.empty()) {
+      trouble_ = "Not in the game, as a file is missing from the mod: " +
+                 lacking.front();
+      if (lacking.size() > 1u) {
+        trouble_ += " and " + std::to_string(lacking.size() - 1u) + " more";
+      }
+      trouble_ += ".";
+    } else if (!placed.left_out.empty()) {
       trouble_ = placed.left_out.front() +
                  " is not in the game: it has room for " +
                  std::to_string(1u + kMostMoreHeroes) +
@@ -266,13 +274,22 @@ bool mods_add_heroes() {
          mod_file("data/herostat.engb", [] { return false; }) != nullptr;
 }
 
-std::optional<Node> with_mod_heroes(const Node &retail, std::string *why) {
+std::optional<Node> with_mod_heroes(const Node &retail, const FileThere &there,
+                                    std::string *why) {
   Node list = retail;
   if (list.children.empty()) {
     *why = "it lists no heroes";
     return std::nullopt;
   }
-  session().heroes_placed(place_heroes(list, session().loaded().heroes));
+  const HeroesWithFiles added = heroes_with_files(
+      session().loaded().heroes, [&there](const std::string &place) {
+        return file_at(place) != nullptr || there(place);
+      });
+  for (const std::string &one : added.lacking) {
+    x2_log_error("MODS: a hero is left out for want of a file: %s\n",
+                 one.c_str());
+  }
+  session().heroes_placed(place_heroes(list, added.heroes), added.lacking);
   return list;
 }
 

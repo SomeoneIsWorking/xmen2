@@ -89,7 +89,8 @@ inline constexpr std::string_view kPadBindingRowKey = "pad_";
    Its rows stand for the devices there are, in order; the rest are not shown
    (port_option_shown). */
 inline constexpr unsigned kDeviceRows = 12u;
-/* The most mods a player can add. */
+/* The rows for mods, which stand for the ones on screen (list_window.hpp): the
+   menu has no room for a row of each. */
 inline constexpr unsigned kModRows = 12u;
 /* The number after `prefix` in `key`, or -1. */
 int port_row_number(std::string_view key, std::string_view prefix);

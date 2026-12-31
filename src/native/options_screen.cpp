@@ -14,6 +14,7 @@
 #include "options_screen.hpp"
 #include "kept_state.h"
 
+#include "../input/list_window.hpp"
 #include "../input/menu_touch_gaps.hpp"
 #include "../input/options_screen_layout.hpp"
 #include "../input/touch_runtime.h"
@@ -44,6 +45,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -149,10 +151,18 @@ public:
     const PortPage was_on = screen.page;
     const int was_at = screen.focus;
     track_focus(screen, RD32(menu + x2::menu::kMenuFocus));
+    if (was_on == PortPage::Mods && screen.page == PortPage::Mods) {
+      if (const auto row = screen.mods.stepped(was_at, screen.focus)) {
+        focus_row(cpu, menu, screen, *row);
+      }
+    }
     if (leave_hidden_row(cpu, menu, screen, was_on, was_at)) {
       track_focus(screen, RD32(menu + x2::menu::kMenuFocus));
     }
     layout(call, screen, *plane);
+    if (screen.shown() == PortPage::Mods) {
+      show_mods(cpu, menu, screen);
+    }
     place_items(screen);
     const float depth = static_cast<float>(
         static_cast<std::int16_t>(RD16(self + item::kDepth)));
@@ -377,6 +387,7 @@ private:
   struct Line {
     int row = -1;
     std::string_view heading;
+    int mod = -1;
   };
 
   /* A page's text in lines as wide as the panel's. */
@@ -405,6 +416,7 @@ private:
     /* Scroll to the focused row until a drag or the wheel moves it. */
     bool follow = true;
     int first = 0;
+    x2::input::ListWindow mods;
     int opened = 0;
     /* Draws until a changed game setting is saved. */
     int save_in = 0;
@@ -578,6 +590,38 @@ private:
     return true;
   }
 
+  static void focus_row(const CPU &cpu, std::uint32_t menu, Screen &screen,
+                        int row) {
+    screen.focus = row;
+    focus(cpu, menu,
+          screen.rows(screen.page)[static_cast<std::size_t>(row)].item);
+  }
+
+  /* The rows for mods stand for those the panel shows now. */
+  static void show_mods(const CPU &cpu, std::uint32_t menu, Screen &screen) {
+    const auto shown =
+        std::span(screen.lines)
+            .subspan(static_cast<std::size_t>(screen.layout.lines.first),
+                     screen.layout.lines.cards.size());
+    const auto from = std::ranges::find_if(
+        shown, [](const Line &line) { return line.mod >= 0; });
+    const bool focused = screen.page == PortPage::Mods;
+    const int row =
+        screen.mods.shown(from == shown.end() ? 0 : from->mod,
+                          from == shown.end() ? -1 : shown.back().mod,
+                          focused ? screen.focus : -1);
+    x2::native::port_option_show_mods(static_cast<unsigned>(screen.mods.first));
+    for (Line &line : screen.lines) {
+      const int at = line.mod < 0 ? -1 : screen.mods.row_of(line.mod);
+      if (line.mod >= 0) {
+        line.row = screen.mods.holds(at) ? at : -1;
+      }
+    }
+    if (focused && row != screen.focus) {
+      focus_row(cpu, menu, screen, row);
+    }
+  }
+
   /* The topic the focus is under. */
   static void light_topic(Screen &screen) {
     if (screen.page == PortPage::Hub) {
@@ -605,8 +649,27 @@ private:
     screen.lines.clear();
     int follow = -1;
     std::string_view group;
+    x2::input::ListWindow &mods = screen.mods;
+    if (screen.shown() == PortPage::Mods) {
+      mods.slots = static_cast<int>(x2::native::kModRows);
+      mods.before = static_cast<int>(rows.size()) - mods.slots;
+      mods.count = static_cast<int>(x2::native::mods_page_count());
+      mods.fit();
+      for (int i = 0; i < mods.before; ++i) {
+        screen.lines.push_back({i, {}});
+      }
+      for (int i = 0; i < mods.count; ++i) {
+        screen.lines.push_back({-1, {}, i});
+      }
+      if (screen.page == PortPage::Mods) {
+        follow = mods.holds(screen.focus)
+                     ? mods.before + mods.entry_of(screen.focus)
+                     : screen.focus;
+      }
+    }
     for (std::size_t i = 0; i < rows.size(); ++i) {
-      if (!x2::native::port_option_shown(*rows[i].option)) {
+      if (screen.shown() == PortPage::Mods ||
+          !x2::native::port_option_shown(*rows[i].option)) {
         continue;
       }
       const std::string_view heading = rows[i].option->group;
@@ -647,6 +710,7 @@ private:
     input.touch = on_touch();
     input.topics = static_cast<int>(screen.rows(PortPage::Hub).size());
     input.lines = static_cast<int>(screen.lines.size());
+    input.most = screen.shown() == PortPage::Mods ? mods.slots : 0;
     input.notes = static_cast<int>(screen.text_under.lines.size());
     input.first = screen.first;
     input.follow = screen.follow ? follow : -1;

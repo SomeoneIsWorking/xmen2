@@ -43,8 +43,10 @@ unsigned mods_in_play();
 
 /* Whether a mod that is on adds heroes or changes them. */
 bool mods_add_heroes();
-/* data/herostat and the packages of portraits with them in. */
-std::optional<Node> with_mod_heroes(const Node &retail, std::string *why);
+/* data/herostat and the packages of portraits with them in. `there` tells
+   whether the install has a file. */
+std::optional<Node> with_mod_heroes(const Node &retail, const FileThere &there,
+                                    std::string *why);
 std::optional<Node> with_mod_portraits(const Node &retail, std::string *why);
 /* The unlock number of an added hero, who is always there to choose. The game
    numbers the heroes by their place in the list, from 1. */

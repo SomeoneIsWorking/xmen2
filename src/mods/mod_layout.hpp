@@ -1,6 +1,7 @@
 #ifndef X2_MOD_LAYOUT_HPP
 #define X2_MOD_LAYOUT_HPP
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +21,8 @@ struct ModLayout {
   /* The mod's text files, the nearest to its game folders first: an added
      hero's entry for the list of heroes comes in one. */
   std::vector<std::string> texts;
+  /* How many files of one mod in the folder another one in it replaces. */
+  std::size_t replaced = 0;
   /* Why the mod cannot be used, for the player; empty when it can. */
   std::string refused;
 };
@@ -28,6 +31,14 @@ struct ModLayout {
    folders nearest to the top count; what lies deeper (other versions, bonuses)
    is left out. */
 ModLayout lay_out_mod(const std::vector<std::string> &names);
+
+/* The same for a folder that may hold several mods, each in a folder of its
+   own: those that add different heroes are laid out one by one. `heroes_in`
+   gives the names of the heroes in the texts among the files it gets. */
+using HeroesIn = std::function<std::vector<std::string>(
+    const std::vector<std::string> &names)>;
+ModLayout lay_out_mods(const std::vector<std::string> &names,
+                       const HeroesIn &heroes_in);
 
 /* `name` as a relative path that stays inside its folder, "/" between; empty
    when it is none. */
