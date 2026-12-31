@@ -15,8 +15,8 @@ class HostDirectory;
 void guest_clock_state(x2::kept::Stream &stream);
 void k32_handles_state(x2::kept::Stream &stream);
 void guest_threads_state(x2::kept::Stream &stream);
-/* A film plays: threads run beside the main one, which are not kept. */
-bool guest_threads_beside_main();
+/* Once everything they may use is there. */
+void guest_threads_go_on();
 void crt_files_state(x2::kept::Stream &stream);
 void crt_onexit_state(x2::kept::Stream &stream);
 void host_directory_state(HostDirectory *&directory, x2::kept::Stream &stream);

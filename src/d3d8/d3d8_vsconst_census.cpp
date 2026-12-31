@@ -26,8 +26,8 @@
 #define VSC_SITES 16
 #define VSC_DEPTH 6
 static struct {
-  uint32_t ret;
   unsigned long n;
+  uint32_t ret;
   uint32_t lo, hi;
   uint32_t up[VSC_DEPTH];
   int nup;

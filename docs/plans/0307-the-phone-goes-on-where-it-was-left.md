@@ -40,7 +40,7 @@ start.
 | Time | `guest_clock` | goes on from the time that was left |
 | Input devices | `dinput_*` | record; the real pads are found again |
 | Imported functions | `x86rt_native`, an address by order of first use | the table by name, so the same addresses mean the same functions |
-| Movies | the original decoder's threads and files, as above | nothing of its own |
+| Films | `movie.cpp`, and three threads of the original decoder, which stand idle | file and second; decoded again up to there, silently |
 | Network | `ws2_32` | not: the online game is over |
 | The port's native parts | file-scope state in `src/native` and `src/mods` | named by each owner with `X2_KEEP` or `X2_KEEP_BY`; what draws with the game's models gives them back first (`X2_PUT_AWAY`) |
 
@@ -48,7 +48,8 @@ start.
 
 A thread that waits stands at the entry of an imported call: the call changes its registers only when it returns, so they
 are whole, with EIP at the call. A new host thread gets them and goes on there with `engine_resume`, which enters the
-call anew. What is written beside: how long a timed wait still has, and the thread's `tsc`. This holds while the thread
+call anew. A thread that suspended itself is put after that call. A timed wait starts over. The thread's
+`tsc` is written beside. This holds while the thread
 has one guest call on its host stack (`x86_guest_call_stack`).
 
 ## Where it is taken
@@ -62,8 +63,7 @@ unless the frame takes longer than 100 ms. The file is written there and then, i
 Ally, and removed when the player comes back. `GET /ui/background` leaves in the same way on the PC. A build reads back
 only its own file, which it knows by its linker's build id.
 
-It is refused while a level loads, and while a film plays: the original decoder then has three more threads. Each stands
-in one guest call, so they can be made again as above.
+It is refused while a level loads.
 
 ## Order
 
@@ -73,7 +73,7 @@ in one guest call, so they can be made again as above.
 2. Done: `shared/game-suspend` keeps the file, about 26 MB, in `suspended` beside the saves. Another version, or a mod that
    is gone, is refused with a message and the game starts as usual. It goes on at the next start by itself, except from
    openSU, which says whether. Quitting the game removes an older one.
-3. Done: openSU's `suspend` and `resume`; its `port_check --suspend` passes. Not offered during an online game or a movie.
-4. A film's threads.
+3. Done: openSU's `suspend` and `resume`; its `port_check --suspend` passes. Not offered during an online game.
+4. Done: in the middle of a film, which plays on from the same shot and can be skipped.
 5. Android: leave with Home, `adb shell am kill`, open it from the launcher. Written, and tried on the Ally: left, come
    back to, left again, ended, and on at the same moment. Not yet tried on a phone or tablet.

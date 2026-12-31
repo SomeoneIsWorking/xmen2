@@ -41,7 +41,8 @@ static int reserve_frames(size_t required) {
   next = (float *)malloc(capacity * 2 * sizeof(*next));
   if (!next)
     return 0;
-  for (i = 0; i < g_movie_audio.queued_frames; ++i) {
+  for (i = 0; g_movie_audio.capacity_frames && i < g_movie_audio.queued_frames;
+       ++i) {
     size_t old = (g_movie_audio.read_frame + i) % g_movie_audio.capacity_frames;
     next[i * 2] = g_movie_audio.samples[old * 2];
     next[i * 2 + 1] = g_movie_audio.samples[old * 2 + 1];
@@ -53,7 +54,7 @@ static int reserve_frames(size_t required) {
   return 1;
 }
 
-int movie_audio_open(int sample_rate) {
+int movie_audio_open(int sample_rate, double at_seconds) {
   int ok;
   if (sample_rate <= 0)
     return 0;
@@ -64,7 +65,7 @@ int movie_audio_open(int sample_rate) {
   g_movie_audio.active = 1;
   g_movie_audio.paused = 1;
   g_movie_audio.source_fraction = 0.0;
-  g_movie_audio.played_seconds = 0.0;
+  g_movie_audio.played_seconds = at_seconds;
   g_movie_audio.opens++;
   ok = reserve_frames((size_t)sample_rate);
   if (!ok)

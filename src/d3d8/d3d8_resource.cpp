@@ -958,11 +958,10 @@ void *x2::d3d8::d3d8_resource_state(void *resource, D3D8IfaceId kind,
   stream.raw(r, sizeof *r);
   stream.value(has_surfaces);
   if (stream.loading())
-    surfaces =
-        has_surfaces
-            ? static_cast<D3D8Object **>(calloc(sub_count(r), sizeof *surfaces))
-            : nullptr;
-  for (uint32_t i = 0; has_surfaces && i < sub_count(r); i++)
+    surfaces = has_surfaces ? static_cast<D3D8Object **>(
+                                  calloc(sub_count(r) + 1u, sizeof *surfaces))
+                            : nullptr;
+  for (uint32_t i = 0; surfaces && i < sub_count(r); i++)
     kept_object(surfaces[i], stream);
   if (!stream.loading())
     return r;

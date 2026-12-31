@@ -143,8 +143,8 @@ static const char *devtype_name(uint32_t t) {
  */
 #define ENUM_SEEN 8
 static struct {
-  uint32_t devtype, flags, cb;
   unsigned long n;
+  uint32_t devtype, flags, cb;
   int reported;
 } g_enum[ENUM_SEEN];
 static int g_nenum;

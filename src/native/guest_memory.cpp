@@ -265,7 +265,7 @@ int guest_memory_map_fixed(uint32_t address, size_t size, int protection) {
     return -1;
   if (span(address, size, &first, &count) != 0)
     return -1;
-  if (first < g_window.edge_guard / GUEST_PAGE_SIZE ||
+  if (!count || first < g_window.edge_guard / GUEST_PAGE_SIZE ||
       (uint64_t)(first + count) * GUEST_PAGE_SIZE >
           x2::native::GUEST_SPACE_SIZE - g_window.edge_guard) {
     errno = EINVAL;

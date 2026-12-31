@@ -73,6 +73,8 @@ void gpu_texture_expand(GpuFormat format, const uint8_t *source,
 
 const char *gpu_texture_format_name(GpuFormat f) {
   switch (f) {
+  case GPU_FMT_NONE:
+    return "none";
   case GPU_FMT_BGRA8:
     return "BGRA8";
   case GPU_FMT_RGBA8:

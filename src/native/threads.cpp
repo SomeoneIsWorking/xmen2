@@ -1,4 +1,3 @@
-#include "kept_state.h"
 #include "x2_log.h"
 /*
  * Guest threads, serialized by one process-wide mutex.
@@ -39,17 +38,14 @@
  *     guest execution runs on.
  */
 #include "guest_clock.h"
-#include "guest_memory.h"
 #include "kernel32_handles.h"
 #include "override_leaf.h"
-#include "pe_map.h"
 #include "threads.h"
 #include "threads_internal.h"
 #include "threads_memory.h"
 #include "threads_ready.h"
 #include "threads_sync.h"
 #include "threads_yield.h"
-#include "x86_engine.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
 
@@ -59,7 +55,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 /* kernel32 owns the TLS arrays; this is the hook. */
 void k32_tls_switch(int slot);
@@ -70,15 +65,10 @@ void k32_tls_switch(int slot);
 static_assert(MAIN_SLOT == GUEST_MAIN_TLS_SLOT,
               "MAIN_SLOT and GUEST_MAIN_TLS_SLOT disagree; kernel32 would give "
               "the main thread the wrong TLS");
-#define HSTACK_BYTES (8u * 1024u * 1024u)
 
 static x2::native::GuestThread g_thread[MAIN_SLOT + 1]; /* +1: main thread */
-/* Records in g_thread that are used and not finished; see
-   guest_thread_others_live. */
-static std::atomic<int> g_live_threads;
+static x2::native::GuestThreadCounts g_counts;
 static __thread x2::native::GuestThread *g_self;
-/* Declared in x86rt.h and naturally separated by the host pthreads. */
-extern __thread uint32_t g_fsbase, g_gsbase;
 
 /* The guest's clock, not a private one: see guest_clock.h. Five copies of
    this read CLOCK_MONOTONIC directly, and the guest gates real logic on
@@ -114,6 +104,7 @@ static void state_set(int st) {
  */
 #define MAIN_TID 999u
 static void sched_attach_main(void);
+static x2::native::GuestThread &self(void);
 uint32_t guest_current_tid(void) { return g_self ? g_self->tid : MAIN_TID; }
 
 void *guest_thread_current_record(void) {
@@ -131,11 +122,7 @@ void *guest_thread_current_record(void) {
  * decoder saves its priority, raises it, and restores it, and a shared global
  * would hand it back whatever another thread had set in between.
  */
-void guest_thread_priority_set(int32_t p) {
-  if (!g_self)
-    sched_attach_main();
-  g_self->priority = p;
-}
+void guest_thread_priority_set(int32_t p) { self().priority = p; }
 
 int32_t guest_thread_priority_get(void) {
   return g_self ? g_self->priority : 0;
@@ -149,16 +136,14 @@ static std::atomic<int> g_waiters, g_cond_waiters;
 static unsigned long g_contended;
 static unsigned long g_switches; /* mutex hand-offs performed */
 static unsigned long g_quanta;   /* preemptions actually taken */
-static unsigned long g_created, g_exited, g_suspends, g_resumes, g_reaped;
+static unsigned long g_suspends, g_resumes, g_reaped;
 static unsigned long g_resume_unknown, g_suspend_unknown, g_resume_noop;
-static uint32_t g_next_tid = 1000;
-X2_KEEP(g_next_tid);
 
 static void guest_suspend_point(void);
 int scheduler_has_waiter(void) {
   if (g_waiters)
     return 1;
-  if (!guest_thread_others_live(g_live_threads.load(std::memory_order_relaxed),
+  if (!guest_thread_others_live(g_counts.live.load(std::memory_order_relaxed),
                                 g_self))
     return 0;
   return guest_thread_any_ready(g_thread, MAIN_SLOT + 1, g_self,
@@ -177,15 +162,25 @@ static void sched_attach_main(void) {
   t->tid = MAIN_TID;
   t->state = x2::native::TS_RUNNING;
   t->state_since = guest_clock_now_s();
-  g_live_threads.fetch_add(1, std::memory_order_relaxed);
+  g_counts.live.fetch_add(1, std::memory_order_relaxed);
   g_self = t;
   k32_tls_switch(MAIN_SLOT);
 }
 
-void guest_lock(void) {
+/* The calling thread's record; the first caller without one is the main thread.
+ */
+static x2::native::GuestThread &self(void) {
   if (!g_self)
     sched_attach_main();
-  if (g_self->depth++ > 0)
+  if (!g_self) {
+    x2_log_error("threads: a host thread without a record runs guest code.\n");
+    abort();
+  }
+  return *g_self;
+}
+
+void guest_lock(void) {
+  if (self().depth++ > 0)
     return;
   if (!g_lock.trylock()) {
     g_contended++;
@@ -261,11 +256,7 @@ void guest_blocking_end(void) {
  * created and destroyed with the handle.
  */
 void guest_cond_wait_us(uint64_t us) {
-  x2::native::GuestThread *t = g_self;
-  if (!t) {
-    sched_attach_main();
-    t = g_self;
-  }
+  x2::native::GuestThread *t = &self();
   x86_override_leaf_forbid("waited, releasing the guest lock");
   guest_thread_enter_cond_wait(t, us, guest_clock_now_s());
   state_set(x2::native::TS_COND);
@@ -306,10 +297,9 @@ void guest_cond_broadcast(void) {
  * usleep() here used to do.
  */
 void guest_sleep_ms(uint32_t ms) {
-  if (!g_self)
-    sched_attach_main();
+  const int depth = self().depth;
   if (ms == 0) {
-    if (g_self->depth != 1 || !scheduler_has_waiter())
+    if (depth != 1 || !scheduler_has_waiter())
       return;
     g_switches++;
     x2::native::guest_yield_turn();
@@ -317,136 +307,6 @@ void guest_sleep_ms(uint32_t ms) {
   }
   guest_cond_wait_us((uint64_t)ms * 1000u);
   guest_suspend_point();
-}
-
-/* ---- creating and ending threads ---------------------------------------- */
-
-static void *thread_main(void *argument) {
-  x2::native::GuestThread *t = (x2::native::GuestThread *)argument;
-  CPU C;
-
-  g_self = t;
-  guest_lock();
-  if (t->suspended)
-    state_set(x2::native::TS_SUSPENDED);
-  while (t->suspended) {
-    g_cond_waiters++;
-    g_cond.wait(g_lock);
-    g_cond_waiters--;
-    x2::native::guest_yield_turn_taken(); /* the wait re-acquired the lock */
-  }
-  state_set(x2::native::TS_RUNNING);
-  /* Its own TIB, so this thread's SEH chain is its own. The sentinel is
-     Win32's end-of-chain marker; a zero would look like a record at 0 to
-     anything that walked it. */
-  g_fsbase = t->tib;
-  *(volatile uint32_t *)guest_memory_pointer(t->tib) = 0xFFFFFFFFu;
-
-  cpu_reset(&C);
-  /*
-   * The argument sits at [ESP], and NOTHING is pushed above it.
-   *
-   * x86_guest_call pushes the return address itself -- that is the whole
-   * point of it existing (see x86rt_native.cpp) -- so pushing a second one
-   * here put the argument at [ESP+8] instead of [ESP+4], which is where a
-   * `DWORD WINAPI proc(void *)` reads it from as [EBP+8]. Every thread
-   * routine that used its parameter therefore got the sentinel 0xDEADBEEF
-   * and dereferenced it: the crash was "SIGSEGV at 0xdeadbeef" with EAX
-   * holding it, one instruction into a freshly started thread, and it only
-   * showed up when the game finally started a thread that USES its
-   * argument -- the ones that ignore it had been working all along.
-   */
-  C.reg[kX86pEsp] = t->stack_base + t->stack_bytes - 16u;
-  WR32(C.reg[kX86pEsp], t->arg);
-  x86_guest_call_args(&C, t->start, 4u);
-  t->exit_code = C.reg[kX86pEax];
-  x2::native::engine_detach_thread();
-
-  t->finished = 1;
-  g_live_threads.fetch_sub(1, std::memory_order_relaxed);
-  t->state = x2::native::TS_DONE;
-  t->state_since = guest_clock_now_s();
-  g_exited++;
-  x2::native::k32_handle_thread_done(t);
-  guest_cond_broadcast();
-  guest_unlock();
-  return NULL;
-}
-
-uint32_t guest_thread_create(uint32_t start, uint32_t arg, uint32_t stack_bytes,
-                             uint32_t *tid_out) {
-  return guest_thread_create_ex(start, arg, stack_bytes, 0, tid_out);
-}
-
-uint32_t guest_thread_create_ex(uint32_t start, uint32_t arg,
-                                uint32_t stack_bytes, int suspended,
-                                uint32_t *tid_out) {
-  x2::native::GuestThread *t = NULL;
-  pthread_attr_t attr;
-  int i, result;
-
-  if (!g_self)
-    sched_attach_main();
-  for (i = 0; i < x2::native::MAX_THREADS; i++)
-    if (!g_thread[i].used) {
-      t = &g_thread[i];
-      break;
-    }
-  if (!t) {
-    x2_log_error("threads: all %d guest thread slots are live. This is "
-                 "a fixed table, not a leak report -- raise MAX_THREADS "
-                 "in src/native/threads.cpp.\n",
-                 x2::native::MAX_THREADS);
-    return 0;
-  }
-  memset(t, 0, sizeof *t);
-  t->slot = i;
-  if (!x2::native::guest_thread_memory_alloc(t, stack_bytes))
-    return 0;
-  t->used = 1;
-  /* Stamped at creation, not at the first state change: a thread that has
-     not run yet reported its age as the process uptime -- 8,989 seconds on
-     a 130-second run, which is the instrument lying rather than the thread
-     being stuck. */
-  t->state = x2::native::TS_NEW;
-  t->state_since = guest_clock_now_s();
-  t->suspended = suspended;
-  t->start = start;
-  t->arg = arg;
-  t->tid = g_next_tid++;
-  t->handle = x2::native::k32_handle_for_thread(t);
-  if (!t->handle) {
-    t->used = 0;
-    return 0;
-  }
-
-  pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, HSTACK_BYTES);
-  result = pthread_create(&t->thread, &attr, thread_main, t);
-  pthread_attr_destroy(&attr);
-  if (result != 0) {
-    x2_log_error("threads: pthread_create failed (%s); the guest is "
-                 "told the thread could not be created.\n",
-                 strerror(result));
-    t->used = 0;
-    x2::native::guest_thread_memory_free(t);
-    return 0;
-  }
-  pthread_detach(t->thread);
-  g_live_threads.fetch_add(1, std::memory_order_relaxed);
-
-  /* The creator still holds the guest mutex, so the pthread cannot enter
-     translated code before CreateThread has returned its handle. */
-  g_created++;
-  if (tid_out)
-    *tid_out = t->tid;
-  if (g_created == 1)
-    x2_log_info("threads: the first GUEST THREAD exists (start 0x%08x, "
-                "%u-byte guest stack, 8 MB host stack). Guest pthreads are "
-                "serialized by one mutex and wait on condition variables -- "
-                "see src/native/threads.cpp.\n",
-                start, t->stack_bytes);
-  return t->handle;
 }
 
 /*
@@ -624,25 +484,6 @@ int guest_thread_resume(uint32_t handle) {
   return was;
 }
 
-void guest_thread_exit(uint32_t code) {
-  x2::native::GuestThread *t = g_self;
-  if (!t || t->is_main) {
-    x2_log_error("threads: _endthreadex on the MAIN thread, which Win32 "
-                 "does not allow and this host cannot honour -- the main "
-                 "thread is the process.\n");
-    return;
-  }
-  t->exit_code = code;
-  t->finished = 1;
-  g_live_threads.fetch_sub(1, std::memory_order_relaxed);
-  t->state = x2::native::TS_DONE;
-  g_exited++;
-  x2::native::k32_handle_thread_done(t);
-  guest_cond_broadcast();
-  guest_unlock();
-  pthread_exit(NULL);
-}
-
 /* ---- what a report may see (threads_internal.h) ------------------------- */
 
 namespace x2::native {
@@ -650,9 +491,16 @@ GuestThread *guest_thread_table(void) { return g_thread; }
 
 const GuestThread *guest_thread_self_record(void) { return g_self; }
 
+GuestThreadCounts &guest_thread_counts(void) { return g_counts; }
+
+void guest_thread_enter(GuestThread *t) {
+  g_self = t;
+  guest_lock();
+}
+
 void guest_thread_totals(GuestThreadTotals *out) {
-  out->created = g_created;
-  out->exited = g_exited;
+  out->created = g_counts.created;
+  out->exited = g_counts.exited;
   out->reaped = g_reaped;
   out->suspends = g_suspends;
   out->resumes = g_resumes;

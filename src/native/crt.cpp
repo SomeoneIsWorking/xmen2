@@ -784,11 +784,11 @@ void imp_MSVCR71_memset(CPU *C) {
 }
 void imp_MSVCR71_strlen(CPU *C) { ret_c(C, (uint32_t)strlen(ACS(0))); }
 void imp_MSVCR71_strcpy(CPU *C) {
-  strcpy(AS(0), ACS(1));
+  memcpy(AS(0), ACS(1), strlen(ACS(1)) + 1u);
   ret_c(C, A(0));
 }
 void imp_MSVCR71_strcat(CPU *C) {
-  strcat(AS(0), ACS(1));
+  memcpy(AS(0) + strlen(AS(0)), ACS(1), strlen(ACS(1)) + 1u);
   ret_c(C, A(0));
 }
 void imp_MSVCR71_strcmp(CPU *C) { ret_c(C, (uint32_t)strcmp(ACS(0), ACS(1))); }

@@ -2612,6 +2612,7 @@ set(X2_NATIVE_SOURCES
     src/native/event_pump.cpp
     src/native/kernel32_handles_state.cpp
     src/native/threads_state.cpp
+    src/native/thread_life.cpp
     src/d3d8/d3d8_objects.cpp
     src/net/mod_download.cpp
     src/net/mod_request.cpp

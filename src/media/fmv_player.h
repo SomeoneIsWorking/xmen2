@@ -18,6 +18,9 @@ FmvPlayer *fmv_open(int descriptor, const char *name,
 void fmv_close(FmvPlayer *player);
 void fmv_play(FmvPlayer *player);
 void fmv_pause(FmvPlayer *player, int paused);
+/* Before the first update: pictures shown before then are decoded, not shown.
+ */
+void fmv_begin_at(FmvPlayer *player, double seconds);
 int fmv_update(FmvPlayer *player, double playback_seconds);
 int fmv_copy_bgra(const FmvPlayer *player, void *destination,
                   std::size_t destination_bytes, std::size_t destination_pitch);

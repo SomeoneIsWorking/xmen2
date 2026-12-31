@@ -31,6 +31,9 @@ void x86_guest_call_pop(X86GuestCallFrame *frame);
 void x86_guest_call_restore(X86GuestCallFrame *frame);
 
 const X86GuestCallFrame *x86_guest_call_top(void);
+/* Where the calling thread's top is kept, for a thread that holds the guest
+   lock while this one waits for it. */
+const X86GuestCallFrame *const *x86_guest_calls(void);
 unsigned long x86_guest_call_depth(void);
 unsigned long x86_guest_call_deepest(void);
 void x86_guest_call_reset_deepest(void);

@@ -221,7 +221,7 @@ std::string suspended_game_refusal() {
   case net::OnlineView::State::Ended:
     break;
   }
-  return guest_threads_beside_main() ? "Not during a movie." : "";
+  return {};
 }
 
 void suspended_game_ask(std::function<void(const std::string &)> told) {

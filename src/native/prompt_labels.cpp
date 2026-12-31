@@ -90,7 +90,7 @@ static int keycap_glyphs_available(void) {
 PromptLabelStyle prompt_label_rewrite(const uint8_t *input, uint8_t *output,
                                       size_t capacity) {
   size_t length, name_length, i;
-  uint16_t run[x2::native::kKeycapNameMax + 2u];
+  uint16_t run[x2::native::kKeycapNameMax + 2u] = {};
 
   if (!input || !output || !capacity)
     return PromptLabelStyle::Unchanged;
@@ -143,7 +143,7 @@ static bool menu_action(const CPU &cpu, uint32_t action) {
 }
 
 void override_00619e30(CPU *C) {
-  uint8_t retail[MAX_RETAIL_LABEL + 1u];
+  uint8_t retail[MAX_RETAIL_LABEL + 1u] = {};
   uint8_t styled[LABEL_BUFFER_BYTES];
   uint32_t out;
   size_t length;

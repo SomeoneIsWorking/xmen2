@@ -33,6 +33,7 @@ typedef enum { GPU_BUF_VERTEX = 1, GPU_BUF_INDEX } GpuBufferKind;
  * is refused there with the D3D name the engine used.
  */
 typedef enum {
+  GPU_FMT_NONE = 0,
   GPU_FMT_BGRA8 = 1, /* D3DFMT_A8R8G8B8 / X8R8G8B8 */
   GPU_FMT_RGBA8,     /* native assets stored as R, G, B, A bytes */
   GPU_FMT_BGR8,      /* D3DFMT_R8G8B8; expanded to opaque BGRA8 */

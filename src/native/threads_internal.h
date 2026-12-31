@@ -15,6 +15,8 @@
 
 #include "platform_threads.h"
 
+#include <atomic>
+
 namespace x2::native {
 
 inline constexpr int MAX_THREADS = 16;
@@ -26,6 +28,8 @@ inline constexpr int TS_COND = 3;
 inline constexpr int TS_BLOCKING = 4;
 inline constexpr int TS_SUSPENDED = 5;
 inline constexpr int TS_DONE = 6;
+
+struct X86GuestCallFrame;
 
 struct GuestThread {
   int used, finished, suspended;
@@ -77,10 +81,20 @@ struct GuestThread {
   pthread_t thread;
   int depth;        /* guest_lock nesting, for guest_quantum */
   int32_t priority; /* SetThreadPriority, per thread */
+  /* Its guest calls, for another thread to read; null before it runs. */
+  const X86GuestCallFrame *const *calls;
 };
 
 /* The whole table, MAX_THREADS + 1 entries; the last one is the main thread. */
 GuestThread *guest_thread_table(void);
+struct GuestThreadCounts {
+  /* Records that are used and not finished; see guest_thread_others_live. */
+  std::atomic<int> live;
+  unsigned long created, exited;
+};
+GuestThreadCounts &guest_thread_counts(void);
+/* The calling host thread is `t` from here on and holds the guest lock. */
+void guest_thread_enter(GuestThread *t);
 /* The calling thread's record, or NULL on a host thread that has none. */
 const GuestThread *guest_thread_self_record(void);
 

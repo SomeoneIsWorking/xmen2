@@ -62,6 +62,7 @@ struct FmvPlayer {
   int video_count;
   uint8_t *current_bgra;
   int have_current;
+  double begin_at;
   unsigned long decoded_video;
   unsigned long displayed_video;
   unsigned long dropped_video;
@@ -163,6 +164,11 @@ int queue_video_frame(FmvPlayer *player, const AVFrame *frame) {
   int index;
   if (player->video_count == VIDEO_QUEUE_CAPACITY)
     return 0;
+  const double timestamp = x2::media::fmv_timestamp(
+      &player->timeline, frame->best_effort_timestamp, AV_NOPTS_VALUE,
+      stream->time_base.num, stream->time_base.den, frame->duration);
+  if (timestamp + player->timeline.frame_duration < player->begin_at)
+    return 1;
   index = (player->video_head + player->video_count) % VIDEO_QUEUE_CAPACITY;
   slot = &player->video_queue[index];
   if (!slot->bgra)
@@ -176,9 +182,7 @@ int queue_video_frame(FmvPlayer *player, const AVFrame *frame) {
   strides[1] = strides[2] = strides[3] = 0;
   sws_scale(player->scaler, (const uint8_t *const *)frame->data,
             frame->linesize, 0, player->height, planes, strides);
-  slot->timestamp = x2::media::fmv_timestamp(
-      &player->timeline, frame->best_effort_timestamp, AV_NOPTS_VALUE,
-      stream->time_base.num, stream->time_base.den, frame->duration);
+  slot->timestamp = timestamp;
   player->video_count++;
   player->decoded_video++;
   return 1;
@@ -491,6 +495,9 @@ void fmv_pause(FmvPlayer *player, int paused) {
       player->state == FmvState::Failed)
     return;
   player->state = paused ? FmvState::Paused : FmvState::Playing;
+}
+void fmv_begin_at(FmvPlayer *player, double seconds) {
+  player->begin_at = seconds;
 }
 int fmv_update(FmvPlayer *player, double playback_seconds) {
   int changed = 0;

@@ -28,6 +28,6 @@ GpuFormat d3d8_gpu_format(uint32_t d3dfmt) {
   case D3DFMT_A8:
     return GPU_FMT_A8;
   default:
-    return (GpuFormat)0;
+    return GPU_FMT_NONE;
   }
 }

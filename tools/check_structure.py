@@ -32,9 +32,9 @@ LEGACY_LIMITS = {
     "src/native/crt.cpp": 1016,                 # was 1353, then 1535; stdio -> crt_stdio.cpp
     "src/gpu/gpu_draw.cpp": 1016,               # was 1123; uniforms -> gpu_vertex_uniforms.cpp
     "src/d3d8/d3d8_report.cpp": 1433,           # was 1514; gamma -> d3d8_gamma_selftest.cpp
-    "src/native/threads.cpp": 669,              # was 673, 1070, 842, 717, 694; reports, quantum, stack/TIB -> threads_memory.cpp
+    "src/native/threads.cpp": 515,              # was 673, 1070, 842, 717, 694; reports, quantum, stack/TIB -> threads_memory.cpp, begin/end -> thread_life.cpp
     "src/gpu/gpu_device.cpp": 701,              # was 758; pass attachments -> gpu_pass_attachments.cpp, viewport -> gpu_viewport.cpp
-    "src/d3d8/d3d8_resource.cpp": 1013,         # was 1050, 924
+    "src/d3d8/d3d8_resource.cpp": 1012,         # was 1013, 1050, 924
     "src/native/dinput_pad.cpp": 342,           # was 378; sampler -> dinput_pad_sample.cpp, persistent ids -> dinput_pad_identity.cpp
     "src/native/win32_sdl.cpp": 866,           # was 1025, 930
     "src/native/conversation.cpp": 959,         # was 968, 958

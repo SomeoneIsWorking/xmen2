@@ -8,6 +8,7 @@
 #include "fmv_probe.h"
 #include "guest_memory.h"
 #include "host_files.h"
+#include "kept_state.h"
 #include "movie.h"
 #include "movie_audio.h"
 #include "movie_image_layout.h"
@@ -22,6 +23,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <algorithm>
+#include <string>
 
 #include <lucent/cvar_c.h>
 
@@ -41,6 +45,9 @@ typedef struct {
 } NativeMovie;
 
 static NativeMovie g_native_movie;
+static std::string g_movie_file; /* where the host has it */
+/* Sound of a film gone on with that was heard before it was suspended. */
+static size_t g_heard_frames;
 
 /*
  * How many times the guest asked for each of the entry points this file
@@ -131,7 +138,9 @@ static int queue_movie_audio(void *userdata, const float *samples,
                              size_t frames, int sample_rate) {
   (void)userdata;
   (void)sample_rate;
-  return x2::audio::movie_audio_queue(samples, frames);
+  const size_t heard = std::min(frames, g_heard_frames);
+  g_heard_frames -= heard;
+  return x2::audio::movie_audio_queue(samples + heard * 2u, frames - heard);
 }
 
 static double queued_movie_audio(void *userdata) {
@@ -146,6 +155,40 @@ static void close_native_movie(void) {
   x2::media::fmv_close(g_native_movie.player);
   x2::audio::movie_audio_close();
   memset(&g_native_movie, 0, sizeof(g_native_movie));
+  g_movie_file.clear();
+  g_heard_frames = 0;
+}
+
+/* The film decoded up to `at_seconds`, silent and still; null and `error` when
+   it cannot be. */
+static x2::media::FmvPlayer *open_movie(const char *host_path,
+                                        double at_seconds, char *error,
+                                        size_t error_size) {
+  const x2::media::X2FmvAudioSink sink = {nullptr, queue_movie_audio,
+                                          queued_movie_audio};
+  x2::media::FmvPlayer *player =
+      x2::media::fmv_open(x2::native::host_open(host_path, O_RDONLY, 0),
+                          host_path, &sink, error, error_size);
+  if (!player)
+    return nullptr;
+  const int rate = x2::media::fmv_sample_rate(player);
+  g_heard_frames = static_cast<size_t>(at_seconds * rate);
+  x2::native::dsound_movie_audio_begin();
+  const char *wrong = nullptr;
+  if (!x2::audio::movie_audio_open(rate, at_seconds)) {
+    wrong = "cannot allocate the SFD audio queue";
+  } else {
+    x2::media::fmv_begin_at(player, at_seconds);
+    if (x2::media::fmv_update(player, at_seconds) < 0 ||
+        !x2::media::fmv_decoded_frames(player))
+      wrong = "no decodable video frame";
+  }
+  if (!wrong)
+    return player;
+  snprintf(error, error_size, "%s", wrong);
+  x2::media::fmv_close(player);
+  x2::audio::movie_audio_close();
+  return nullptr;
 }
 
 static x2::media::FmvPlayer *movie_for(uint32_t info) {
@@ -165,10 +208,9 @@ static void x2_movie_load(CPU *C) {
   uint32_t path_address = info ? RD32(info + INFO_PATH) : 0;
   const char *guest_path = guest_memory_as<const char>(path_address);
   const char *host_path;
-  x2::media::X2FmvAudioSink sink;
   x2::media::FmvPlayer *player;
   char error[256];
-  int first_frame, replaced;
+  int replaced;
   g_movie_calls.load++;
   if (!native_fmv_enabled()) {
     x86_guest_body(C, "libCriMovie.dll", 0x10001ab0u);
@@ -180,38 +222,19 @@ static void x2_movie_load(CPU *C) {
   }
   replaced = k32_open_replaced(guest_path, 0);
   host_path = k32_open_path(guest_path, 0);
-  memset(&sink, 0, sizeof(sink));
-  sink.queue_stereo_f32 = queue_movie_audio;
-  sink.queued_seconds = queued_movie_audio;
   error[0] = '\0';
   close_native_movie();
-  player = x2::media::fmv_open(x2::native::host_open(host_path, O_RDONLY, 0),
-                               host_path, &sink, error, sizeof(error));
+  x2::media::fmv_probe_begin(guest_path);
+  player = open_movie(host_path, 0.0, error, sizeof error);
   k32_open_note(guest_path, player != NULL, replaced, host_path);
   if (!player) {
     x2_log_error("movie: native SFD load failed for '%s': %s\n", guest_path,
                  error[0] ? error : "unknown decoder error");
-    movie_return(C, 0, 1);
-    return;
-  }
-  x2::native::dsound_movie_audio_begin();
-  if (!x2::audio::movie_audio_open(x2::media::fmv_sample_rate(player))) {
-    x2_log_error("movie: cannot allocate the SFD audio queue\n");
-    x2::media::fmv_close(player);
-    movie_return(C, 0, 1);
-    return;
-  }
-  x2::media::fmv_probe_begin(guest_path);
-  first_frame = x2::media::fmv_update(player, 0.0);
-  if (first_frame < 0 || !x2::media::fmv_decoded_frames(player)) {
-    x2_log_error("movie: SFD '%s' produced no decodable video frame\n",
-                 guest_path);
-    x2::media::fmv_close(player);
-    x2::audio::movie_audio_close();
     x2::media::fmv_probe_end();
     movie_return(C, 0, 1);
     return;
   }
+  g_movie_file = host_path;
   g_native_movie.info = info;
   g_native_movie.player = player;
   g_native_movie.needs_copy = 1;
@@ -462,6 +485,41 @@ void x2_override_10002520(CPU *C) {
       1u; /* the port's SetThreadPriority returns 1; same as the body */
   C->reg[kX86pEsp] += 4u; /* RET: the body pops only its own return address */
 }
+
+/* A film that plays goes on at the same second. */
+static void movie_state(x2::kept::Stream &stream) {
+  using x2::media::FmvState;
+  uint32_t info = g_native_movie.info;
+  std::string file = g_movie_file;
+  double at = 0.0;
+  auto state = FmvState::Ready;
+  if (g_native_movie.player) {
+    at = x2::audio::movie_audio_played_seconds();
+    state = x2::media::fmv_state(g_native_movie.player);
+  }
+  stream.value(info);
+  stream.text(file);
+  stream.value(at);
+  stream.value(state);
+  if (!stream.loading() || !info)
+    return;
+  char error[256] = "";
+  g_native_movie.player = open_movie(file.c_str(), at, error, sizeof error);
+  if (!g_native_movie.player) {
+    x2_log_error("movie: '%s' could not go on: %s\n", file.c_str(), error);
+    throw x2::kept::Error("The film could not go on.");
+  }
+  g_native_movie.info = info;
+  g_native_movie.needs_copy = 1;
+  g_movie_file = file;
+  if (state == FmvState::Playing || state == FmvState::Finished) {
+    x2::media::fmv_play(g_native_movie.player);
+    x2::audio::movie_audio_play();
+  } else if (state == FmvState::Paused) {
+    x2::media::fmv_pause(g_native_movie.player, 1);
+  }
+}
+X2_KEEP_BY(movie_state);
 
 __attribute__((constructor)) static void x2_movie_register_overrides(void) {
   x86_register_override("libCriMovie.dll", 0x10001ab0, x2_movie_load);

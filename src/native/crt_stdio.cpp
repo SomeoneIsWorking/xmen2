@@ -105,9 +105,11 @@ void crt_files_state(x2::kept::Stream &stream) {
     auto &[path, mode] = g_opened[i];
     stream.text(path);
     stream.text(mode);
-    if (!stream.loading())
-      fflush(g_files[i]);
-    int64_t at = stream.loading() ? 0 : ftello(g_files[i]);
+    int64_t at = 0;
+    if (FILE *file = g_files[i]; file && !stream.loading()) {
+      fflush(file);
+      at = ftello(file);
+    }
     stream.value(at);
     if (!stream.loading())
       continue;

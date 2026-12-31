@@ -174,6 +174,7 @@ void SuspendedImage::load(X86pCpu &cpu) {
   if (!x86p_cpu_image_load(&cpu, &main.cpu))
     throw Error(kDamaged);
   cpu.tsc = main.tsc;
+  guest_threads_go_on();
   outer_esp_ = main.outer_esp;
 }
 

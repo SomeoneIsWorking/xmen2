@@ -180,6 +180,8 @@ void d3d8_objects_state(x2::kept::Stream &stream) {
     if (g_nobjs)
       throw x2::kept::Error("The game already runs.");
     g_objs = static_cast<D3D8Object **>(calloc(count + 1u, sizeof *g_objs));
+    if (!g_objs)
+      throw x2::kept::Error("There is not enough memory.");
     g_objcap = static_cast<int>(count) + 1;
   }
   for (uint32_t i = 0; i < count; i++) {
@@ -190,6 +192,8 @@ void d3d8_objects_state(x2::kept::Stream &stream) {
       g_nobjs++;
     }
     D3D8Object *o = g_objs[i];
+    if (!o)
+      throw x2::kept::Error("The game is in the middle of something.");
     stream.value(o->guest);
     stream.value(o->iface);
     stream.value(o->refs);
