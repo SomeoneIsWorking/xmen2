@@ -43,7 +43,8 @@ def entry(exec_line: str) -> str:
             f"Exec={exec_line}\nIcon={ENTRY_ID}\nCategories=Game;\nTerminal=false\n"
             "StartupNotify=true\n"
             "X-OpenSU-BoxArt=ps2/X-Men Legends II - Rise of Apocalypse (USA)\n"
-            "X-OpenSU-Online=2\n")
+            "X-OpenSU-Online=2\n"
+            "X-OpenSU-Mods=~/.config/xmen2/opensu-mods.json\n")
 
 
 def configured_install() -> Path:
