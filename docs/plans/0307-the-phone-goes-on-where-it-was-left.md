@@ -76,4 +76,7 @@ back only its own file, which it knows by its linker's build id.
 3. Done: openSU's `suspend` and `resume`; its `port_check --suspend` passes. Not offered during an online game.
 4. Done: in the middle of a film, which plays on from the same shot and can be skipped.
 5. Android: leave with Home, `adb shell am kill`, open it from the launcher. Written, and tried on the Ally: left, come
-   back to, left again, ended, and on at the same moment. Not yet tried on a phone or tablet.
+   back to, left again, ended, and on at the same moment. Shown on the user's phone, 2026-12-31: force stopped, opened,
+   and on where it was, much sooner than a cold start.
+6. A cover with "Loading" stands over Android's empty window from the tap to the first picture (`start_cover.h`), at every
+   start and after setup: the user found the screen blank until the game was on again.

@@ -3,6 +3,7 @@
 
 #include "boot_mode_runtime.h"
 #include "mod_session.hpp"
+#include "start_cover.h"
 
 #include "gpu_device.h"
 #include "host_files.h"
@@ -29,6 +30,7 @@ LoadProgress progress;
 std::thread::id game_thread;
 double presented_at;
 bool presented_any;
+bool cover_lifted;
 unsigned bars_presented;
 
 double now() {
@@ -47,6 +49,10 @@ void load_screen_start_begin(const char *config_directory) {
 
 void load_screen_frame_presented(void) {
   presented_at = now();
+  if (!cover_lifted) {
+    cover_lifted = true;
+    start_cover_lift();
+  }
   if (presented_any)
     return;
   presented_any = true;

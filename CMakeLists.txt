@@ -3122,6 +3122,7 @@ if(ANDROID)
     target_sources(x2native PRIVATE src/native/handed_game.cpp
                                     src/native/install_steps.cpp
                                     src/native/install_device_android.cpp
+                                    src/native/start_cover_android.cpp
                                     src/native/install_screen_android.cpp)
     target_include_directories(x2native PRIVATE
         "${X2_ANDROID_PORT_DIR}/android_port/native")

@@ -6,6 +6,7 @@
 #include "install_look.hpp"
 #include "install_steps.hpp"
 #include "setup_ui/setup_ui.h"
+#include "start_cover.h"
 #include "x2_log.h"
 
 #include <atomic>
@@ -140,7 +141,9 @@ std::string install_screen_ask() {
   InstallSteps steps(device);
   if (!steps.begin()) {
     const StepsRunner runner(steps, device);
+    start_cover_lift();
     ask(steps);
+    start_cover_show();
   }
   const InstallDevice::Found found = steps.shown().found;
   if (!found.directory.empty() && !found.saves.empty() &&
