@@ -58,12 +58,12 @@ At the entry of the game's frame function (`0x00401d70`): one guest thread is ru
 the host's stack. The game goes on by calling that function again. Memory is about 350 MB, of which 56 MB are not zero.
 
 On Android the game's thread stops inside the first event pump that hears the player leave, and nothing says when the
-process is ended. So `event_pump` takes events in at that same entry, and one in the middle of a frame does nothing
-unless the frame takes longer than 100 ms. The file is written there and then, in about a quarter of a second on the
-Ally, and removed when the player comes back. `GET /ui/background` leaves in the same way on the PC. A build reads back
-only its own file, which it knows by its linker's build id.
-
-It is refused while a level loads.
+process is ended. So `event_pump` takes events in at that same entry and nowhere else, on every platform, once the
+game runs its frames; its one message loop (`libIGDisplay.dll`, `0x10006430`) empties the queue and never waits for a
+message. A level that loads is one long frame: the player's leave is heard and kept when it has loaded, and drawing
+meanwhile, without a surface, is SDL's to refuse. The file is written there and then, in about a quarter of a second on
+the Ally, and removed when the player comes back. `GET /ui/background` leaves in the same way on the PC. A build reads
+back only its own file, which it knows by its linker's build id.
 
 ## Order
 

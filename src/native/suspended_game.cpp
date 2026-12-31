@@ -159,7 +159,7 @@ private:
 
   Taken take() {
     if (cpu_ == nullptr) {
-      return NotNow{"The game is loading."};
+      return NotNow{"The game is not between two frames."};
     }
     if (std::string why = suspended_game_refusal(); !why.empty()) {
       return NotNow{std::move(why)};
