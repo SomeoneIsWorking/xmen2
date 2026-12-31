@@ -109,6 +109,14 @@ static void exercise_pages(void) {
   check(!guest_memory_is_readable(first, 4096) &&
             guest_memory_is_readable(second, 4096),
         "guest permissions stay independent within a host granule");
+  int usable = 1;
+  check(guest_memory_access_run(first, base + 32768, &usable) == 4096 &&
+            !usable,
+        "one page has no access");
+  check(guest_memory_access_run(second, base + 32768, &usable) ==
+                base + 32768 - second &&
+            usable,
+        "the rest of the range can be used");
   *b = 29;
   check(*b == 29, "a neighboring committed page remains writable");
   check(guest_memory_protect(

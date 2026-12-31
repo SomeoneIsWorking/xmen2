@@ -93,6 +93,12 @@ GuestMemoryRegionUse guest_memory_region_use(uint32_t lo, uint32_t hi);
  * is never offered to the guest as empty.
  */
 uint32_t guest_memory_run(uint32_t address, int *mapped);
+/*
+ * As guest_memory_run, for mapped pages up to `end`: those from `address` on
+ * that can all be used or that all have no access, as after a decommit.
+ */
+uint32_t guest_memory_access_run(uint32_t address, uint32_t end,
+                                 int *accessible);
 const char *guest_memory_remap_cause_name(GuestMemoryRemapCause cause);
 
 /*

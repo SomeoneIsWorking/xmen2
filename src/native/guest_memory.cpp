@@ -327,6 +327,21 @@ uint32_t guest_memory_run(uint32_t address, int *mapped) {
   return (page - first) * GUEST_PAGE_SIZE;
 }
 
+uint32_t guest_memory_access_run(uint32_t address, uint32_t end,
+                                 int *accessible) {
+  const uint32_t first = address / GUEST_PAGE_SIZE;
+  const uint32_t limit = end / GUEST_PAGE_SIZE;
+  const auto usable = [](uint32_t page) {
+    return (g_pages[page].load(std::memory_order_relaxed) & ~PAGE_MAPPED) != 0;
+  };
+  uint32_t page = first;
+  *accessible = usable(first);
+  while (page < limit && usable(page) == (*accessible != 0)) {
+    page++;
+  }
+  return (page - first) * GUEST_PAGE_SIZE;
+}
+
 GuestMemoryRegionUse guest_memory_region_use(uint32_t lo, uint32_t hi) {
   GuestMemoryRegionUse use = {0, 0, 0};
   uint64_t page;

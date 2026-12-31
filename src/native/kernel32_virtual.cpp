@@ -1,7 +1,7 @@
 /*
  * kernel32_virtual.cpp -- the guest's virtual memory: VirtualAlloc,
- * VirtualFree, VirtualQuery and GlobalMemoryStatus, and the reservation and
- * decommit records they share.
+ * VirtualFree, VirtualQuery and GlobalMemoryStatus, and the record of
+ * reservations they share.
  */
 #include "../config/environment.h"
 #include "guest_heap.h"
@@ -15,8 +15,10 @@
 #include "x86rt.h"
 #include "x86rt_native.h"
 
+#include <algorithm>
 #include <errno.h>
 #include <string.h>
+#include <vector>
 
 #include <lucent/cvar_c.h>
 
@@ -70,111 +72,41 @@ static int verbose(void) {
  * plausible-value failure this layer refuses everywhere else, and it took
  * writing the runaway-allocation diagnostic to notice it.
  */
-#define MAX_RESERVED 256
-static struct {
+struct Reservation {
   uint32_t base, size;
-} g_reserved[MAX_RESERVED];
-static int g_nreserved;
+  /* Whether it counts against phys_bytes(). */
+  uint32_t charged;
+};
+static std::vector<Reservation> g_reserved;
 
-static int guest_reserved(uint32_t base, uint32_t len) {
-  int i;
-  for (i = 0; i < g_nreserved; i++)
-    if (base >= g_reserved[i].base &&
-        base + len <= g_reserved[i].base + g_reserved[i].size)
-      return 1;
-  return 0;
+static void reservations_state(x2::kept::Stream &stream) {
+  stream.value(g_reserved_bytes);
+  stream.list(g_reserved);
+}
+X2_KEEP_BY(reservations_state);
+
+/* The guest's reservation that holds all of `len` bytes from `base`. */
+static const Reservation *guest_reserved(uint32_t base, uint32_t len) {
+  for (const Reservation &one : g_reserved) {
+    if (base >= one.base && base - one.base < one.size &&
+        len <= one.size - (base - one.base)) {
+      return &one;
+    }
+  }
+  return nullptr;
 }
 
 /*
- * The span containing an address, for VirtualQuery.
+ * The list above is the only record that a guest reservation exists: its
+ * address is in no module and in no guest heap, so a VirtualQuery that does
+ * not consult it calls the guest's own memory free, and libIGCore's scan for a
+ * free region never ends (C088).
  *
- * This table is the ONLY record that a guest reservation exists -- the address
- * is in no module and in no guest heap -- so a VirtualQuery that does not
- * consult it calls the guest's own memory FREE. That is not a cosmetic
- * inaccuracy: libIGCore's CRT grows its heap by scanning for a free region and
- * reserving it, so being told its own reservations are still free makes the
- * scan never finish. It reserved ~527 MB in 28 grows and only stopped when the
- * budget refused (C088). The allocator and the query have to describe the same
- * address space, which is the same defect as C070/C071 on the Xbox side.
+ * What in a reservation is committed is asked of guest_memory's page table,
+ * which also decides whether an access faults. A record of its own here, of
+ * 256 decommits, was full after a long game; a decommit it lost was reported
+ * as committed, and the game ended at its next use (issue #315).
  */
-/*
- * Pages the guest has DECOMMITTED inside its own reservations.
- *
- * VirtualFree(MEM_DECOMMIT) mprotects them PROT_NONE so a use-after-decommit
- * faults instead of reading stale data. That was right, and it made
- * VirtualQuery a liar: it reported the whole reservation as MEM_COMMIT on the
- * grounds that "the reservation is mapped PROT_READ|PROT_WRITE", which stopped
- * being true the moment the first decommit ran. The guest asked, was told the
- * range was committed, used it, and faulted -- issue #41.
- *
- * On Windows a decommitted page reads back as MEM_RESERVE, and the region size
- * is the run of pages in that state. So the two calls have to share one record
- * of what is committed, which is this.
- */
-#define MAX_DECOMMIT 256
-static struct {
-  uint32_t base, size;
-} g_decommit[MAX_DECOMMIT];
-static int g_ndecommit, g_decommit_lost;
-X2_KEEP(g_reserved_bytes, g_reserved, g_nreserved, g_decommit, g_ndecommit);
-
-/* The decommitted range containing `addr`, if any. */
-static int guest_decommitted(uint32_t addr, uint32_t *base, uint32_t *size) {
-  int i;
-  for (i = 0; i < g_ndecommit; i++)
-    if (addr >= g_decommit[i].base &&
-        addr - g_decommit[i].base < g_decommit[i].size) {
-      if (base)
-        *base = g_decommit[i].base;
-      if (size)
-        *size = g_decommit[i].size;
-      return 1;
-    }
-  return 0;
-}
-
-static void decommit_note(uint32_t base, uint32_t size) {
-  int i;
-  for (i = 0; i < g_ndecommit; i++) /* already recorded */
-    if (g_decommit[i].base == base && g_decommit[i].size == size)
-      return;
-  if (g_ndecommit == MAX_DECOMMIT) {
-    /* Counted and reported rather than dropped silently: a decommit this
-       host forgets is one VirtualQuery will call committed again. */
-    g_decommit_lost++;
-    return;
-  }
-  g_decommit[g_ndecommit].base = base;
-  g_decommit[g_ndecommit].size = size;
-  g_ndecommit++;
-}
-
-/* A commit over decommitted pages takes them off the list. Only whole entries
-   are dropped: a partial re-commit leaves the entry, which errs toward
-   reporting RESERVE for something committed -- the safe direction, because the
-   guest then asks again rather than using memory it was wrongly promised. */
-static void decommit_clear(uint32_t base, uint32_t len) {
-  int i;
-  for (i = 0; i < g_ndecommit;) {
-    if (g_decommit[i].base >= base &&
-        g_decommit[i].base + g_decommit[i].size <= base + len)
-      g_decommit[i] = g_decommit[--g_ndecommit];
-    else
-      i++;
-  }
-}
-
-static int guest_reserved_span(uint32_t addr, uint32_t *base, uint32_t *size) {
-  int i;
-  for (i = 0; i < g_nreserved; i++)
-    if (addr >= g_reserved[i].base &&
-        addr - g_reserved[i].base < g_reserved[i].size) {
-      *base = g_reserved[i].base;
-      *size = g_reserved[i].size;
-      return 1;
-    }
-  return 0;
-}
 
 void imp_KERNEL32_VirtualAlloc(CPU *C) {
   uint32_t addr = A(0), size = A(1), type = A(2), p;
@@ -193,7 +125,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
             base, len, x2::native::kProtRead | x2::native::kProtWrite) != 0) {
       /* Already mapped: fine ONLY if the guest reserved it. Anything
          else is our own memory and must be refused. */
-      if (errno == EEXIST && guest_reserved(base, len)) {
+      if (errno == EEXIST && guest_reserved(base, len) != nullptr) {
         /*
          * A COMMIT over a reservation this host already mapped.
          *
@@ -207,7 +139,6 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
           x2_log_error("kernel32: VirtualAlloc could not restore "
                        "access to 0x%08x+%u: %s\n",
                        base, len, strerror(errno));
-        decommit_clear(base, len);
         ret_std(C, addr, 4);
         return;
       }
@@ -225,17 +156,11 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
       ret_std(C, 0, 4);
       return;
     }
-    if (g_nreserved < MAX_RESERVED) {
-      g_reserved[g_nreserved].base = base;
-      g_reserved[g_nreserved].size = len;
-      g_nreserved++;
-    }
-    g_reserved_bytes += len;
     /* The game is told 512 MB exists (GlobalMemoryStatus). Reserving far
        past that is not a memory-pressure problem, it is a runaway loop,
        and saying so beats silently consuming the address space until
        something unrelated collides. */
-    if (g_reserved_bytes > X2_PHYS_BYTES) {
+    if (g_reserved_bytes + len > X2_PHYS_BYTES) {
       /* Refuse, do not abort. GlobalMemoryStatus told the guest how much
          memory exists; a game that allocates until allocation fails is
          doing the normal thing, and the two APIs have to agree or the
@@ -252,6 +177,8 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
       ret_std(C, 0, 4);
       return;
     }
+    g_reserved.push_back({base, len, 1u});
+    g_reserved_bytes += len;
     ret_std(C, addr, 4);
     return;
   }
@@ -292,19 +219,7 @@ void imp_KERNEL32_VirtualAlloc(CPU *C) {
       if (guest_memory_map_fixed(next, len, x2::native::kProtNone) == 0) {
         uint32_t base = next;
         next += len;
-        if (g_nreserved < MAX_RESERVED) {
-          g_reserved[g_nreserved].base = base;
-          g_reserved[g_nreserved].size = len;
-          g_nreserved++;
-        } else {
-          /* Untracked: a later MEM_COMMIT over it would be refused
-             as "memory the guest never reserved". Said rather than
-             left to surface as that unrelated-looking message. */
-          x2_log_error("kernel32: the reservation table is full "
-                       "(%d); 0x%08x+%u is mapped but NOT tracked, "
-                       "so committing it later will be refused.\n",
-                       MAX_RESERVED, base, len);
-        }
+        g_reserved.push_back({base, len, 0u});
         if (verbose())
           x2_log_error("[mem] reserved 0x%08x+%u (PROT_NONE; it "
                        "faults until committed)\n",
@@ -344,7 +259,6 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
   /* (lpAddress, dwSize, dwFreeType) */
   uint32_t addr = A(0), size = A(1), type = A(2);
   const uint32_t MEM_DECOMMIT = 0x4000u, MEM_RELEASE = 0x8000u;
-  int i;
   if (verbose())
     x2_log_error("[mem] VirtualFree(0x%08x, %u, type 0x%x)\n", addr, size,
                  type);
@@ -368,14 +282,16 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
       ret_std(C, 0, 3);
       return;
     }
-    for (i = 0; i < g_nreserved; i++)
-      if (g_reserved[i].base == addr) {
-        guest_memory_release(addr, g_reserved[i].size);
-        g_reserved_bytes -= g_reserved[i].size;
-        g_reserved[i] = g_reserved[--g_nreserved];
-        ret_std(C, 1, 3);
-        return;
+    const auto one = std::ranges::find(g_reserved, addr, &Reservation::base);
+    if (one != g_reserved.end()) {
+      guest_memory_release(addr, one->size);
+      if (one->charged != 0u) {
+        g_reserved_bytes -= one->size;
       }
+      g_reserved.erase(one);
+      ret_std(C, 1, 3);
+      return;
+    }
     x2_log_error("kernel32: VirtualFree(MEM_RELEASE) of 0x%08x, which "
                  "this host never reserved -- refusing rather than "
                  "unmapping something it does not own\n",
@@ -394,8 +310,6 @@ void imp_KERNEL32_VirtualFree(CPU *C) {
       x2_log_error("kernel32: VirtualFree(MEM_DECOMMIT) could not "
                    "protect 0x%08x+%u: %s\n",
                    base, len, strerror(errno));
-    else if (len)
-      decommit_note(base, len);
     ret_std(C, 1, 3);
     return;
   }
@@ -435,7 +349,7 @@ void imp_KERNEL32_VirtualQuery(CPU *C) {
      rather than left as whatever was in the buffer. */
   uint32_t addr = A(0), buf = A(1), len = A(2);
   X86Module *m;
-  uint32_t base = 0, size = 0, state, protect;
+  uint32_t base = 0, size = 0, state, protect, allocation = 0;
   /* 0 past the layout, as Windows answers past lpMaximumApplicationAddress:
      nothing is ever placed there, so no span of it can be offered as free. */
   if (len < 28u || addr >= GUEST_LAYOUT_LIMIT) {
@@ -448,19 +362,15 @@ void imp_KERNEL32_VirtualQuery(CPU *C) {
     size = m->size;
     state = 0x1000u;
     protect = 0x02u;
-  } else if (guest_decommitted(addr, &base, &size)) {
-    /* DECOMMITTED: reserved, not committed, and not accessible. Windows
-       answers MEM_RESERVE here with the run of pages in that state, and so
-       does this -- the alternative is what issue #41 was, a guest told its
-       memory was committed reading a page this host had mprotected away. */
-    state = 0x2000u;
-    protect = 0x01u; /* RESERVE, NOACCESS */
-  } else if (guest_reserved_span(addr, &base, &size)) {
-    /* Memory the guest itself reserved through VirtualAlloc, and not
-       decommitted since (checked above). It is mapped PROT_READ|PROT_WRITE,
-       so COMMIT is what this host actually did. */
-    state = 0x1000u;
-    protect = 0x04u;
+  } else if (const Reservation *own = guest_reserved(addr, 1u)) {
+    /* A page without access is reserved and not committed: told it was
+       committed, the guest would use it and fault. */
+    int accessible;
+    allocation = own->base;
+    base = addr & ~0xFFFu;
+    size = guest_memory_access_run(base, own->base + own->size, &accessible);
+    state = accessible ? 0x1000u : 0x2000u;
+    protect = accessible ? 0x04u : 0x01u; /* READWRITE : NOACCESS */
   } else {
     /* Not in a module. The guest heap and stacks are committed and
        writable; anything else is genuinely unmapped as far as the guest is
@@ -492,12 +402,12 @@ void imp_KERNEL32_VirtualQuery(CPU *C) {
                  : state == 0x2000u ? "RESERVE"
                                     : "COMMIT");
   memset(guest_memory_pointer(buf), 0, 28);
-  WR32(buf + 0u, base);        /* BaseAddress */
-  WR32(buf + 4u, base);        /* AllocationBase */
-  WR32(buf + 8u, protect);     /* AllocationProtect */
-  WR32(buf + 12u, size);       /* RegionSize */
-  WR32(buf + 16u, state);      /* State */
-  WR32(buf + 20u, protect);    /* Protect */
+  WR32(buf + 0u, base);                                 /* BaseAddress */
+  WR32(buf + 4u, allocation != 0u ? allocation : base); /* AllocationBase */
+  WR32(buf + 8u, protect);                              /* AllocationProtect */
+  WR32(buf + 12u, size);                                /* RegionSize */
+  WR32(buf + 16u, state);                               /* State */
+  WR32(buf + 20u, protect);                             /* Protect */
   WR32(buf + 24u, 0x1000000u); /* Type: MEM_IMAGE/PRIVATE */
   ret_std(C, 28, 3);
 }
