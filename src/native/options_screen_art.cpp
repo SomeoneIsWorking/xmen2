@@ -4,8 +4,9 @@ namespace x2::native {
 namespace {
 
 constexpr std::string_view kPanel = "ui/models/m_review_panel";
-/* Dark, with an edge of gold and steel ends. */
-constexpr std::string_view kPlate = "ui/models/m_pda_players_panel";
+/* Dark, with an edge of gold and steel ends, and nothing inside: at a row's
+   height a line within it is seen on some rows only. */
+constexpr std::string_view kPlate = "ui/models/m_svs_list_panel";
 constexpr std::string_view kSelection = "ui/models/m_review_list_selection";
 constexpr std::string_view kArrow = "ui/models/m_review_list_arrow";
 constexpr std::string_view kHinge = "ui/models/m_team_side_hinge";
