@@ -1,12 +1,11 @@
 /*
  * WHICH PRECISION THE GUEST'S x87 ARITHMETIC IS COMPUTED IN.
  *
- * Where the host has no x87 unit and its register file is the ext80
- * encoding -- the browser, and ARM64 Linux and Android -- extended precision
- * is software, and it was a fifth of the browser's guest worker (#162). The
- * game already runs at binary64 on Apple Silicon, whose registers are
- * doubles, with nothing a player can see broken, so `x87.double` (on by
- * default) gives the same precision to the other hosts with no x87 unit.
+ * Where the host has no x87 unit -- the browser, ARM64 Linux, Android and
+ * Apple Silicon -- extended precision is software, and it was a fifth of the
+ * browser's guest worker (#162). `x87.double` (on by default) computes in
+ * binary64 there, with nothing a player can see broken; the registers keep the
+ * guest's 80 bits, and what binary64 cannot answer goes the exact way.
  * An x87 host keeps its exact unit: the mode is refused there.
  */
 #pragma once

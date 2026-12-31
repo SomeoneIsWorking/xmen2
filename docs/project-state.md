@@ -950,15 +950,12 @@ On 2026-12-23 the published `v0.5.9` app, hidden, stood in Dead Zone 2 at 17.4 m
 99th percentile per frame on an M2; the fight there was not timed.
 
 Gap: representative interactive gameplay and independent stock CPU/memory/
-timing conformance are still incomplete. ARM64 x87 storage remains binary64;
-the software transcendental path has tolerance-based tests, not exact x87
+timing conformance are still incomplete. The x87 registers hold the guest's 80 bits on
+every host (x86port `a1b2a51`), and `x87.double` computes the Mac's arithmetic as the phones' is; the software transcendental path has tolerance-based tests, not exact x87
 exception/precision conformance. Native Windows and physical controller/hotplug
 plus clean-machine provisioning retain their separate validation gaps. The
 combined dependency pins retain Fedora/Windows migration and CI contracts
-alongside the published Mac startup and store-performance changes. The user
-explicitly approved preserving playable Mac binary64 behavior; full x87
-precision is not an integration prerequisite. No interpreter path or selector
-was introduced to accommodate that limitation.
+alongside the published Mac startup and store-performance changes.
 
 ### S019 — shared Alchemy gameplay boundary and MUA adoption: partial
 
