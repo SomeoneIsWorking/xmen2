@@ -23,6 +23,7 @@
 #include <windows.h>
 #define lstat stat
 #endif
+#include <unistd.h>
 
 static char test_dir[] = "scratch/save-catalog-test-XXXXXX";
 static int checks;
