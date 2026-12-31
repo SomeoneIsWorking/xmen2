@@ -363,9 +363,18 @@ std::optional<std::string> ModLibrary::take(const Manifest &manifest,
   bool done = true;
   for (const ManifestFile &file : manifest) {
     const fs::path place = adding / path_of(file.place);
+    const fs::path thing = things / lucent::content::sha256_hex(file.digest);
+    std::array<std::uint8_t, 4> start{};
+    std::ifstream head(thing, std::ios::binary);
+    head.read(reinterpret_cast<char *>(start.data()), start.size());
+    if (starts_a_program(
+            std::span(start).first(static_cast<std::size_t>(head.gcount())))) {
+      fs::remove_all(adding, failed);
+      why = "It holds a program.";
+      return std::nullopt;
+    }
     fs::create_directories(place.parent_path(), failed);
-    fs::copy_file(things / lucent::content::sha256_hex(file.digest), place,
-                  failed);
+    fs::copy_file(thing, place, failed);
     done = done && !failed;
   }
   done = done && mark(adding, kOff, true) &&

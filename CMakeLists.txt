@@ -310,7 +310,8 @@ add_test(NAME mod_library
                  ${CMAKE_SOURCE_DIR}/tests/data/mods)
 
 add_executable(test_mod_share tests/test_mod_share.cpp
-               src/net/mod_download.cpp src/net/mod_share_protocol.cpp
+               src/net/mod_download.cpp src/net/mod_request.cpp
+               src/net/mod_share_protocol.cpp
                src/net/piece_window.cpp)
 target_include_directories(test_mod_share PRIVATE src/net)
 target_link_libraries(test_mod_share PRIVATE x2_mods)
@@ -2595,6 +2596,7 @@ set(X2_NATIVE_SOURCES
     src/native/online_requests.cpp
     src/native/opensu_link.cpp
     src/net/mod_download.cpp
+    src/net/mod_request.cpp
     src/net/mod_share.cpp
     src/net/mod_share_protocol.cpp
     src/net/online_play.cpp

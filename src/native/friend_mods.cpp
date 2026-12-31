@@ -1,6 +1,7 @@
 #include "friend_mods.hpp"
 
 #include "../config/settings_store.h"
+#include "../net/mod_request.hpp"
 #include "guest_call.hpp"
 #include "mod_session.hpp"
 #include "mods_page.hpp"
@@ -35,12 +36,6 @@ template <typename Value> bool ready(const std::future<Value> &job) {
          job.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }
 
-std::string megabytes(std::uint64_t bytes) {
-  constexpr std::uint64_t kMega = 1024u * 1024u;
-  return bytes < kMega ? "less than 1 MB"
-                       : std::to_string((bytes + kMega / 2u) / kMega) + " MB";
-}
-
 mods::Bytes fetched_bytes(const mods::Digest &what) {
   std::ifstream file(net::ModDownload::place(things_folder(), what),
                      std::ios::binary);
@@ -71,40 +66,40 @@ void FriendMods::offer_own() {
   own_number_ = number;
   own_offered_ = offered;
   own_.reset();
-  own_job_ = std::async(
-      std::launch::async, [names = mods::mods_names_in_play(), offered] {
-        const fs::path root = mods::mods_folder();
-        const ModLibrary library(root);
-        Own own;
-        std::vector<mods::Manifest> held;
-        mods::ModSet set;
-        for (const std::string &name : names) {
-          const auto manifest = library.manifest(name);
-          if (!manifest) {
-            continue;
-          }
-          mods::Bytes bytes = mods::write_manifest(*manifest);
-          mods::SharedMod mod{name, mods::digest_of(bytes),
-                              static_cast<std::uint32_t>(bytes.size()), 0u,
-                              offered};
-          for (const mods::ManifestFile &file : *manifest) {
-            mod.size += file.size;
-            if (offered) {
-              const std::u8string folder(name.begin(), name.end());
-              const std::u8string place(file.place.begin(), file.place.end());
-              own.things[file.digest] = {root / folder / place, file.size};
-            }
-          }
-          if (offered) {
-            own.things[mod.digest] = {std::move(bytes), mod.manifest_size};
-          }
-          set.push_back(std::move(mod));
-          held.push_back(*manifest);
+  own_job_ = std::async(std::launch::async, [names = mods::mods_names_in_play(),
+                                             offered] {
+    const fs::path root = mods::mods_folder();
+    const ModLibrary library(root);
+    Own own;
+    std::vector<mods::Manifest> held;
+    mods::ModSet set;
+    for (const std::string &name : names) {
+      const auto manifest = library.manifest(name);
+      if (!manifest) {
+        continue;
+      }
+      mods::Bytes bytes = mods::write_manifest(*manifest);
+      const bool given = offered && mods::may_be_shared(*manifest);
+      mods::SharedMod mod{name, mods::digest_of(bytes),
+                          static_cast<std::uint32_t>(bytes.size()), 0u, given};
+      for (const mods::ManifestFile &file : *manifest) {
+        mod.size += file.size;
+        if (given) {
+          const std::u8string folder(name.begin(), name.end());
+          const std::u8string place(file.place.begin(), file.place.end());
+          own.things[file.digest] = {root / folder / place, file.size};
         }
-        own.played = mods::played_with(held);
-        own.document = mods::write_set(set);
-        return own;
-      });
+      }
+      if (given) {
+        own.things[mod.digest] = {std::move(bytes), mod.manifest_size};
+      }
+      set.push_back(std::move(mod));
+      held.push_back(*manifest);
+    }
+    own.played = mods::played_with(held);
+    own.document = mods::write_set(set);
+    return own;
+  });
 }
 
 void FriendMods::begin(std::uint64_t host, const std::string &name,
@@ -116,7 +111,8 @@ void FriendMods::begin(std::uint64_t host, const std::string &name,
   }
   share_.stop_fetching();
   host_ = host;
-  name_ = name;
+  /* A stranger chose it, and the game reads orders in its texts. */
+  name_ = mods::mod_folder_name(name);
   since_ = now;
   at_ = At::Hearing;
 }
@@ -240,20 +236,9 @@ void FriendMods::look() {
   at_ = At::Asking;
 }
 
-std::string FriendMods::missing_names() const {
-  constexpr std::size_t kNamed = 3u;
-  std::string names;
-  for (std::size_t i = 0; i < std::min(missing_.size(), kNamed); ++i) {
-    names += (i == 0u ? "" : ", ") + missing_[i].name;
-  }
-  if (missing_.size() > kNamed) {
-    names += " and " + std::to_string(missing_.size() - kNamed) + " more";
-  }
-  return names;
-}
-
 void FriendMods::ask(const CPU &cpu) {
   namespace question = native::popup_question;
+  namespace request = net::mod_request;
   if (missing_.empty()) {
     play(cpu);
     return;
@@ -262,56 +247,42 @@ void FriendMods::ask(const CPU &cpu) {
     return;
   }
   if (!asked_) {
-    std::uint64_t size = 0u;
-    for (const mods::SharedMod &mod : missing_) {
-      size += mod.size;
-    }
-    const std::array<std::string, 2> entries{"Copy and join", "Do not join"};
-    asked_ = question::open(
-        cpu,
-        name_ + " plays with mods that are not here: " + missing_names() +
-            " (" + megabytes(size) + "). Copy them from " + name_ +
-            "? Files from another player are only safe from somebody trusted.",
-        entries);
+    asked_ = question::open(cpu, request::question(name_, missing_),
+                            request::kAnswers);
     if (asked_) {
-      question::focus(cpu, 1);
+      question::focus(cpu, request::kNo);
     }
     return;
   }
-  if (question::chosen() != 0) {
+  const auto lists = request::lists(missing_, question::chosen());
+  if (lists.empty()) {
     refuse({});
     return;
   }
-  std::vector<net::Wanted> wanted;
-  for (const mods::SharedMod &mod : missing_) {
-    wanted.push_back({mod.digest, mod.manifest_size});
-  }
-  share_.fetch(host_, things_folder(), wanted);
+  share_.fetch(host_, things_folder(), lists);
   at_ = At::Manifests;
 }
 
 void FriendMods::read_manifests() {
+  namespace request = net::mod_request;
   if (!fetched()) {
     return;
   }
   manifests_.clear();
-  std::vector<net::Wanted> wanted;
   for (const mods::SharedMod &mod : missing_) {
     auto manifest = mods::read_manifest(fetched_bytes(mod.digest));
-    std::uint64_t size = 0u;
-    if (manifest) {
-      for (const mods::ManifestFile &file : *manifest) {
-        size += file.size;
-        wanted.push_back({file.digest, file.size});
-      }
-    }
-    if (!manifest || size != mod.size) {
+    if (!manifest) {
       refuse("The mod " + mod.name + " cannot be used.");
       return;
     }
     manifests_.push_back(std::move(*manifest));
   }
-  share_.fetch(host_, things_folder(), wanted);
+  const auto wanted = request::files(missing_, manifests_);
+  if (!wanted) {
+    refuse("The mods are not what the friend's list says.");
+    return;
+  }
+  share_.fetch(host_, things_folder(), *wanted);
   at_ = At::Files;
 }
 

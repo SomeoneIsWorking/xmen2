@@ -31,9 +31,16 @@ struct ManifestFile {
 /* By place, so that the same mod has the same digest everywhere. */
 using Manifest = std::vector<ManifestFile>;
 
+/* A friend may be given it: every file is data in one of the game's own
+   formats, never a program or a script, and its place is a plain name inside
+   the mod's folder on every system. */
+bool may_be_shared(const Manifest &manifest);
+
+/* `bytes`, the start of a file, begin a program or a script. */
+bool starts_a_program(std::span<const std::uint8_t> bytes);
+
 Bytes write_manifest(const Manifest &manifest);
-/* None when it is damaged, too large, or names a file that a mod added from an
-   archive could not have. */
+/* None when it is damaged, too large, or may not be shared. */
 std::optional<Manifest> read_manifest(std::span<const std::uint8_t> bytes);
 
 struct SharedMod {
@@ -55,6 +62,9 @@ using ModSet = std::vector<SharedMod>;
 
 inline constexpr std::size_t kMostSharedMods = 64u;
 inline constexpr std::size_t kLongestModName = 80u;
+/* Of one mod, and of all that are copied for one game. */
+inline constexpr std::size_t kMostModFiles = 20000u;
+inline constexpr std::uint64_t kLargestModBytes = 2048ULL * 1024 * 1024;
 /* A set's document is never larger. */
 inline constexpr std::size_t kLargestSet = 16u * 1024u;
 inline constexpr std::size_t kLargestManifest = 4u * 1024u * 1024u;
@@ -67,7 +77,8 @@ std::optional<ModSet> read_set(std::span<const std::uint8_t> bytes);
    named or cut. */
 Digest played_with(std::span<const Manifest> mods);
 
-/* `name` as a folder can have it on every system; "Mod" when nothing of it is
+/* `name` as a folder can have it on every system and as a menu shows it, with
+   nothing the game reads as an order for its text; "Mod" when nothing of it is
    left. */
 std::string mod_folder_name(std::string name);
 

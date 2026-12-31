@@ -87,7 +87,6 @@ private:
   void read_manifests();
   void put_in_place();
   void play(const CPU &cpu);
-  std::string missing_names() const;
 
   net::ModShare share_;
 

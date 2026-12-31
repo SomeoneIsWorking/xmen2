@@ -38,6 +38,9 @@ that friends play with the same mods.
   the player's own games, with the friend's name.
 - `src/native/friend_mods` takes the steps before a join: the question (its "Do not join" is lit), the row "Stop Copying
   40%", the reason when a game is not joined.
+- Only the 2005 game's data formats are taken, never a program or a script, so a mod with files in `scripts/` is not
+  given; places are plain names inside the mod's folder; all mods of one game together hold at most 2 GB and 20,000
+  files. Before a yes only the list of names is fetched, 16 KB at most.
 - Mods > Share with Friends keeps all of them from being offered.
 
 Seen with two copies on this PC, connected by code, with Cable's mod only on the host: the question, no, stop and take up
