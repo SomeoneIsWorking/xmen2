@@ -32,8 +32,9 @@ The first added hero still takes the place of the stand-in "default". Up to 20 m
 - That save with only the third hero's mod on, who then has the first place: his own values, the other two kept in the
   next save, and all three back with their mods. Without any mod: the game's heroes, the three kept.
 - A save 0.5.43 made with Cable in the team.
+- A new game with three: the starting team, the added ones at level 1 with their mods' values.
 - A friend without the mods copies them and joins; both sides show the same team and levels.
 
 ## Left
 
-- Not seen: a new game started with several, mods of different heroes together, Windows, a phone.
+- Not seen: mods of different heroes together, Windows, a phone.
