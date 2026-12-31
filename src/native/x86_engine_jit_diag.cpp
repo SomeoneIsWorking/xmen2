@@ -11,6 +11,8 @@
 #include <lucent/cvar_c.h>
 #include <lucent/log_c.h>
 
+#include <mutex>
+#include <set>
 #include <stdio.h>
 
 /*
@@ -114,6 +116,29 @@ static void map_translation(void *user, uint32_t guest_eip, const void *host,
   }
 }
 
+/*
+ * Host code that leaves values on the CPU's x87 stack breaks its calling
+ * convention, and pictures the game compresses then turned purple
+ * (docs/issues/0309). x86port removes them; the log names each call that does
+ * it once, so a player's log tells which.
+ */
+static void host_left_report(void *, uint32_t address, unsigned values) {
+  static std::mutex lock;
+  static std::set<uint32_t> named;
+  const std::lock_guard<std::mutex> hold(lock);
+  if (!named.insert(address).second) {
+    return;
+  }
+  const char *name = address ? x86_native_name_at(address) : NULL;
+  lucent_log_warn("engine",
+                  "%s (0x%08x) left %u value(s) in the CPU's x87 registers; "
+                  "removed",
+                  name      ? name
+                  : address ? "an unnamed host call"
+                            : "host code outside the game's calls",
+                  address, values);
+}
+
 static int map_configure(struct X86pJitEngine *jit, char *reason,
                          unsigned reason_len) {
   const char *path = lucent_cvar_text("jit.map");
@@ -143,6 +168,7 @@ int x86_engine_jit_diag_configure(struct X86pJitEngine *jit, char *reason,
                                   unsigned reason_len) {
   if (!jit)
     return 0;
+  x86p_jit_engine_set_host_left(jit, host_left_report, NULL);
   if (!map_configure(jit, reason, reason_len))
     return 0;
   if (!lucent_cvar_flag("jit.cache", 1)) {

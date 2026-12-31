@@ -1550,6 +1550,11 @@ add_executable(test_enbaya_decoder tests/test_enbaya_decoder.cpp
 target_include_directories(test_enbaya_decoder PRIVATE src/native)
 target_link_libraries(test_enbaya_decoder PRIVATE x86port_runtime)
 add_test(NAME enbaya_decoder COMMAND test_enbaya_decoder)
+add_executable(test_block_compressor tests/test_block_compressor.cpp
+               src/native/block_compressor.cpp)
+target_include_directories(test_block_compressor PRIVATE src/native)
+add_test(NAME block_compressor COMMAND test_block_compressor)
+
 add_executable(test_point_sprites tests/test_point_sprites.cpp
                src/native/point_sprites.cpp)
 target_include_directories(test_point_sprites PRIVATE src/native)
@@ -2321,6 +2326,8 @@ set(X2_NATIVE_SOURCES
     src/native/ig_animation_math.cpp
     src/native/ig_animation_math_override.cpp
     src/native/enbaya_decoder.cpp
+    src/native/block_compressor.cpp
+    src/native/block_compressor_override.cpp
     src/native/point_sprites.cpp
     src/native/point_sprites_override.cpp
     src/native/enbaya_override.cpp

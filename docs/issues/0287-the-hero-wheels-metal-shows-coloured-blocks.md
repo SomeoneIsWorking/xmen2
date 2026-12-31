@@ -1,12 +1,12 @@
 ---
 id: 287
 title: The hero wheel's metal shows coloured blocks
-status: investigating
+status: resolved
 symptom: The X in the middle of the hero wheel and the ring around it show green, pink and cyan blocks in place of grey metal, on Windows
 state_items: [S003]
 tags: [rendering, textures, hud, windows]
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 GitHub issue 22, 2026-12-30, with a picture; the clips of issue 21, by the same player, show a faint
@@ -32,3 +32,6 @@ Iceman's and Rogue's textures (issue 270) were also reported from Windows and ma
 The player answered on 2026-12-30: still wrong in the newest version. Their logs end on 28 December, before the card was
 named in them, but show uploads being lost while a level loads in a minimised window (issue 0298), which leaves a face
 with other data in part. To ask once a version with that fix is out: whether the icon is right in it, and the card.
+
+Resolved with issue 0309, 2026-12-31: the smaller sizes are compressed by the game on the x87 stack, and values the
+host's code left on it turn the colours. The runs above compared bytes on machines where nothing is left there.
