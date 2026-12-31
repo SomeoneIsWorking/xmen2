@@ -26,3 +26,9 @@ Reported on GitHub (issue 19, 2026-12-31) on Windows. The player has their saves
 - Nine of their saves carry one and the same second, 30 December 16:36:42 UTC, though they hold 2 to 28 hours of play: they
   were copied there together. The port still found none in its folder two and a half hours later, so they lay in another
   one, and came into AppData afterwards, by the import of 0.5.40 or by hand.
+
+## The update itself, 2026-12-31
+
+0.5.38 replaced itself with 0.5.44 from the Updates page, as a player does it, with three saves in AppData (under Wine,
+`tools/update_check.py windows --live`): the saves and the settings are byte for byte the same. So the update does not remove
+saves; where the player's lay before is not known.

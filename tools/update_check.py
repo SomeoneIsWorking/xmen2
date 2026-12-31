@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import bootstrap  # noqa: E402
 import run as launcher  # noqa: E402
 from live_harness import Case, RunOptions  # noqa: E402
-from live_menu import key_to, open_options, options_page, read_menu, wait_menu  # noqa: E402
+from live_menu import read_menu, wait_menu  # noqa: E402
 from shared_dir import shared_dir  # noqa: E402
 
 FOLDER = ROOT / "scratch" / "run" / "update-check"
@@ -190,11 +190,11 @@ class Installed(Case):
         wait_menu(self, "main", 240)
         time.sleep(2.0)
         self.shot(f"main-{self.version()}")
-        open_options(self)
-        if not options_page(self, "updates"):
-            refuse(f"the Updates page did not open; log: {self.log_path}")
-        if not key_to(self, ROW):
-            refuse(f"the Updates page has no {ROW!r} row")
+        self.http("/console?command=openmenu+options")
+        wait_menu(self, "options", 60)
+        time.sleep(1.0)
+        self.http("/options?choose=updates")
+        self.wait_for("the Updates page is open", lambda: self.row() != "", 30)
         self.shot(f"updates-{self.version()}")
 
 
@@ -213,8 +213,9 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
     game = Installed(system, program, api)
     settings = game.profile / "x2native.conf"
     (game.profile / SAVES).mkdir(parents=True, exist_ok=True)
-    for name in ("saveslot0.save", "saveslot4.save", "autosave0.save"):
-        (game.profile / SAVES / name).write_bytes(f"the player's {name}".encode())
+    game.seed_save("autosave0.save")
+    for name in ("saveslot0.save", "saveslot4.save"):
+        shutil.copy2(game.profile / SAVES / "autosave0.save", game.profile / SAVES / name)
     saves = saves_of(game)
     try:
         game.begin()
@@ -222,13 +223,13 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
         game.updates_page()
         before = settings.read_bytes()
         game.wait_for(f"the page offers {new}", lambda: game.row() == f"Install {new}", 60)
-        game.http("/key?name=Return&hold=0.15")
+        game.http("/options?choose=update")
         game.wait_version(new, UPDATE_SECONDS)
         game.wait_for("the version before is removed", lambda: not previous_kept(program), 240)
         game.check("the player's settings are kept", settings.read_bytes() == before)
         game.check("the player's saves are kept", saves_of(game) == saves)
         game.updates_page()
-        game.http("/key?name=Return&hold=0.15")
+        game.http("/options?choose=update")
         game.wait_for("the new version is the newest", lambda: game.row() == "Up to Date", 60)
         game.shot("updated")
     finally:

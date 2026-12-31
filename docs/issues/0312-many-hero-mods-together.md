@@ -32,7 +32,11 @@ no pictures and choosing them ends the game. Each of them works alone.
   page names the hero and the file. A costume without a model is not offered.
 - Where two mods have the same file, the later one's counts, and the log says how many.
 
+## Seen, 2026-12-31
+
+In the game with 22 mods: the page scrolls through all of them, and the one whose model is missing is named under the list
+and not in the game. A folder of mods packed at different depths: in `tests/test_mod_library.cpp` only.
+
 ## Left
 
-- To be seen in the game: the page with more than 12 mods, a folder of mods, a hero with files missing. Also what a
-  missing powerstyle, talent file or portrait does.
+- Whether it is what the reporter's mods needed. Also what a missing powerstyle, talent file or portrait does.

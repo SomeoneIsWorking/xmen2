@@ -72,7 +72,7 @@ int main(void) {
   unsigned char header[x2::save::kSaveHeaderBytes];
   const unsigned char payload[] = {1, 2, 3, 4, 5};
   const unsigned char prior[] = "prior-autosave";
-  unsigned char result[256];
+  unsigned char result[256] = {};
   const char *directory;
   char parent[256];
   char leaf[256];
@@ -87,7 +87,10 @@ int main(void) {
            storage_root);
   ensure_directory(parent);
   directory = x2::save::retail_save_directory();
-  CHECK(directory != NULL);
+  if (directory == NULL) {
+    fprintf(stderr, "no folder for saves\n");
+    return 1;
+  }
   ensure_directory(directory);
   snprintf(leaf, sizeof leaf, "%s/%s", directory, kLeaf);
   memset(header, 0xa5, sizeof header);
