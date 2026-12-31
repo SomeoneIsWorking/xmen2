@@ -147,6 +147,35 @@ bool take_in(const fs::path &from, bool ours, const ModLayout &layout,
   return static_cast<bool>(out);
 }
 
+/* `files` lie under `from`, which holds one mod or several. */
+ModLayout laid_out(const fs::path &from,
+                   const std::vector<std::string> &files) {
+  ModLayout layout =
+      lay_out_mods(files, [&from](const std::vector<std::string> &names) {
+        std::vector<std::string> texts;
+        std::ranges::copy_if(names, std::back_inserter(texts),
+                             [](const std::string &name) {
+                               return small_letters(name).ends_with(".txt");
+                             });
+        std::vector<std::string> heroes;
+        for (const Node &hero : heroes_of(from, texts).children) {
+          heroes.push_back(small_letters(*hero.get("name")));
+        }
+        return heroes;
+      });
+  if (layout.replaced != 0u) {
+    x2_log_info("MODS: %zu file(s) of one mod in the folder have the place "
+                "of another's.\n",
+                layout.replaced);
+  }
+  return layout;
+}
+
+/* A mod as the library keeps it, and not as its author packed it. */
+bool taken_in(const fs::path &mod) {
+  return marked(mod, kFiles) || marked(mod, kHeroes);
+}
+
 /* The name the player sees: the file's, or the one folder everything in it is
    in where the system hides the file's name (Android). */
 std::string name_for(const fs::path &source, Kind kind,
@@ -172,7 +201,7 @@ std::vector<Mod> ModLibrary::list() const {
        at.increment(failed)) {
     std::string name = text_of(at->path().filename());
     if (at->is_directory(failed) && !name.starts_with(kOwn) &&
-        !marked(at->path(), kRemoved)) {
+        !marked(at->path(), kRemoved) && taken_in(at->path())) {
       const std::vector<char> from = content_of(at->path() / kFrom);
       mods.push_back({std::move(name),
                       !marked(at->path(), kOff),
@@ -290,24 +319,7 @@ std::optional<std::string> ModLibrary::add_as(const fs::path &source,
   std::string name;
   if (error.empty()) {
     const fs::path &from = ours ? unpacked : source;
-    const ModLayout layout =
-        lay_out_mods(files, [&from](const std::vector<std::string> &names) {
-          std::vector<std::string> texts;
-          std::ranges::copy_if(names, std::back_inserter(texts),
-                               [](const std::string &name) {
-                                 return small_letters(name).ends_with(".txt");
-                               });
-          std::vector<std::string> heroes;
-          for (const Node &hero : heroes_of(from, texts).children) {
-            heroes.push_back(small_letters(*hero.get("name")));
-          }
-          return heroes;
-        });
-    if (layout.replaced != 0u) {
-      x2_log_info("MODS: %zu file(s) of one mod in the folder have the place "
-                  "of another's.\n",
-                  layout.replaced);
-    }
+    const ModLayout layout = laid_out(from, files);
     error = layout.refused;
     if (error.empty() && !take_in(from, ours, layout, adding)) {
       error = "Its files could not be put in place. The disk may be full.";
@@ -359,6 +371,34 @@ void ModLibrary::prepare() {
   }
   for (const fs::path &mod : removed) {
     fs::remove_all(mod, failed);
+  }
+  std::vector<fs::path> by_hand;
+  for (fs::directory_iterator at(root_, failed), end; !failed && at != end;
+       at.increment(failed)) {
+    if (at->is_directory(failed) &&
+        !text_of(at->path().filename()).starts_with(kOwn) &&
+        !taken_in(at->path())) {
+      by_hand.push_back(at->path());
+    }
+  }
+  for (const fs::path &mod : by_hand) {
+    take_in_place(mod);
+  }
+}
+
+/* Only what the game reads moves; the rest of the player's folder stays. */
+void ModLibrary::take_in_place(const fs::path &mod) const {
+  const std::string name = text_of(mod.filename());
+  const ModLayout layout = laid_out(mod, files_under(mod));
+  if (!layout.refused.empty()) {
+    x2_log_error("MODS: the folder \"%s\" was not added. %s\n", name.c_str(),
+                 layout.refused.c_str());
+  } else if (!take_in(mod, true, layout, mod)) {
+    x2_log_error("MODS: the files of \"%s\" could not be put in place.\n",
+                 name.c_str());
+  } else {
+    x2_log_info("MODS: took in the folder \"%s\", %zu file(s).\n", name.c_str(),
+                layout.files.size());
   }
 }
 

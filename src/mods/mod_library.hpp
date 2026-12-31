@@ -65,8 +65,8 @@ public:
   std::optional<std::string> add(const std::filesystem::path &source,
                                  std::string &why);
 
-  /* At the start of a run: finishes removals and takes in the archives put
-     into the folder by hand. */
+  /* At the start of a run: finishes removals and takes in the archives and
+     the unpacked mods put into the folder by hand. */
   void prepare();
   std::vector<Archive> archives() const;
   /* The name of the mod an archive in the folder is unpacked as: its own
@@ -96,6 +96,7 @@ private:
   std::optional<std::string> add_as(const std::filesystem::path &source,
                                     std::optional<std::string> name,
                                     std::string &why);
+  void take_in_place(const std::filesystem::path &mod) const;
 
   std::filesystem::path root_;
 };

@@ -207,6 +207,8 @@ bool install_handlers() {
   sa.sa_handler = interrupted;
   sigaction(SIGTERM, &sa, NULL);
   sigaction(SIGINT, &sa, NULL);
+  /* A socket or pipe whose other end is gone is an error the writer sees. */
+  signal(SIGPIPE, SIG_IGN);
   return installed;
 }
 

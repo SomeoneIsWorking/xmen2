@@ -126,6 +126,22 @@ static void a_folder_of_mods_brings_every_heros_files(const fs::path &root) {
   }
 }
 
+/* Unpacked by hand into the library's own folder. */
+static void a_folder_put_there_by_hand_is_taken_in(const fs::path &root) {
+  put_hero(root / "Moon mod" / "Moon", "Moon", "71");
+  put(root / "Moon mod" / "Bonus" / "wallpaper.jpg", "picture");
+  put(root / "Holiday" / "beach.jpg", "picture");
+  ModLibrary library(root);
+  library.prepare();
+  const auto mods = library.list();
+  CHECK(mods.size() == 1u && mods[0].name == "Moon mod" && mods[0].on);
+  const LoadedMods loaded = library.load();
+  CHECK(loaded.heroes.size() == 1u && loaded.files.size() == 1u);
+  CHECK(content(loaded.files.at("actors/7101.igb")) == "Moon");
+  CHECK(content(root / "Moon mod" / "Bonus" / "wallpaper.jpg") == "picture");
+  CHECK(content(root / "Holiday" / "beach.jpg") == "picture");
+}
+
 static void a_hero_without_a_model_is_left_out() {
   const auto one = [](const char *name, const char *skin) {
     return Node{"stats",
@@ -212,6 +228,7 @@ int main(int argc, char **argv) {
   a_bad_file_leaves_the_mod_alone(work / "two", archive);
   a_mod_put_in_the_folder_is_taken_in(work / "three", archive);
   a_folder_of_mods_brings_every_heros_files(work / "four" / "mods");
+  a_folder_put_there_by_hand_is_taken_in(work / "five" / "mods");
   a_hero_without_a_model_is_left_out();
   what_cannot_work_is_refused();
   nobody_moves_in_the_list();
