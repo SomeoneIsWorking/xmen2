@@ -1,7 +1,7 @@
 ---
 id: 208
 title: GET /menu?items=all reports a stale focused item
-status: closed
+status: resolved
 symptom: "focused_row in /menu?items=all stayed on New Game while /menu, read at the same time, followed the pad down the rows"
 state_items:
 tags: tooling,menus

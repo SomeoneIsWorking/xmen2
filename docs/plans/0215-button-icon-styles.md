@@ -1,7 +1,7 @@
 ---
 id: 215
 title: a per-player Button Icons setting with Xbox, PlayStation and Nintendo prompt art
-status: open
+status: planned
 state_items: [S007]
 tags: input,prompts,glyphs,contribution
 created: 2026-12-15

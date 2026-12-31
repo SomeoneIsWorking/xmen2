@@ -1,3 +1,12 @@
+---
+id: 146
+title: Native Windows host
+status: resolved
+symptom: the port had no Windows build
+created: 2026-10-06
+updated: 2026-12-31
+---
+
 # Native Windows host: built and booting under Wine, not yet a release
 
 ## Finding
@@ -72,6 +81,10 @@ passes, `--selftest` fails 0 of 92, a headless `--d3d8` boot presents 1443
 frames by 47 s, and with no install configured the picker dialog comes up.
 The `build-windows` job in `release.yml` repeats the unzip and
 `--fault-selftest` on `windows-2025`.
+
+## Resolved
+
+Every release has a Windows package, and players run it on real Windows. What follows was written before that.
 
 ## Open work
 

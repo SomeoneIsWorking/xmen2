@@ -1,7 +1,7 @@
 ---
 id: 144
 title: No WebAssembly execution engine for a web build
-status: fixed
+status: resolved
 symptom: a guest block now lowers to a WebAssembly module and runs in an engine, but nothing in a browser instantiates or enters one
 tags: web,wasm,jit,x86port,blocker
 created: 2026-09-07

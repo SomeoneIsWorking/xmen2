@@ -1,3 +1,12 @@
+---
+id: 145
+title: Android arm64 first-movie probe stalls after import
+status: resolved
+symptom: the screen stays black for more than a minute at the first movie
+created: 2026-10-06
+updated: 2026-12-31
+---
+
 # Android arm64 first-movie probe stalls after import
 
 ## Symptom
@@ -70,6 +79,10 @@ emulator: Android Emulator 37.1.11 refuses its `arm64` system image on this
 x86-64 host (`Avd's CPU Architecture 'arm64' is not supported by the QEMU2
 emulator`). Cuttlefish is therefore the available ARM64 emulator here; the
 headless API35 image is x86-64 and cannot substitute for ARM64 evidence.
+
+## Resolved
+
+The released APK plays on an ARM64 phone, movies and levels included. What follows was written before that.
 
 ## Remaining falsifier
 

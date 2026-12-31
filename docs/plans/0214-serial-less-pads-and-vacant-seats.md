@@ -1,7 +1,7 @@
 ---
 id: 214
 title: real pads without a serial keep their assignment, and an arriving pad takes a vacant player
-status: open
+status: in-progress
 state_items: [S006]
 tags: input,controller,android,contribution
 created: 2026-12-15

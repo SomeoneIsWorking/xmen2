@@ -1,7 +1,7 @@
 ---
 id: 180
 title: a footer action prompt names a key a phone does not have
-status: superseded
+status: resolved
 symptom: in touch play the retail footer still read "Esc Back" and "[Space] Advanced Options" -- key names, offered to a player with no keyboard and nothing to press
 state_items: S020
 tags: touch,input,menu,ui,text,user-report

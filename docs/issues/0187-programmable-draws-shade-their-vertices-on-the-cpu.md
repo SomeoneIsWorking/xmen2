@@ -1,7 +1,7 @@
 ---
 id: 187
 title: programmable draws shade their vertices on the CPU, every draw
-status: closed
+status: resolved
 symptom: the browser's guest worker spends about 1.7% in d3d8_vs_execute and 1.4% in d3d8_build_draw_impl, nearly all of it for DrawIndexedPrimitive with the one skinning shader
 state_items: S010, S021
 tags: d3d8,vertex-shader,performance,web,rendering
