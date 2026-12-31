@@ -50,5 +50,5 @@ pause menu with the mod just added, turned off and turned on again. Turning off 
 ## Left
 
 - Not seen: his later powers, voice and costumes; the system's file window from the page; a phone.
-- A second added hero: somebody has to step aside, the player's choice.
+- A second added hero: plan 303.
 - Costume packs that are loose files without the game's folders.
