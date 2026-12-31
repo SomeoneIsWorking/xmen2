@@ -6,9 +6,9 @@
 
 It builds two versions that take a test key of its own, installs the older one
 in a folder with a space and an accent, chooses its Updates row, and waits for
-the newer one to run in its place with the player's settings kept. The release
-comes from this computer (shared/self-update, tools/local_release.py). The runs
-are hidden and silent; pictures stay in scratch/run/update-check.
+the newer one to run in its place with the player's settings and saves kept. The
+release comes from this computer (shared/self-update, tools/local_release.py).
+The runs are hidden and silent; pictures stay in scratch/run/update-check.
 
 With --live the older package is one from the release page and the newer one is
 the release that is public now, with its real signature.
@@ -202,9 +202,20 @@ def previous_kept(program: Path) -> bool:
     return any(program.parent.glob(".*/previous")) or any(program.parent.glob(".*/record.json"))
 
 
+SAVES = Path("Activision", "X-Men Legends 2", "Save")
+
+
+def saves_of(game: Installed) -> dict[str, bytes]:
+    return {file.name: file.read_bytes() for file in (game.profile / SAVES).glob("*.save")}
+
+
 def update(system: str, program: Path, old: str, new: str, api: str) -> None:
     game = Installed(system, program, api)
     settings = game.profile / "x2native.conf"
+    (game.profile / SAVES).mkdir(parents=True, exist_ok=True)
+    for name in ("saveslot0.save", "saveslot4.save", "autosave0.save"):
+        (game.profile / SAVES / name).write_bytes(f"the player's {name}".encode())
+    saves = saves_of(game)
     try:
         game.begin()
         game.wait_version(old, 240)
@@ -215,6 +226,7 @@ def update(system: str, program: Path, old: str, new: str, api: str) -> None:
         game.wait_version(new, UPDATE_SECONDS)
         game.wait_for("the version before is removed", lambda: not previous_kept(program), 240)
         game.check("the player's settings are kept", settings.read_bytes() == before)
+        game.check("the player's saves are kept", saves_of(game) == saves)
         game.updates_page()
         game.http("/key?name=Return&hold=0.15")
         game.wait_for("the new version is the newest", lambda: game.row() == "Up to Date", 60)
