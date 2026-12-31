@@ -1,11 +1,12 @@
 /* See suspended_game.h. */
 #include "suspended_game.h"
 
-#include "game_update.hpp"
+#include "event_pump.h"
 #include "kept_objects.h"
 #include "kept_state.h"
 #include "mod_session.hpp"
 #include "online_requests.hpp"
+#include "own_build.hpp"
 #include "suspended_image.h"
 #include "user_data.h"
 #include "x2_log.h"
@@ -18,11 +19,11 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <utility>
 
 namespace x2::native {
@@ -33,20 +34,7 @@ using game_suspend::Taken;
 
 constexpr const char *kGame = "xmen2";
 constexpr const char *kModsFact = "mods";
-
-/* What wrote the file. Its layout is that of this very build, so a development
-   build goes by its own file. */
-std::string writer() {
-  if (const std::string version = game_update_own_version(); !version.empty()) {
-    return version;
-  }
-  std::error_code none;
-  const auto built = std::filesystem::last_write_time("/proc/self/exe", none);
-  return "development " +
-         std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
-                            built.time_since_epoch())
-                            .count());
-}
+constexpr std::chrono::milliseconds kLongestLeave{4000};
 
 std::string joined(const std::vector<std::string> &names) {
   std::string all;
@@ -67,7 +55,7 @@ std::vector<std::string> split(const std::string &all) {
 }
 
 std::string unusable(const game_suspend::Header &header) {
-  if (std::string why = game_suspend::sameWriter(writer())(header);
+  if (std::string why = game_suspend::sameWriter(own_build())(header);
       !why.empty()) {
     return why;
   }
@@ -87,7 +75,11 @@ public:
       x2_log_info("suspended game: on again\n");
       answer({});
     }
+    if (!watching_) {
+      watching_ = SDL_AddEventWatch(heard, this);
+    }
     cpu_ = &cpu;
+    event_pump_frame();
     keeper_.service();
     cpu_ = nullptr;
   }
@@ -142,7 +134,33 @@ public:
   }
 
 private:
+  /* The player leaves, after which Android may end the process without another
+     word, or comes back to it. */
+  static bool SDLCALL heard(void *self, SDL_Event *event) {
+    auto &game = *static_cast<SuspendedGame *>(self);
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
+      game.leave();
+    } else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+      game.keeper_.returned();
+    }
+    return true;
+  }
+
+  void leave() {
+    const std::uint64_t begun = SDL_GetTicks();
+    const game_suspend::Left left = keeper_.leave(kLongestLeave);
+    if (left.kept == game_suspend::Left::Kept::Now) {
+      x2_log_info("suspended game: kept in %d ms\n",
+                  static_cast<int>(SDL_GetTicks() - begun));
+    } else {
+      x2_log_info("suspended game: not kept: %s\n", left.reason.c_str());
+    }
+  }
+
   Taken take() {
+    if (cpu_ == nullptr) {
+      return NotNow{"The game is loading."};
+    }
     if (std::string why = suspended_game_refusal(); !why.empty()) {
       return NotNow{std::move(why)};
     }
@@ -150,7 +168,7 @@ private:
       kept::PutAway::all(*cpu_);
       return game_suspend::State{
           .game = kGame,
-          .writer = writer(),
+          .writer = own_build(),
           .facts = {{kModsFact, joined(mods::mods_names_in_play())}},
           .parts = suspended_image_take(*cpu_)};
     } catch (const kept::Error &error) {
@@ -174,6 +192,7 @@ private:
       {std::filesystem::path(user_data_folder()) / "suspended", unusable},
       [this](auto) { return take(); }};
   const X86pCpu *cpu_ = nullptr;
+  bool watching_ = false;
   std::optional<bool> wanted_;
   std::function<void(const std::string &)> told_;
   std::optional<game_suspend::Resume> resumed_;

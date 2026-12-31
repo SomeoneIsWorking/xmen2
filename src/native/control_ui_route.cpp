@@ -10,6 +10,7 @@
 #include "control_command_bridge.h"
 #include "control_http.h"
 #include "control_query.h"
+#include "event_pump.h"
 #include "gpu_device.h"
 
 #include <SDL3/SDL.h>
@@ -253,6 +254,12 @@ void control_ui_text_route(x2::native::Socket fd, const char *query) {
     return;
   }
   control_reply_text(fd, 200, "OK", "typed \"%s\" at frame %lu\n", text,
+                     gpu_frames_presented());
+}
+
+void control_ui_background_route(x2::native::Socket fd) {
+  event_pump_leave();
+  control_reply_text(fd, 200, "OK", "leaving at frame %lu\n",
                      gpu_frames_presented());
 }
 

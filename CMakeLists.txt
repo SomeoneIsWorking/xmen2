@@ -1088,7 +1088,8 @@ add_test(NAME input_record COMMAND test_input_record)
 x2_use_test_sandbox(input_record)
 
 add_executable(test_dinput_system tests/test_dinput_system.cpp
-               src/native/dinput_system.cpp tests/native_stubs.cpp)
+               src/native/dinput_system.cpp src/native/event_pump.cpp
+               tests/native_stubs.cpp)
 target_include_directories(test_dinput_system PRIVATE src/runtime/x86_abi src/native)
 target_compile_definitions(test_dinput_system PRIVATE X2_WITH_SDL)
 target_link_libraries(test_dinput_system PRIVATE ${X2_SDL})
@@ -2607,6 +2608,8 @@ set(X2_NATIVE_SOURCES
     src/native/native_thunks.cpp
     src/native/suspended_game.cpp
     src/native/suspended_image.cpp
+    src/native/own_build.cpp
+    src/native/event_pump.cpp
     src/native/kernel32_handles_state.cpp
     src/native/threads_state.cpp
     src/d3d8/d3d8_objects.cpp

@@ -56,6 +56,12 @@ has one guest call on its host stack (`x86_guest_call_stack`).
 At the entry of the game's frame function (`0x00401d70`): one guest thread is running, and only one guest call stands on
 the host's stack. The game goes on by calling that function again. Memory is about 350 MB, of which 56 MB are not zero.
 
+On Android the game's thread stops inside the first event pump that hears the player leave, and nothing says when the
+process is ended. So `event_pump` takes events in at that same entry, and one in the middle of a frame does nothing
+unless the frame takes longer than 100 ms. The file is written there and then, in about a quarter of a second on the
+Ally, and removed when the player comes back. `GET /ui/background` leaves in the same way on the PC. A build reads back
+only its own file, which it knows by its linker's build id.
+
 It is refused while a level loads, and while a film plays: the original decoder then has three more threads. Each stands
 in one guest call, so they can be made again as above.
 
@@ -69,4 +75,5 @@ in one guest call, so they can be made again as above.
    openSU, which says whether. Quitting the game removes an older one.
 3. Done: openSU's `suspend` and `resume`; its `port_check --suspend` passes. Not offered during an online game or a movie.
 4. A film's threads.
-5. Android: leave with Home, `adb shell am kill`, open it from the launcher.
+5. Android: leave with Home, `adb shell am kill`, open it from the launcher. Written, and tried on the Ally: left, come
+   back to, left again, ended, and on at the same moment. Not yet tried on a phone or tablet.

@@ -10,6 +10,7 @@
 #include "guest_memory.h"
 
 #include "dinput_device.h"
+#include "event_pump.h"
 #include "x86rt.h"
 
 #include <stdio.h>
@@ -197,7 +198,7 @@ void dinput_system_keyboard_state(uint32_t out, uint32_t size) {
   {
     int nkeys = 0, i;
     const bool *keys;
-    SDL_PumpEvents();
+    x2::native::event_pump();
     keys = SDL_GetKeyboardState(&nkeys);
     if (!keys) {
       say_blind("keyboard");
@@ -225,7 +226,7 @@ void dinput_system_mouse_state(uint32_t out, uint32_t size) {
     float dx = 0.0f, dy = 0.0f;
     SDL_MouseButtonFlags buttons;
     uint32_t count = size > 12u ? size - 12u : 0u;
-    SDL_PumpEvents();
+    x2::native::event_pump();
     buttons = SDL_GetRelativeMouseState(&dx, &dy);
     if (size >= 4u)
       WR32(out, (uint32_t)(int32_t)dx);

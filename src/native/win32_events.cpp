@@ -1,5 +1,6 @@
 #include "win32_events.h"
 #include "../diagnostics/bug_report_session.hpp"
+#include "event_pump.h"
 #include "kept_objects.h"
 #include "x2_log.h"
 
@@ -233,13 +234,14 @@ static uint32_t key_char(SDL_Keycode key) {
 
 static void pump_sdl(void) {
   SDL_Event event;
+  x2::native::event_pump();
 
   /* A report holds here, at the main thread's message pump, until the
      player saves or cancels it. */
   x2::diagnostics::bug_report_session().at_message_pump(g_window);
   x2::input::touch_runtime_ready_pad();
   x2::native::refresh_touch_menu();
-  while (SDL_PollEvent(&event)) {
+  while (x2::native::event_pump_next(&event)) {
     if (event.type == SDL_EVENT_QUIT ||
         event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
       if (!x2::native::win32_message_post_quit(&g_mouse)) {

@@ -410,6 +410,8 @@ static void serve(x2::native::Socket fd) {
     x2::native::control_ui_resize_route(fd, query ? query : "");
   else if (!strcmp(path, "/ui/text"))
     x2::native::control_ui_text_route(fd, query ? query : "");
+  else if (!strcmp(path, "/ui/background"))
+    x2::native::control_ui_background_route(fd);
   else if (!strcmp(path, "/ui/foreground"))
     x2::native::control_ui_foreground_route(fd);
   else if (!strcmp(path, "/pad"))
@@ -468,6 +470,7 @@ static void serve(x2::native::Socket fd) {
         "(&phase=down|up)\n"
         "  GET /ui/wheel?x=X&y=Y&steps=N  turn the wheel there\n"
         "  GET /ui/text?text=T  type T at the host window\n"
+        "  GET /ui/background   leave the app for another one\n"
         "  GET /ui/foreground   come back to the app from another one\n"
         "  GET /controls     where the overlay's controls are, and the "
         "stick's deflection\n"
