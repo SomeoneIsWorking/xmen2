@@ -1,6 +1,7 @@
 #include "game_limits.hpp"
 
 #include "guest_modules.h"
+#include "more_heroes.hpp"
 #include "x2_log.h"
 #include "x86rt.h"
 #include "xmen2_symbols.hpp"
@@ -70,7 +71,7 @@ bool game_limits_install() {
     }
     write(at, limit.bytes, limit.now);
   }
-  return true;
+  return more_heroes_install();
 }
 
 } // namespace x2::native

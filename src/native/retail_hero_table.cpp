@@ -1,5 +1,8 @@
 #include "retail_hero_table.hpp"
 
+#include "../mods/hero_entries.hpp"
+#include "more_heroes.hpp"
+
 namespace x2::native {
 namespace {
 
@@ -8,6 +11,7 @@ inline constexpr std::uint32_t kTablePointerRva = 0x0031770cu;
 inline constexpr std::uint32_t kRecords = 0x4u;
 inline constexpr std::uint32_t kRecordStride = 0x4f8u;
 inline constexpr std::uint32_t kRecordCount = 31u;
+inline constexpr std::uint32_t kHandleMask = 0x9b20u;
 inline constexpr std::uint32_t kRecordLevel = 0x1cu;
 inline constexpr std::uint32_t kRecordStats = 0xc0u;
 inline constexpr std::uint32_t kRecordName = 0x150u;
@@ -145,7 +149,15 @@ bool RetailHeroTable::read(std::vector<HeroRecord> *out) {
   if (!read_mission_bonus(&bonus_hero, &bonus)) {
     return false;
   }
-  for (std::uint32_t n = 0; n < kRecordCount; ++n) {
+  std::uint32_t mask = 0;
+  if (!reader_.u32(table + kHandleMask, &mask)) {
+    return false;
+  }
+  const bool larger = mask == kMoreRecordMask;
+  const auto more = static_cast<std::uint32_t>(mods::kMostMoreHeroes);
+  for (std::uint32_t i = 0; i < kRecordCount + (larger ? more : 0u); ++i) {
+    const std::uint32_t n =
+        i < kRecordCount ? i : i - kRecordCount + kMoreRecordFirst;
     HeroRecord hero;
     if (!read_record(table + kRecords + n * kRecordStride, &hero)) {
       return false;

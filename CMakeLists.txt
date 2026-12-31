@@ -297,6 +297,7 @@ add_library(x2_mods STATIC
     src/mods/mod_layout.cpp
     src/mods/mod_library.cpp
     src/mods/mod_manifest.cpp
+    src/mods/saved_heroes.cpp
     src/mods/seven_zip.cpp
     src/native/xmlb_tree.cpp)
 set_target_properties(x2_mods PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -309,6 +310,10 @@ target_link_libraries(test_mod_library PRIVATE x2_mods lucent::zip)
 add_test(NAME mod_library
          COMMAND test_mod_library ${CMAKE_CURRENT_BINARY_DIR}/test-mod-library
                  ${CMAKE_SOURCE_DIR}/tests/data/mods)
+
+add_executable(test_saved_heroes tests/test_saved_heroes.cpp)
+target_link_libraries(test_saved_heroes PRIVATE x2_mods)
+add_test(NAME mod_saved_heroes COMMAND test_saved_heroes)
 
 add_executable(test_mod_share tests/test_mod_share.cpp
                src/net/mod_download.cpp src/net/mod_request.cpp
@@ -2661,8 +2666,9 @@ set(X2_NATIVE_SOURCES
     src/native/options_menu_no_advanced.cpp
     src/native/port_option_rows.cpp
     src/native/port_option_catalog.cpp
-    src/native/added_hero_override.cpp
+    src/native/saved_added_heroes.cpp
     src/native/mod_heroes_override.cpp
+    src/native/more_heroes.cpp
     src/mods/mod_session.cpp
     src/native/no_graphics.cpp
     src/native/reportbox.cpp

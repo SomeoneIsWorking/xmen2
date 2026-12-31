@@ -3,6 +3,8 @@
 #include "guest_call.hpp"
 #include "mod_heroes.hpp"
 #include "mod_session.hpp"
+#include "more_heroes.hpp"
+#include "saved_added_heroes.hpp"
 #include "x2_log.h"
 #include "x86rt.h"
 #include "x86rt_native.h"
@@ -41,6 +43,7 @@ void refill(const CPU *cpu) {
 /* Puts the table back as it was filled, when a game is started or left. */
 extern "C" void x2_override_00448960(CPU *cpu) {
   refill(cpu);
+  x2::native::forget_heroes_of_the_save();
   x86_guest_body(cpu, "XMen2.exe", exe::CharacterTable_Reset);
 }
 
@@ -71,7 +74,8 @@ void control_after_load(const CPU *cpu) {
    story unlocks them, and a save made so holds nothing of the mod's. */
 extern "C" void x2_override_0048f770(CPU *cpu) {
   const std::uint32_t esp = cpu->reg[kX86pEsp];
-  if (!x2::mods::mod_hero_unlocked(static_cast<int>(RD32(esp + 4u)))) {
+  const int id = static_cast<int>(RD32(esp + 4u));
+  if (!x2::mods::mod_hero_unlocked(id) && !x2::native::is_more_hero(id)) {
     x86_guest_body(cpu, "XMen2.exe", exe::Unlocks_IsUnlocked);
     return;
   }

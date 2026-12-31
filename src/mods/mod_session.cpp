@@ -81,6 +81,7 @@ public:
       trouble_.clear();
       ids_.clear();
       added_ = 0;
+      more_.clear();
     }
     in_play_.push_back(std::move(now));
     ++number_;
@@ -100,11 +101,17 @@ public:
     for (const std::size_t at : placed.at) {
       ids_.insert(static_cast<int>(at) + 1);
     }
+    more_ = placed.more;
     if (!placed.left_out.empty()) {
       trouble_ = placed.left_out.front() +
-                 " is not in the game: it has room for one added hero. Turn "
-                 "the other hero's mod off.";
+                 " is not in the game: it has room for " +
+                 std::to_string(1u + kMostMoreHeroes) +
+                 " added heroes. Turn another hero's mod off.";
     }
+  }
+  std::vector<Node> more() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return more_;
   }
   bool unlocked(int id) {
     const std::lock_guard<std::mutex> hold(lock_);
@@ -140,6 +147,7 @@ private:
   std::atomic<unsigned> number_{0u};
   std::set<int> ids_;
   int added_ = 0;
+  std::vector<Node> more_;
   std::string trouble_;
 
   static std::vector<std::unique_ptr<LoadedMods>> first() {
@@ -207,7 +215,10 @@ bool mods_game_begins() { return session().refresh(true); }
 void mods_level_loads() { session().refresh(false); }
 unsigned mods_in_play() { return session().number(); }
 
-bool mods_add_heroes() { return !session().loaded().heroes.empty(); }
+bool mods_add_heroes() {
+  return !session().loaded().heroes.empty() ||
+         mod_file("data/herostat.engb", [] { return false; }) != nullptr;
+}
 
 std::optional<Node> with_mod_heroes(const Node &retail, std::string *why) {
   Node list = retail;
@@ -216,6 +227,12 @@ std::optional<Node> with_mod_heroes(const Node &retail, std::string *why) {
     return std::nullopt;
   }
   session().heroes_placed(place_heroes(list, session().loaded().heroes));
+  return list;
+}
+
+std::optional<Node> with_more_heroes(const Node &retail, std::string *) {
+  Node list = retail;
+  list.children = session().more();
   return list;
 }
 
@@ -239,6 +256,13 @@ std::optional<Node> with_mod_portraits(const Node &retail, std::string *) {
 
 bool mod_hero_unlocked(int id) { return session().unlocked(id); }
 int mod_hero_added() { return session().added(); }
+std::size_t mods_more_heroes() { return session().more().size(); }
+
+namespace {
+std::atomic<bool> g_more_read{false};
+}
+void mods_read_more_heroes(bool now) { g_more_read = now; }
+bool mods_more_heroes_read() { return g_more_read; }
 
 std::string mods_trouble() { return session().trouble(); }
 

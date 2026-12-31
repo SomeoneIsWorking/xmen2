@@ -499,6 +499,7 @@ void put_heroes(FakeGuest *guest, const std::vector<HeroSpec> &heroes,
                 const char *bonus_hero) {
   guest->u32(rebased(0x0071770cu), kHeroTable);
   guest->zero(kHeroTable, 4u + 31u * 0x4f8u);
+  guest->u32(kHeroTable + 0x9b20u, 0x1fu);
   const std::uint32_t unlocks = rebased(0x0072c530u) + 0x1c0u;
   guest->zero(unlocks, 0x28u);
   for (std::size_t n = 0; n < heroes.size(); ++n) {

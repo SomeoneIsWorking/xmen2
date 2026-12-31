@@ -63,6 +63,26 @@ HeroesPlaced place_heroes(Node &list, const std::vector<Node> &heroes) {
   const auto place_of = [&](std::string_view name) {
     return std::ranges::find(list.children, name, name_of);
   };
+  const auto behind = [&placed](const Node &hero) {
+    const auto same = std::ranges::find(placed.more, name_of(hero), name_of);
+    if (same != placed.more.end()) {
+      *same = hero;
+    } else if (placed.more.size() < kMostMoreHeroes) {
+      placed.more.push_back(hero);
+    } else {
+      placed.left_out.emplace_back(
+          hero.get("charactername").value_or(*hero.get("name")));
+    }
+  };
+  /* A mod may bring a longer list of its own. */
+  while (list.children.size() > kGameHeroes) {
+    placed.more.insert(placed.more.begin(), std::move(list.children.back()));
+    list.children.pop_back();
+  }
+  while (placed.more.size() > kMostMoreHeroes) {
+    placed.left_out.push_back(name_of(placed.more.back()));
+    placed.more.pop_back();
+  }
   for (const Node &hero : heroes) {
     auto at = place_of(name_of(hero));
     if (at == list.children.end()) {
@@ -72,8 +92,7 @@ HeroesPlaced place_heroes(Node &list, const std::vector<Node> &heroes) {
       }
     }
     if (at == list.children.end()) {
-      placed.left_out.emplace_back(
-          hero.get("charactername").value_or(*hero.get("name")));
+      behind(hero);
       continue;
     }
     *at = hero;

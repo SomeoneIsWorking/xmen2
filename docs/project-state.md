@@ -65,6 +65,7 @@ States: `verified` means the stated outcome was observed with durable evidence;
 | S031 | Skip for ordinary conversations, up to the player's next choice | verified | S002, S008 | G002 |
 | S032 | "Loading" and a bar while the game starts and loads a level | verified | S002, S003 | G002 |
 | S033 | Mods for the 2005 game added from Options > Mods, heroes included (plan 272) | partial | S003, S008 | G002 |
+| S035 | Mods add up to 21 heroes, saves keep each by name (plan 303) | partial | S026 | G002 |
 | S034 | A friend who joins copies the host's mods and plays with them (plan 286) | partial | S026, S033 | G002 |
 
 ## State details and evidence

@@ -29,7 +29,7 @@ that are off can be removed. The install is never written.
   goes without mods and the page says so.
 - `hero_entries`: a hero's text for the list of heroes, which mods ship to be pasted by hand, is put into
   `data/herostat` and the portrait packages by the port. The list holds 21 and saves go by a hero's place in it, so a new
-  hero takes the place of the stand-in "defaultman", which nobody plays: one added hero at a time, and nobody leaves.
+  hero takes the place of the stand-in "defaultman", which nobody plays, and further ones come behind (plan 303). Nobody leaves.
 - `mod_heroes_override`: an added hero is always there to choose; the save holds nothing of it.
 - `saved_team`: a save names its team. When a hero in it is in no list any more, the first unlocked hero outside the
   team takes the place; the game would play the missing one unseen. The save itself stays as it is until the next one.
@@ -50,5 +50,4 @@ pause menu with the mod just added, turned off and turned on again. Turning off 
 ## Left
 
 - Not seen: his later powers, voice and costumes; the system's file window from the page; a phone.
-- A second added hero: plan 303.
 - Costume packs that are loose files without the game's folders.

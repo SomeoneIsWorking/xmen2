@@ -39,7 +39,7 @@ void mods_level_loads();
 /* Another number after each change that came to count. */
 unsigned mods_in_play();
 
-/* Whether a mod that is on adds heroes. */
+/* Whether a mod that is on adds heroes or changes them. */
 bool mods_add_heroes();
 /* data/herostat and the packages of portraits with them in. */
 std::optional<Node> with_mod_heroes(const Node &retail, std::string *why);
@@ -50,6 +50,12 @@ bool mod_hero_unlocked(int id);
 /* Of the hero who took the place of the stand-in nobody plays; 0 when none
    did. */
 int mod_hero_added();
+/* How many come behind the game's heroes, and their list. While they are read,
+   it is what data/herostat opens. */
+std::size_t mods_more_heroes();
+std::optional<Node> with_more_heroes(const Node &retail, std::string *why);
+void mods_read_more_heroes(bool now);
+bool mods_more_heroes_read();
 
 /* What the player should know of this run's mods; empty when all is well. */
 std::string mods_trouble();

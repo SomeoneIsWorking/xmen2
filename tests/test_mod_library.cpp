@@ -118,7 +118,22 @@ static void nobody_moves_in_the_list() {
   CHECK(list.children[2].get("name") == "toad");
   CHECK((placed.at == std::vector<std::size_t>{0u, 2u}));
   CHECK(placed.added == 0u);
-  CHECK((placed.left_out == std::vector<std::string>{"Beast"}));
+  CHECK(placed.more.size() == 1u && placed.more[0].get("name") == "Beast");
+  CHECK(placed.left_out.empty());
+
+  /* A mod's own longer list keeps its first 21 where they are, and who comes
+     too late is named. */
+  Node longer{"characters", {}, std::vector<Node>(21u, hero("Bishop"))};
+  longer.children.push_back(hero("Havok"));
+  std::vector<Node> many{hero("havok")};
+  for (std::size_t i = 0; i < kMostMoreHeroes; ++i) {
+    many.push_back(hero(("New" + std::to_string(i)).c_str()));
+  }
+  const HeroesPlaced all = place_heroes(longer, many);
+  CHECK(longer.children.size() == 21u);
+  CHECK(all.more.size() == kMostMoreHeroes);
+  CHECK(all.more[0].get("name") == "havok");
+  CHECK((all.left_out == std::vector<std::string>{"New19"}));
 }
 
 int main(int argc, char **argv) {

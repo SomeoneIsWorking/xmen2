@@ -49,6 +49,11 @@ constexpr std::array<DerivedMenu, 7> kMenus{{
      "the portraits", mods::with_mod_portraits, mods::mods_add_heroes},
 }};
 
+/* The heroes behind the game's own, whom it reads as one more list. */
+constexpr DerivedMenu kMoreHeroes{"data/herostat.", "the list of more heroes",
+                                  mods::with_more_heroes};
+constexpr std::string_view kMoreHeroesDir = "more/";
+
 /* `guest_path` as "ui/menus/options.engb" from any spelling of it; empty when
    it is not in the install. */
 std::string normalised(const char *guest_path) {
@@ -138,9 +143,10 @@ bool write_file(const std::string &path,
   return written && closed && host_replace(pending.c_str(), path.c_str()) == 0;
 }
 
-/* The derived file for `name`, written on first use; empty when it cannot
-   be made, and then the install's own file is opened. */
-std::string derived_path(const std::string &name, const DerivedMenu &menu) {
+/* The derived file for `name`, written on first use under `dir`; empty when it
+   cannot be made, and then the install's own file is opened. */
+std::string derived_path(const std::string &name, const DerivedMenu &menu,
+                         std::string_view dir = {}) {
   const char *saves = save_dir();
   const char *retail = file_without_rows(name);
   std::vector<std::uint8_t> bytes;
@@ -163,8 +169,8 @@ std::string derived_path(const std::string &name, const DerivedMenu &menu) {
                  title.c_str());
     return {};
   }
-  const std::string path =
-      std::string(saves) + "/" + std::string(kDerivedDir) + "/" + name;
+  const std::string path = std::string(saves) + "/" + std::string(kDerivedDir) +
+                           "/" + std::string(dir) + name;
   if (!make_dirs(path.substr(0, path.rfind('/'))) ||
       !write_file(path, xmlb::serialise(*derived))) {
     x2_log_error("DERIVED MENU: cannot write %s: %s; %s opens without the "
@@ -196,6 +202,13 @@ const char *derived_menu_replacement(const char *guest_path) {
     /* The strings stay: the game may be opening a file by one. */
     static std::vector<std::map<std::string, std::string>> before;
     before.push_back(std::exchange(g_derived, {}));
+  }
+  if (mods::mods_more_heroes_read() && path.starts_with(kMoreHeroes.stem)) {
+    std::string &file = g_derived[std::string(kMoreHeroesDir) + path];
+    if (file.empty()) {
+      file = derived_path(path, kMoreHeroes, kMoreHeroesDir);
+    }
+    return file.empty() ? nullptr : file.c_str();
   }
   const auto menu = menu_of(path);
   if (!menu) {

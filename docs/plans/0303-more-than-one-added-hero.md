@@ -1,37 +1,39 @@
 ---
 id: 303
 title: Room for more than one added hero
-status: planned
+status: in-progress
 created: 2026-12-31
 ---
 
-Asked for on GitHub (issue 23): with mods only one hero can be added, every further one has to replace a hero of the
-game. Comes after 0.5.42.
+Asked for on GitHub (issue 23): with mods only one hero could be added, every further one had to replace a hero of the
+game.
 
-## What sets the limit
+## What it does
 
-Not the select screen: its list scrolls through whatever the list of heroes holds. It is the game's code and its save
-(character table, `0x0044b8f0`; read from the code, 2026-12-31):
+The first added hero still takes the place of the stand-in "default". Up to 20 more come behind the game's own 21.
 
-- Names: room for 297, enough. An entry's place is also its unlock number.
-- Character records: 31 for the 21 heroes and the enemies of the level together (`0x0044c030` stops at `0x1f`). Every
-  added hero takes one from the enemies.
-- Hero skill blocks: two sets of 22 with `0x160` bytes each (`0x0044a2a0`, `0x0044ae90`); the 21 heroes use 21.
-- The save: heroes one after another in the order of the list, without a name or a count, then unlock numbers, then 22
-  blocks of fixed size (`0x0044b970`). One hero more moves all that follows.
-- Tables of 21 by a hero's place: `0x00a6a800`, `0x006d8850`, `0x006d87a0`, `0x006d87f8`, and the `< 0x15` in the skin
-  names at `0x004c2460` and `0x004c2a30`. What each is for is not looked into yet.
+- `src/native/more_heroes.cpp`: the game's character table (`external/xmen2-decomp/docs/notes/characters.md`) is made
+  larger where it is allocated. Behind the game's part lie the names (the game's 297 are all in use), 20 records, a
+  second pool of skills, the copies of what heroes start with, and two small tables that were as long as the list. The
+  52 instructions with a name's address, and those of the small tables, are changed at the start; another executable
+  than the original is refused there. Added heroes take no record from the enemies of a level.
+- Their ids follow the last enemy's, so no id in a save or a script moves, and the game's own loops reach them.
+- `data/herostat` is read once more behind the enemies' list, with the added heroes only (`derived_menus`).
+- Saves (`saved_heroes`, `saved_added_heroes`): the game's part holds its own heroes only, as before. Behind its end
+  every added hero follows by name, with a sum over the save before it, so what a longer save left in the buffer never
+  counts. A hero whose mod is off stays in it. One who is not in it starts with the mod's values.
+- Online the whole save block is sent, so a friend gets them too. Other mods are asked about before a join (plan 286).
 
-Tried on 2026-12-31 with copies of a mod's hero behind the 21: one more crashes while an older save is loaded, five more
-while the list is filled.
+## Seen, 2026-12-31, with Cable's mod and copies of it under other names
 
-## What it takes
+- An older save with 3 and with 21 added heroes: the game's heroes unchanged, the added ones with their own numbers at
+  the common level. The team menu scrolls through all of them.
+- Two in one team, a level change, experience, an autosave, and that save again: level, numbers and team as they were.
+- That save with only the third hero's mod on, who then has the first place: his own values, the other two kept in the
+  next save, and all three back with their mods. Without any mod: the game's heroes, the three kept.
+- A save 0.5.43 made with Cable in the team.
+- A friend without the mods copies them and joins; both sides show the same team and levels.
 
-- Larger tables for records and skill blocks, owned by the port, behind the game's own functions that hand them out.
-- The save keeps the game's layout for the 21 places, so older saves load and the original game reads new ones. Added
-  heroes go into a part of the port's own, by name, never by place; one whose mod is off stays in it untouched.
-- Unlock numbers of the enemies' names behind the heroes must not move, as saves and scripts hold them.
-- Online: everybody has the same list in the same order. The comparison of mods before a join (plan 286) covers it; a
-  copy without the larger tables is another version and is refused as one.
+## Left
 
-First step: the uses of the tables of 21, and a new game with two added heroes in one team.
+- Not seen: a new game started with several, mods of different heroes together, Windows, a phone.

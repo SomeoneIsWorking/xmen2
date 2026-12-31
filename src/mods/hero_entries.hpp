@@ -24,18 +24,26 @@ using x2::native::xmlb::Node;
 /* Every complete entry with a name in `text`. */
 std::vector<Node> hero_entries(std::string_view text);
 
+/* The game's own heroes, and how many more there is room for behind them
+   (more_heroes.hpp). */
+inline constexpr std::size_t kGameHeroes = 21;
+inline constexpr std::size_t kMostMoreHeroes = 20;
+
 struct HeroesPlaced {
   /* Where each hero is in the list, by its index. */
   std::vector<std::size_t> at;
   /* The one of them who took the stand-in's place. */
   std::optional<std::size_t> added;
-  /* The names of those the list has no place for. */
+  /* Those who come behind the game's own. */
+  std::vector<Node> more;
+  /* The names of those there is no room for at all. */
   std::vector<std::string> left_out;
 };
 
-/* Puts `heroes` into `list`, the "characters" tree. The game holds 21 entries
-   and saves refer to them by their place, so a hero takes the place of the one
-   with the same name, or else of the list's stand-in, which nobody plays. */
+/* Puts `heroes` into `list`, the "characters" tree. Saves refer to the game's
+   heroes by their place, so none of them moves: a hero takes the place of the
+   one with the same name, or else of the list's stand-in, which nobody plays,
+   and all others come behind. */
 HeroesPlaced place_heroes(Node &list, const std::vector<Node> &heroes);
 
 } // namespace x2::mods
