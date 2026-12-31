@@ -43,6 +43,13 @@ Read from the code on 2026-12-31; nothing is tried yet.
 | Network | `ws2_32` | not: the online game is over |
 | The port's native parts | file-scope state in `src/native` and `src/mods` | to be gone through one by one |
 
+## How a thread is made again
+
+A thread that waits stands at the entry of an imported call: the call changes its registers only when it returns, so they
+are whole, with EIP at the call. A new host thread gets them and goes on there with `engine_resume`, which enters the
+call anew. What is written beside: how long a timed wait still has, and the thread's `tsc`. This holds while the thread
+has one guest call on its host stack (`x86_guest_call_stack`).
+
 ## What could stop it
 
 - **The host's own call stack.** A native function of the port that called guest code, which then waits, has frames that
