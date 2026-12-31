@@ -1,245 +1,243 @@
 /* See suspended_game.h. */
 #include "suspended_game.h"
-#include "dinput_device.h"
-#include "kept_state.h"
 
-#include "d3d8_kept.h"
-#include "guest_memory.h"
+#include "game_update.hpp"
 #include "kept_objects.h"
-#include "native_thunks.h"
-#include "platform_mman.h"
-#include "threads.h"
+#include "kept_state.h"
+#include "mod_session.hpp"
+#include "online_requests.hpp"
+#include "suspended_image.h"
+#include "user_data.h"
 #include "x2_log.h"
 #include "x86_engine.h"
-#include "x86_guest_call_stack.h"
 #include "x86rt.h"
-#include "x86rt_native.h"
 
-#include <lucent/cvar_c.h>
-#include <state_image.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_timer.h>
+#include <game_suspend/keeper.hpp>
 
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
-#include <cstdio>
 #include <cstdlib>
-#include <memory>
-#include <mutex>
+#include <filesystem>
+#include <optional>
 #include <string>
-#include <vector>
-
-void k32_tls_switch(int slot);
+#include <system_error>
+#include <utility>
 
 namespace x2::native {
 namespace {
 
-using kept::Error;
-using kept::Stream;
+using game_suspend::NotNow;
+using game_suspend::Taken;
 
-struct Closer {
-  void operator()(std::FILE *file) const { std::fclose(file); }
-};
-using File = std::unique_ptr<std::FILE, Closer>;
+constexpr const char *kGame = "xmen2";
+constexpr const char *kModsFact = "mods";
 
-/* The main thread, at the entry of the game's frame function. */
-struct Main {
-  X86pCpuImage cpu;
-  uint64_t tsc;
-  uint32_t outer_esp; /* where the whole program returns to */
-};
-
-int put(void *file, const void *bytes, uint32_t count) {
-  return std::fwrite(bytes, 1, count, static_cast<std::FILE *>(file)) == count;
-}
-
-int get(void *file, void *bytes, uint32_t count) {
-  return std::fread(bytes, 1, count, static_cast<std::FILE *>(file)) == count;
-}
-
-void put_block(std::FILE *file, std::vector<std::byte> bytes) {
-  const uint64_t size = bytes.size();
-  if (!put(file, &size, sizeof size) ||
-      std::fwrite(bytes.data(), 1, bytes.size(), file) != bytes.size())
-    throw Error("The suspended game could not be written.");
-}
-
-std::vector<std::byte> get_block(std::FILE *file) {
-  uint64_t size = 0;
-  if (!get(file, &size, sizeof size) || size > (64u << 20))
-    throw Error("The suspended game's file is damaged.");
-  std::vector<std::byte> bytes(size);
-  if (std::fread(bytes.data(), 1, size, file) != size)
-    throw Error("The suspended game's file ends too early.");
-  return bytes;
-}
-
-X86pMem memory() {
-  const GuestMemoryWindow window = guest_memory_window();
-  X86pMem mem = {};
-  mem.host = window.host;
-  mem.size = window.size;
-  mem.perms = window.perms;
-  mem.page_shift = window.page_shift;
-  mem.guard_above = window.guard_above;
-  mem.edge_guard = window.edge_guard;
-  return mem;
-}
-
-/* What of the memory holds anything the game can read. */
-std::vector<X86pMemoryRange> readable(const std::vector<GuestMemoryRun> &runs) {
-  std::vector<X86pMemoryRange> ranges;
-  for (const GuestMemoryRun &run : runs) {
-    if (run.protection & kProtRead)
-      ranges.push_back({run.address, run.size});
+/* What wrote the file. Its layout is that of this very build, so a development
+   build goes by its own file. */
+std::string writer() {
+  if (const std::string version = game_update_own_version(); !version.empty()) {
+    return version;
   }
-  return ranges;
+  std::error_code none;
+  const auto built = std::filesystem::last_write_time("/proc/self/exe", none);
+  return "development " +
+         std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            built.time_since_epoch())
+                            .count());
 }
 
-/* Everything the port keeps for the game, once its memory is in place. */
-void owners_state(Stream &stream) {
-  native_thunks_state(stream);
-  kept::Values::all(stream);
-  kept::Functions::all(stream);
-  guest_clock_state(stream);
-  guest_threads_state(stream);
-  k32_handles_state(stream);
-  crt_files_state(stream);
-  crt_onexit_state(stream);
-  win32_window_state(stream);
-  dinput_device_registry_state(stream);
-  dsound_mixer_state(stream);
-  d3d8::d3d8_kept_state(stream);
-  if (!stream.loading())
-    return;
-  dinput_object_again();
-  dinput8_object_again();
-  dinput_devices_again();
-  dsound_objects_again();
-  options_commands_again();
-  dinput_script_start();
-  if (!stream.at_end() || !native_thunks_all_found())
-    throw Error("Another version of the game was suspended.");
-}
-
-void write(const X86pCpu &cpu, const std::string &path) {
-  const X86GuestCallFrame *top = x86_guest_call_top();
-  if (!top || top->previous)
-    throw Error("The game is in the middle of something.");
-  const File file(std::fopen(path.c_str(), "wb"));
-  if (!file)
-    throw Error("The suspended game could not be written.");
-  Main main = {};
-  if (!x86p_cpu_image_save(&main.cpu, &cpu))
-    throw Error("The game is in the middle of something.");
-  main.tsc = cpu.tsc;
-  main.outer_esp = top->entry_esp;
-  Stream owners;
-  owners_state(owners);
-  Stream first;
-  first.value(main);
-  std::vector<GuestMemoryRun> runs = guest_memory_runs();
-  first.list(runs);
-  put_block(file.get(), first.take());
-  const X86pMem mem = memory();
-  const std::vector<X86pMemoryRange> ranges = readable(runs);
-  if (!x86p_memory_image_write(&mem, ranges.data(),
-                               static_cast<uint32_t>(ranges.size()), put,
-                               file.get()))
-    throw Error("The suspended game could not be written.");
-  put_block(file.get(), owners.take());
-}
-
-Main load(const std::string &path) {
-  const File file(std::fopen(path.c_str(), "rb"));
-  if (!file)
-    throw Error("The suspended game is not there.");
-  Stream first(get_block(file.get()));
-  Main main = {};
-  std::vector<GuestMemoryRun> runs;
-  first.value(main);
-  first.list(runs);
-  if (!guest_memory_replace(runs))
-    throw Error("The game's memory could not be made again.");
-  const X86pMem mem = memory();
-  const std::vector<X86pMemoryRange> ranges = readable(runs);
-  if (!x86p_memory_image_read(&mem, ranges.data(),
-                              static_cast<uint32_t>(ranges.size()), get,
-                              file.get()))
-    throw Error("The suspended game's file is damaged.");
-  Stream owners(get_block(file.get()));
-  owners_state(owners);
-  for (const GuestMemoryRun &run : runs) {
-    if (guest_memory_protect(run.address, run.size, run.protection) != 0)
-      throw Error("The game's memory could not be made again.");
+std::string joined(const std::vector<std::string> &names) {
+  std::string all;
+  for (const std::string &name : names) {
+    all += name + '\n';
   }
-  k32_tls_switch(GUEST_MAIN_TLS_SLOT);
-  return main;
+  return all;
 }
 
-/* The frame function runs as it would have, then the program around it. */
-void go_on(X86pCpu &cpu, const Main &main) {
-  if (!x86p_cpu_image_load(&cpu, &main.cpu))
-    throw Error("The suspended game's file is damaged.");
-  cpu.tsc = main.tsc;
-  const uint32_t frame = cpu.eip;
-  const uint32_t back = RD32(cpu.reg[kX86pEsp]);
-  engine_program_entry(back);
-  x86_dispatch(&cpu, frame);
-  engine_resume(back, &cpu, main.outer_esp);
+std::vector<std::string> split(const std::string &all) {
+  std::vector<std::string> names;
+  for (std::size_t at = 0; at < all.size();) {
+    const std::size_t end = all.find('\n', at);
+    names.push_back(all.substr(at, end - at));
+    at = end == std::string::npos ? all.size() : end + 1u;
+  }
+  return names;
 }
 
-std::mutex g_lock;
-std::condition_variable g_answered;
-std::atomic<bool> g_asked;
-std::string g_path, g_answer;
+std::string unusable(const game_suspend::Header &header) {
+  if (std::string why = game_suspend::sameWriter(writer())(header);
+      !why.empty()) {
+    return why;
+  }
+  const auto mods = header.facts.find(kModsFact);
+  if (mods != header.facts.end() && !mods::mods_there(split(mods->second))) {
+    return "A mod of the suspended game is not there any more.";
+  }
+  return {};
+}
+
+class SuspendedGame {
+public:
+  void service(const X86pCpu &cpu) {
+    if (resumed_) {
+      resumed_->done();
+      resumed_.reset();
+      x2_log_info("suspended game: on again\n");
+      answer({});
+    }
+    cpu_ = &cpu;
+    keeper_.service();
+    cpu_ = nullptr;
+  }
+
+  void ask(std::function<void(const std::string &)> told) {
+    keeper_.suspend([this, told = std::move(told)](const std::string &refused) {
+      suspended_ = refused.empty();
+      told(refused);
+    });
+  }
+
+  void quit() {
+    if (!suspended_ && !refused_) {
+      keeper_.clear(kGame);
+    }
+  }
+
+  void resume(bool wanted, std::function<void(const std::string &)> told) {
+    wanted_ = wanted;
+    told_ = std::move(told);
+  }
+
+  /* False when the game starts from the beginning. */
+  bool go_on(X86pCpu &cpu) {
+    if (!wanted_.value_or(keeper_.automaticStart().has_value())) {
+      return false;
+    }
+    auto found = keeper_.resume(kGame);
+    if (const auto *none = std::get_if<game_suspend::Refusal>(&found)) {
+      refuse(none->reason);
+      return false;
+    }
+    resumed_ = std::move(std::get<game_suspend::Resume>(found));
+    std::optional<SuspendedImage> image;
+    try {
+      image.emplace(resumed_->reading());
+    } catch (const kept::Error &error) {
+      resumed_->failed();
+      resumed_.reset();
+      refuse(error.what());
+      return false;
+    }
+    try {
+      image->load(cpu);
+    } catch (const kept::Error &error) {
+      resumed_->failed();
+      refuse(error.what());
+      std::exit(1);
+    }
+    image->go_on(cpu);
+    return true;
+  }
+
+private:
+  Taken take() {
+    if (std::string why = suspended_game_refusal(); !why.empty()) {
+      return NotNow{std::move(why)};
+    }
+    try {
+      kept::PutAway::all(*cpu_);
+      return game_suspend::State{
+          .game = kGame,
+          .writer = writer(),
+          .facts = {{kModsFact, joined(mods::mods_names_in_play())}},
+          .parts = suspended_image_take(*cpu_)};
+    } catch (const kept::Error &error) {
+      return NotNow{error.what()};
+    }
+  }
+
+  void refuse(const std::string &why) {
+    refused_ = true;
+    x2_log_error("suspended game: %s\n", why.c_str());
+    answer(why);
+  }
+
+  void answer(const std::string &refused) {
+    if (auto told = std::exchange(told_, {})) {
+      told(refused);
+    }
+  }
+
+  game_suspend::Keeper keeper_{
+      {std::filesystem::path(user_data_folder()) / "suspended", unusable},
+      [this](auto) { return take(); }};
+  const X86pCpu *cpu_ = nullptr;
+  std::optional<bool> wanted_;
+  std::function<void(const std::string &)> told_;
+  std::optional<game_suspend::Resume> resumed_;
+  std::atomic<bool> suspended_{false};
+  /* One is there that could not be gone on with this time. */
+  bool refused_ = false;
+};
+
+SuspendedGame &suspended_game() {
+  static SuspendedGame one;
+  return one;
+}
 
 } // namespace
 
-std::string suspended_game_ask(const std::string &path) {
-  std::unique_lock lock(g_lock);
-  g_path = path;
-  g_asked = true;
-  if (!g_answered.wait_for(lock, std::chrono::seconds(15),
-                           [] { return !g_asked; })) {
-    g_asked = false;
-    return "The game did not come to a place where it can be suspended.";
+std::string suspended_game_refusal() {
+  if (lan::online_requests().in_session()) {
+    return "Not during an online game.";
   }
-  return g_answer;
+  switch (lan::online_requests().online().state) {
+  case net::OnlineView::State::Waiting:
+  case net::OnlineView::State::Connecting:
+  case net::OnlineView::State::Playing:
+    return "Not during an online game.";
+  case net::OnlineView::State::Idle:
+  case net::OnlineView::State::Ended:
+    break;
+  }
+  return guest_threads_beside_main() ? "Not during a movie." : "";
+}
+
+void suspended_game_ask(std::function<void(const std::string &)> told) {
+  suspended_game().ask(std::move(told));
+}
+
+void suspended_game_close() {
+  SDL_Event quit{};
+  quit.type = SDL_EVENT_QUIT;
+  quit.quit.timestamp = SDL_GetTicksNS();
+  SDL_PushEvent(&quit);
 }
 
 void suspended_game_service(const X86pCpu &cpu) {
-  if (!g_asked.load(std::memory_order_relaxed))
-    return;
-  const std::lock_guard lock(g_lock);
-  if (!g_asked)
-    return;
-  g_answer.clear();
-  try {
-    kept::PutAway::all(cpu);
-    write(cpu, g_path);
-  } catch (const Error &error) {
-    g_answer = error.what();
+  suspended_game().service(cpu);
+}
+
+void suspended_game_quit(std::uint32_t code) {
+  if (code == 0u) {
+    suspended_game().quit();
   }
-  g_asked = false;
-  g_answered.notify_all();
+}
+
+void suspended_game_resume(bool wanted,
+                           std::function<void(const std::string &)> told) {
+  suspended_game().resume(wanted, std::move(told));
 }
 
 void game_run(X86pCpu &cpu, uint32_t entry) {
-  const std::string path = lucent_cvar_text("resume_from");
-  if (path.empty()) {
-    /* Not a call that returns: the game leaves through exit(). */
-    engine_program_entry(entry);
-    x86_dispatch(&cpu, entry);
+  if (suspended_game().go_on(cpu)) {
     return;
   }
-  try {
-    const Main main = load(path);
-    x2_log_info("suspended game: on again at 0x%08x\n", main.cpu.eip);
-    go_on(cpu, main);
-  } catch (const Error &error) {
-    x2_log_error("suspended game: %s\n", error.what());
-    std::exit(1);
-  }
+  /* Not a call that returns: the game leaves through exit(). */
+  engine_program_entry(entry);
+  x86_dispatch(&cpu, entry);
 }
 
 } // namespace x2::native

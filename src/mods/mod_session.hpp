@@ -34,6 +34,8 @@ bool mods_wait();
 void mods_play(std::optional<std::vector<std::string>> names);
 /* The mods the game is played with now, in the order they count. */
 std::vector<std::string> mods_names_in_play();
+/* Whether all of them are still in the folder. */
+bool mods_there(const std::vector<std::string> &names);
 /* The game loads a level: a change counts that adds and takes away no hero. */
 void mods_level_loads();
 /* Another number after each change that came to count. */

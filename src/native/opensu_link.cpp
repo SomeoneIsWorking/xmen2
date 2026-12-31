@@ -2,11 +2,13 @@
 
 #ifdef X2_OPENSU
 
+#include "../config/environment.h"
 #include "config_directory.h"
 #include "game_update.hpp"
 #include "mod_session.hpp"
 #include "mods_page.hpp"
 #include "online_requests.hpp"
+#include "suspended_game.h"
 
 #include <port.hpp>
 
@@ -42,6 +44,8 @@ Online::State state_of(OnlineView::State state) {
 /* What was told last, so that openSU is told of each change once. */
 OnlineView g_told;
 unsigned g_mods_told = 0;
+/* Why it could not be suspended when that was last looked at. */
+std::string g_refusal_told;
 std::optional<opensu::port::Link> g_link;
 
 /* How the game takes mods, for an openSU that adds them while the game is
@@ -112,6 +116,26 @@ opensu::port::Port port() {
       throw Refused{"This mod is not there."};
     }
   };
+  /* Its quick saves stay the game's own; only suspending is openSU's to ask. */
+  port.saves = [] {
+    g_refusal_told = suspended_game_refusal();
+    opensu::port::Saves saves;
+    saves.suspend = g_refusal_told.empty();
+    saves.reason = g_refusal_told;
+    return saves;
+  };
+  port.suspend = [] {
+    suspended_game_ask([](const std::string &refused) {
+      g_link->suspendDone(refused);
+      if (refused.empty()) {
+        suspended_game_close();
+      }
+    });
+  };
+  port.resume = [] {
+    suspended_game_resume(
+        true, [](const std::string &refused) { g_link->resumeDone(refused); });
+  };
   return port;
 }
 
@@ -119,6 +143,11 @@ opensu::port::Port port() {
 
 void opensu_link_begin() {
   describe_mods();
+  /* Started by openSU, the game goes on only when openSU says so. */
+  if (x2::config::config_override_get(
+          x2::config::ConfigOverride::OpenSuSocket) != nullptr) {
+    suspended_game_resume(false, {});
+  }
   g_link.emplace(port());
   g_link->poll();
 }
@@ -131,6 +160,9 @@ void opensu_link_poll() {
   if (!(lan::online_requests().online() == g_told)) {
     g_told = lan::online_requests().online();
     g_link->onlineChanged();
+  }
+  if (suspended_game_refusal() != g_refusal_told) {
+    g_link->savesChanged();
   }
   if (const unsigned now = mods_page_changes(); now != g_mods_told) {
     g_mods_told = now;

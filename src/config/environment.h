@@ -37,6 +37,7 @@ enum class ConfigOverride {
   MaterialDump,
   MaxFrames,
   NativeFmv,
+  OpenSuSocket,
   PadGlyphProbe,
   PhysicalMemoryMb,
   Profile,

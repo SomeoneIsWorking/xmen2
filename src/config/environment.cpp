@@ -67,6 +67,7 @@ const char *const k_override_names[] = {
     "X2_MATERIAL_DUMP",
     "X2_MAX_FRAMES",
     "X2_NATIVE_FMV",
+    "OPENSU_PORT_SOCKET",
     "X2_PAD_GLYPH_PROBE",
     "X2_PHYS_MB",
     "X2_PROFILE",

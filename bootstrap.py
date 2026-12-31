@@ -47,6 +47,8 @@ SHARED_REPOS = (
     SharedRepo("self-update", "https://github.com/SomeoneIsWorking/self-update.git",
                "36bcef8e735570c5b9850bc9aca43151a31d87f0",
                "include/self_update/self_update.h"),
+    SharedRepo("game-suspend", "https://github.com/SomeoneIsWorking/game-suspend.git",
+               "7e1a56c8bd970e6d86a526e7cb717f2c7acd6562", "include/game_suspend/keeper.hpp"),
     SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
                "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
     SharedRepo("web-port", "https://github.com/SomeoneIsWorking/web-port.git",

@@ -334,8 +334,6 @@ lucent::cvar::Var<std::string> g_virtual_pad_id{"virtual_pad_id", ""};
  * Android run reads and in --set.
  */
 lucent::cvar::Var<std::string> g_guest_watch{"guest_watch", ""};
-/* A suspended game to go on with, by its file. */
-lucent::cvar::Var<std::string> g_resume_from{"resume_from", ""};
 lucent::cvar::Var<std::string> g_write_watch{"write_watch", ""};
 
 /*
@@ -458,7 +456,6 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_virtual_pad);
   lucent::cvar::register_var(g_virtual_pad_id);
   lucent::cvar::register_var(g_guest_watch);
-  lucent::cvar::register_var(g_resume_from);
   lucent::cvar::register_var(g_write_watch);
 
   const std::string path =

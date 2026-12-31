@@ -433,7 +433,7 @@ static void serve(x2::native::Socket fd) {
   else if (!strcmp(path, "/save"))
     x2::native::control_save_route(fd);
   else if (!strcmp(path, "/suspend"))
-    x2::native::control_suspend_route(fd, query ? query : "");
+    x2::native::control_suspend_route(fd);
   else if (!strcmp(path, "/menu"))
     x2::control::menu_route(fd, query ? query : "");
   else if (!strcmp(path, "/menu/action"))

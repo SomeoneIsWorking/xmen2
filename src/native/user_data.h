@@ -1,6 +1,12 @@
 #pragma once
 
+#include <string>
+
 namespace x2::native {
+
+/* Where the port keeps what is its own, such as mods: beside the saves, or on
+ * Android, where those can lie in a document tree, in the app's folder. */
+std::string user_data_folder();
 
 /* Keep the port's files in the folder RecompLauncher names, when it does; one
  * with no saves starts from a copy of the player's own.

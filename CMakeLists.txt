@@ -2606,6 +2606,7 @@ set(X2_NATIVE_SOURCES
     src/native/opensu_link.cpp
     src/native/native_thunks.cpp
     src/native/suspended_game.cpp
+    src/native/suspended_image.cpp
     src/native/kernel32_handles_state.cpp
     src/native/threads_state.cpp
     src/d3d8/d3d8_objects.cpp
@@ -2899,11 +2900,11 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT EMSCRIPTEN)
     set(X2_OPENSU_SDK "${CMAKE_BINARY_DIR}/opensu-port-sdk")
     set(X2_OPENSU_SDK_URL
-        "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/96d5c63e04dcfb1ccc25c9f64a9c677cf341f311/sdk/port")
+        "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/aa2541c02830113a3cbd4bb92999f32866abc789/sdk/port")
     file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.hpp" "${X2_OPENSU_SDK}/port.hpp"
-         EXPECTED_HASH SHA256=dce553c2f5e1fd9c3d16bd04d083884b3dde5c9724de979cb4a68d9004b3bd60)
+         EXPECTED_HASH SHA256=b76625b41dd0e8526dda30f674e54cb54a07bc8f0267d3778163c5d35e5e6000)
     file(DOWNLOAD "${X2_OPENSU_SDK_URL}/port.cpp" "${X2_OPENSU_SDK}/port.cpp"
-         EXPECTED_HASH SHA256=b37afc5616c814f9275efc8c8d3b148ab1744d45bdb9fe6804a57c9388abb7ec)
+         EXPECTED_HASH SHA256=2b7f16bdf5538b663e9cbda1667a771fb3457c94ebb343b819be83363b59084a)
     file(DOWNLOAD "https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp"
          "${X2_OPENSU_SDK}/nlohmann/json.hpp"
          EXPECTED_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63)
@@ -2915,6 +2916,39 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT EMSCRIPTEN)
     set_source_files_properties(src/native/opensu_link.cpp PROPERTIES
         COMPILE_DEFINITIONS X2_OPENSU)
 endif()
+
+# A suspended game's file (plan 307). Its packing is zstd (BSD licence).
+set(ZSTD_BUILD_PROGRAMS OFF)
+set(ZSTD_BUILD_SHARED OFF)
+set(ZSTD_BUILD_TESTS OFF)
+set(ZSTD_LEGACY_SUPPORT OFF)
+FetchContent_Declare(zstd
+    URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+    URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+    SOURCE_SUBDIR build/cmake
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(zstd)
+set_target_properties(libzstd_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(x2_zstd INTERFACE)
+target_include_directories(x2_zstd SYSTEM INTERFACE "${zstd_SOURCE_DIR}/lib")
+target_link_libraries(x2_zstd INTERFACE libzstd_static)
+add_library(zstd::libzstd ALIAS x2_zstd)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c
+            "import sys; sys.path.insert(0, sys.argv[1]); import shared_dir; print(shared_dir.shared_dir(sys.argv[2], sys.argv[3]))"
+            "${CMAKE_SOURCE_DIR}/tools" game-suspend include/game_suspend/keeper.hpp
+    OUTPUT_VARIABLE X2_GAME_SUSPEND_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_VARIABLE X2_GAME_SUSPEND_WHY RESULT_VARIABLE X2_GAME_SUSPEND_RC)
+if(X2_GAME_SUSPEND_RC)
+    message(FATAL_ERROR
+        "x2native: the shared game-suspend module could not be resolved.\n"
+        "${X2_GAME_SUSPEND_WHY}"
+        "Run ./run.sh to provision it, or set SHARED_DIR to a checkout root.")
+endif()
+add_subdirectory("${X2_GAME_SUSPEND_DIR}" "${CMAKE_BINARY_DIR}/game-suspend"
+                 EXCLUDE_FROM_ALL)
+target_link_libraries(x2native PRIVATE game_suspend::game_suspend)
 
 if(X2_UPDATES)
     execute_process(

@@ -122,3 +122,7 @@ int native_stubs_registered(const char *module, uint32_t linked_ep) {
     fprintf(stderr, "    %s 0x%08x\n", g_reg[i].module, g_reg[i].ep);
   return 0;
 }
+
+namespace x2::native {
+void suspended_game_quit(uint32_t) {}
+} // namespace x2::native

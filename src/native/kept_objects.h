@@ -1,6 +1,6 @@
 /*
  * How each owner of host objects writes them for a suspended game and makes
- * them again. suspended_game.cpp calls these, when loading with the game's
+ * them again. suspended_image.cpp calls these, when loading with the game's
  * memory and the plain values (X2_KEEP) already in place. They throw
  * x2::kept::Error.
  */
@@ -15,6 +15,8 @@ class HostDirectory;
 void guest_clock_state(x2::kept::Stream &stream);
 void k32_handles_state(x2::kept::Stream &stream);
 void guest_threads_state(x2::kept::Stream &stream);
+/* A film plays: threads run beside the main one, which are not kept. */
+bool guest_threads_beside_main();
 void crt_files_state(x2::kept::Stream &stream);
 void crt_onexit_state(x2::kept::Stream &stream);
 void host_directory_state(HostDirectory *&directory, x2::kept::Stream &stream);

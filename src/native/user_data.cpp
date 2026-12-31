@@ -6,6 +6,7 @@
 #include "../save/save_adoption.h"
 #include "../save/save_directory.h"
 #include "live_session.h"
+#include "shell32.h"
 #include "x2_log.h"
 
 #include <filesystem>
@@ -87,6 +88,15 @@ void user_data_place_artifacts() {
   const std::string base = x2::config::config_directory();
   x2::input::input_record_set_directory((base + "/recordings").c_str());
   live_session_set_directory((base + "/run").c_str());
+}
+
+std::string user_data_folder() {
+#if defined(__ANDROID__)
+  const char *base = x2::config::config_directory();
+#else
+  const char *base = save_dir();
+#endif
+  return base != nullptr ? base : ".";
 }
 
 } // namespace x2::native

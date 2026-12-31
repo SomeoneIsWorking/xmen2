@@ -29,6 +29,8 @@ public:
   void leaving_level() { left_ = true; }
 
   const net::OnlineView &online() const { return view_; }
+  /* In a network session, a lobby too, however it was begun. */
+  bool in_session() const { return players_ != 0u; }
 
 private:
   void ask();

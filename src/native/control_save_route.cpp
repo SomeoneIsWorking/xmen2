@@ -2,8 +2,12 @@
 
 #include "control.h"
 #include "control_command_bridge.h"
-#include "control_query.h"
 #include "suspended_game.h"
+
+#include <chrono>
+#include <future>
+#include <memory>
+#include <string>
 
 namespace x2::native {
 
@@ -26,17 +30,18 @@ void control_save_route(Socket fd) {
   }
 }
 
-void control_suspend_route(Socket fd, const char *query) {
-  char path[1024];
-  if (!control_query_arg(query, "path", path, sizeof path)) {
-    control_reply_text(fd, 400, "Bad Request", "path=FILE is needed\n");
-    return;
-  }
-  const std::string refused = suspended_game_ask(path);
-  if (refused.empty()) {
-    control_reply_text(fd, 200, "OK", "suspended to %s\n", path);
+void control_suspend_route(Socket fd) {
+  auto answer = std::make_shared<std::promise<std::string>>();
+  suspended_game_ask(
+      [answer](const std::string &refused) { answer->set_value(refused); });
+  auto refused = answer->get_future();
+  if (refused.wait_for(std::chrono::seconds(20)) != std::future_status::ready) {
+    control_reply_text(fd, 504, "Gateway Timeout",
+                       "the game did not come to a frame's start\n");
+  } else if (const std::string why = refused.get(); why.empty()) {
+    control_reply_text(fd, 200, "OK", "suspended\n");
   } else {
-    control_reply_text(fd, 409, "Conflict", "%s\n", refused.c_str());
+    control_reply_text(fd, 409, "Conflict", "%s\n", why.c_str());
   }
 }
 

@@ -14,7 +14,7 @@
  *   X2_KEEP_BY(slots_state);
  *
  * Anything that names a host object (a file, a picture, a thread) has a place
- * in the order suspended_game.cpp calls: kept_objects.h.
+ * in the order suspended_image.cpp calls: kept_objects.h.
  */
 #pragma once
 

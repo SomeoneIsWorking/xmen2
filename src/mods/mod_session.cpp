@@ -1,9 +1,8 @@
 #include "mod_session.hpp"
 
-#include "config_directory.h"
 #include "kept_state.h"
 #include "mod_library.hpp"
-#include "shell32.h"
+#include "user_data.h"
 #include "x2_log.h"
 
 #include <algorithm>
@@ -127,6 +126,12 @@ public:
     return trouble_;
   }
 
+  bool there(const std::vector<std::string> &names) const {
+    const auto mods = library_.list();
+    return std::ranges::all_of(names, [&mods](const std::string &name) {
+      return std::ranges::find(mods, name, &Mod::name) != mods.end();
+    });
+  }
   /* For a suspended game, which goes on with the same mods only. */
   void state(kept::Stream &stream) {
     const std::lock_guard<std::mutex> hold(lock_);
@@ -138,11 +143,7 @@ public:
       stream.text(name);
     }
     if (stream.loading()) {
-      auto now = std::make_unique<LoadedMods>(library_.load(names));
-      if (now->names != names) {
-        throw kept::Error("The mods of the suspended game are not all there.");
-      }
-      in_play_.push_back(std::move(now));
+      in_play_.push_back(std::make_unique<LoadedMods>(library_.load(names)));
     }
     bool changed = changed_;
     unsigned number = number_;
@@ -159,7 +160,14 @@ public:
       if (!list) {
         throw kept::Error("The suspended game's file is damaged.");
       }
-      changed_ = changed;
+      /* Another choice since then counts from the next game, as always. */
+      std::vector<std::string> on;
+      for (const Mod &mod : library_.list()) {
+        if (mod.on) {
+          on.push_back(mod.name);
+        }
+      }
+      changed_ = changed || on != names;
       number_ = number;
       ids_ = {ids.begin(), ids.end()};
       more_ = list->children;
@@ -219,15 +227,7 @@ bool of_a_language(std::string_view place) {
 
 } // namespace
 
-std::string mods_folder() {
-#if defined(__ANDROID__)
-  /* There the saves can lie in a document tree, which is no host folder. */
-  const char *base = x2::config::config_directory();
-#else
-  const char *base = x2::native::save_dir();
-#endif
-  return std::string(base != nullptr ? base : ".") + "/mods";
-}
+std::string mods_folder() { return native::user_data_folder() + "/mods"; }
 
 const char *mod_file(const std::string &place,
                      const std::function<bool()> &in_install) {
@@ -252,6 +252,9 @@ void mods_play(std::optional<std::vector<std::string>> names) {
 }
 std::vector<std::string> mods_names_in_play() {
   return session().loaded().names;
+}
+bool mods_there(const std::vector<std::string> &names) {
+  return session().there(names);
 }
 bool mods_wait() { return session().changed(); }
 bool mods_game_begins() { return session().refresh(true); }

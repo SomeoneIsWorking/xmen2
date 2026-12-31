@@ -64,8 +64,9 @@ in one guest call, so they can be made again as above.
 1. Done: save, end the process, start, load, go on, seen in the game: in a level, a menu with an open page, a
    conversation, the middle of a cutscene and of a fight; suspended again after going on; the next map; a save made
    afterwards; with two mods on.
-2. `shared/game-suspend` in place of the plain file: packing, versions, a slot of its own; another version or another list
-   of mods is refused with a message.
-3. openSU's `suspend` and `resume`.
+2. Done: `shared/game-suspend` keeps the file, about 26 MB, in `suspended` beside the saves. Another version, or a mod that
+   is gone, is refused with a message and the game starts as usual. It goes on at the next start by itself, except from
+   openSU, which says whether. Quitting the game removes an older one.
+3. Done: openSU's `suspend` and `resume`; its `port_check --suspend` passes. Not offered during an online game or a movie.
 4. A film's threads.
 5. Android: leave with Home, `adb shell am kill`, open it from the launcher.

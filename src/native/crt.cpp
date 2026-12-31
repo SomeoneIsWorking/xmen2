@@ -41,6 +41,7 @@
 #include "guest_heap.h"
 #include "guest_memory.h"
 #include "host_dir_cache.h"
+#include "suspended_game.h"
 #include "threads.h"
 #include "win_path.h"
 #include "x86rt.h"
@@ -393,8 +394,6 @@ void imp_MSVCR71___setusermatherr(CPU *C) { ret_c(C, 0); } /* no matherr hook */
  * a return from the entry point accounts for it, so this is the remaining
  * door. [ESP] names the caller.
  */
-void x86_diag_dump(void);
-
 static void crt_exit_from(CPU *C, uint32_t code, const char *what) {
   uint32_t from = RD32(C->reg[kX86pEsp]);
   const char *mod = NULL;
@@ -409,6 +408,7 @@ static void crt_exit_from(CPU *C, uint32_t code, const char *what) {
   else
     x2_log_error("  Set X2_EXIT_RING=1 to dump the boundary ring here "
                  "and see what led to it.\n");
+  x2::native::suspended_game_quit(code);
   exit((int)code);
 }
 void imp_MSVCR71__exit(CPU *C) { crt_exit_from(C, A(0), "_exit"); }
