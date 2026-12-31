@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 
 enum {
   FN_SUCCESS_CALLBACK = 0x0009f140u,
@@ -135,14 +136,18 @@ static uint32_t intern_join_command(const CPU *source) {
   return command;
 }
 
-/* The Join row's text, re-copied whenever the announced host changes. */
+/* The Join row's text, re-copied whenever it changes. The game reads a row's
+   text as a printf format, and this one holds another player's name. */
 static uint32_t join_text(const char *label) {
+  std::string text;
+  for (; *label != '\0'; ++label)
+    text.append(*label == '%' ? 2u : 1u, *label);
   if (g_join_text) {
-    if (!strcmp(guest_memory_as<const char>(g_join_text), label))
+    if (guest_memory_as<const char>(g_join_text) == text)
       return g_join_text;
     guest_free(g_join_text);
   }
-  g_join_text = copy_guest_string(label);
+  g_join_text = copy_guest_string(text.c_str());
   return g_join_text;
 }
 

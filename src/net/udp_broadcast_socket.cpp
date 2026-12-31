@@ -23,6 +23,11 @@ bool BroadcastSocket::open(uint16_t port) {
 
 bool BroadcastSocket::broadcast(std::span<const uint8_t>) { return false; }
 
+bool BroadcastSocket::send(const lucent::net::Endpoint &,
+                           std::span<const uint8_t>) {
+  return false;
+}
+
 std::optional<BroadcastSocket::Received>
 BroadcastSocket::receive(std::span<uint8_t>) {
   return std::nullopt;
@@ -127,6 +132,26 @@ bool BroadcastSocket::broadcast(std::span<const uint8_t> datagram) {
   return reached;
 }
 
+bool BroadcastSocket::send(const lucent::net::Endpoint &to,
+                           std::span<const uint8_t> datagram) {
+  if (friends_ != nullptr && friends_->is_friend(to.address)) {
+    return friends_->send(
+        to, port_,
+        std::string_view(reinterpret_cast<const char *>(datagram.data()),
+                         datagram.size()));
+  }
+  if (!lan_open()) {
+    return false;
+  }
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_port = htons(to.port);
+  address.sin_addr.s_addr = htonl(to.address);
+  return x2::native::socket_sendto(host_socket(socket_), datagram.data(),
+                                   datagram.size(), 0, &address) ==
+         static_cast<x2::native::SocketSsize>(datagram.size());
+}
+
 std::optional<BroadcastSocket::Received>
 BroadcastSocket::receive(std::span<uint8_t> buffer) {
   sockaddr_in from{};
@@ -136,9 +161,12 @@ BroadcastSocket::receive(std::span<uint8_t> buffer) {
                                             buffer.size(), &from);
   } while (size >= 0 && !lan_hears(from.sin_addr.s_addr));
   if (size >= 0) {
-    return Received{static_cast<size_t>(size),
-                    friends_ != nullptr &&
-                        friends_->source_of(ntohs(from.sin_port)).has_value()};
+    const auto met = friends_ != nullptr
+                         ? friends_->source_of(ntohs(from.sin_port))
+                         : std::nullopt;
+    return Received{static_cast<size_t>(size), met.has_value(),
+                    met.value_or(lucent::net::Endpoint{
+                        ntohl(from.sin_addr.s_addr), ntohs(from.sin_port)})};
   }
   const int code = x2::native::socket_error();
   if (!x2::native::socket_error_would_block(code) &&

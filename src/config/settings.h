@@ -103,6 +103,9 @@ struct Settings {
   /* network.lan_games: whether other machines on the network can see and join
      the game (src/net/lan_access.hpp). Friends joined by code always can. */
   uint8_t lan_games;
+  /* mods.shared: friends who join may copy the mods this game is played
+     with. */
+  uint8_t mods_shared;
   /* update.check: look for a new version once a day (game_update.hpp). */
   uint8_t update_check;
   X2HudSettings hud;

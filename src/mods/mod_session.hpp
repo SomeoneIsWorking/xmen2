@@ -29,6 +29,11 @@ void mods_changed();
 bool mods_game_begins();
 /* Whether a change waits for that. */
 bool mods_wait();
+/* From the next game that begins it is played with these mods in this order,
+   whichever are on; none for the player's own choice again. */
+void mods_play(std::optional<std::vector<std::string>> names);
+/* The mods the game is played with now, in the order they count. */
+std::vector<std::string> mods_names_in_play();
 /* The game loads a level: a change counts that adds and takes away no hero. */
 void mods_level_loads();
 /* Another number after each change that came to count. */

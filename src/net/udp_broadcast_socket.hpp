@@ -15,6 +15,8 @@
  * The browser has no UDP: open() refuses there, by name.
  */
 
+#include <lucent/ipv4.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -44,10 +46,15 @@ public:
      it left by none. */
   bool broadcast(std::span<const uint8_t> datagram);
 
+  /* One datagram to the machine another came from. */
+  bool send(const lucent::net::Endpoint &to, std::span<const uint8_t> datagram);
+
   struct Received {
     size_t size = 0u;
     /* It came from a friend, not from the LAN. */
     bool from_friend = false;
+    /* Where an answer goes. */
+    lucent::net::Endpoint from;
   };
   /* The next waiting datagram (copied into `buffer`, truncated to it, with its
      own size), or none when nothing is waiting. A receive error closes nothing

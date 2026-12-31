@@ -2,6 +2,7 @@
 #define X2_MOD_LIBRARY_HPP
 
 #include "hero_entries.hpp"
+#include "mod_manifest.hpp"
 
 #include <filesystem>
 #include <optional>
@@ -15,12 +16,15 @@
      files/...     its files, by their place in the install, in small letters
      heroes.xmlb   the heroes it adds
      off           there while the player has it off
+     from          the friend it came from
      removed       there until the next start, which deletes the folder      */
 namespace x2::mods {
 
 struct Mod {
   std::string name;
   bool on = true;
+  /* The friend it was taken from; empty for one the player added. */
+  std::string from;
 };
 
 /* What the mods that are on give the game, read once per run. */
@@ -28,6 +32,8 @@ struct LoadedMods {
   /* The host file for each place in the install. */
   std::unordered_map<std::string, std::string> files;
   std::vector<Node> heroes;
+  /* The mods, in the order they count. */
+  std::vector<std::string> names;
   bool empty() const { return files.empty() && heroes.empty(); }
 };
 
@@ -53,6 +59,19 @@ public:
   void prepare();
   /* A later mod in the list wins a file two of them have. */
   LoadedMods load() const;
+  /* These mods, on or off, in this order. */
+  LoadedMods load(const std::vector<std::string> &names) const;
+
+  /* What the mod holds; none when a file of it cannot be read. */
+  std::optional<Manifest> manifest(const std::string &name) const;
+  /* Puts a friend's mod together from `things`, a folder of files named by
+     their digest. It is off in the player's own games. The name it got, which
+     is another one when a mod here has it, or nothing with `why`. */
+  std::optional<std::string> take(const Manifest &manifest,
+                                  const std::string &name,
+                                  const std::string &from,
+                                  const std::filesystem::path &things,
+                                  std::string &why);
 
 private:
   std::filesystem::path root_;

@@ -19,6 +19,8 @@ bool mods_offered();
 /* The mod in a row of the page, from 0; none past the last. */
 struct ModRow {
   std::string name;
+  /* The friend it was copied from; empty for one of the player's own. */
+  std::string from;
   bool on = true;
 };
 std::optional<ModRow> mods_page_row(std::size_t index);
@@ -31,6 +33,8 @@ void mods_page_step(std::size_t index);
 /* The player's answer in the file window: a mod's archive or folder. From any
    thread. */
 void mods_page_add(const std::string &path);
+/* The library was changed elsewhere. From any thread. */
+void mods_page_refresh();
 /* Once a pass of the event pump. */
 void mods_page_service();
 

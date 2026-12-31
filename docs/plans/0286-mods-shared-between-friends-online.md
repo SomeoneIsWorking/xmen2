@@ -1,7 +1,7 @@
 ---
 id: 286
 title: Mods shared between friends online
-status: planned
+status: done
 created: 2026-12-30
 ---
 
@@ -11,8 +11,8 @@ that friends play with the same mods.
 
 ## What a player sees
 
-- Joining a friend whose mods differ names what differs before the game starts: mods to download, and own mods that the
-  friend plays without.
+- Joining a friend whose mods differ names the ones to download before the game starts. Own mods that the friend plays
+  without only stay out of that game.
 - Missing ones are offered with their name, size and whose they are, and the question whether that player is trusted.
   Nothing is sent or taken without a yes. No means joining is given up, as the two games would differ.
 - A download shows its progress and can be stopped. The mods it brings count from the game that is then joined; they stay
@@ -29,3 +29,18 @@ that friends play with the same mods.
 - The game's own readers of those files are from 2005 and trust them, so the question about trust stays even with every
   check above.
 - For the time of the game the friend's set is played; the player's own on and off choices come back afterwards.
+
+## How it is built
+
+- `src/net/mod_share` (UDP 5167, own thread) tells what is in play and gives files, each asked for by its sha256; a piece
+  window keeps the pace on a slow or lossy way, and what is already here is not fetched again.
+- `src/mods/mod_manifest` reads the friend's lists with limits; `ModLibrary::take` puts a complete mod in place, off in
+  the player's own games, with the friend's name.
+- `src/native/friend_mods` takes the steps before a join: the question (its "Do not join" is lit), the row "Stop Copying
+  40%", the reason when a game is not joined.
+- Mods > Share with Friends keeps all of them from being offered.
+
+Seen with two copies on this PC, connected by code, with Cable's mod only on the host: the question, no, stop and take up
+again, the copy, Cable in the party on both sides, the own mods back after leaving, and a host who does not share.
+
+Not seen: two real machines over the internet, a phone, the player's name on the Mods page.

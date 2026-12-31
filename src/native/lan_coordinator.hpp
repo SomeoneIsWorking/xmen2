@@ -25,6 +25,7 @@
  * script the quit dialog runs, and such a player stays at the main menu.
  */
 
+#include "friend_mods.hpp"
 #include "friends.hpp"
 #include "lan_nat_negotiation.hpp"
 #include "lan_presence.hpp"
@@ -121,6 +122,7 @@ private:
   std::atomic<bool> presence_open_{false};
   net::Friends friends_;
   net::presence::Presence presence_;
+  FriendMods mods_{presence_.instance()};
   NatNegotiation nat_;
   std::string name_;
   std::string map_;

@@ -165,6 +165,8 @@ private:
          PortRowKind::Action);
     port(on, "mods_add_folder", "Add a Folder",
          "A mod that is already unpacked", PortRowKind::Action, true);
+    port(on, "mods_shared", "Share with Friends",
+         "Friends who join can copy the mods that are on");
     port(on, "mods_remove", "Remove Mods That Are Off",
          "Deletes their files. The installed game stays as it is",
          PortRowKind::Action);

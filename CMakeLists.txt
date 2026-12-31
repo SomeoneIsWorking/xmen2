@@ -295,6 +295,7 @@ add_library(x2_mods STATIC
     src/mods/hero_entries.cpp
     src/mods/mod_layout.cpp
     src/mods/mod_library.cpp
+    src/mods/mod_manifest.cpp
     src/mods/seven_zip.cpp
     src/native/xmlb_tree.cpp)
 set_target_properties(x2_mods PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -307,6 +308,14 @@ target_link_libraries(test_mod_library PRIVATE x2_mods lucent::zip)
 add_test(NAME mod_library
          COMMAND test_mod_library ${CMAKE_CURRENT_BINARY_DIR}/test-mod-library
                  ${CMAKE_SOURCE_DIR}/tests/data/mods)
+
+add_executable(test_mod_share tests/test_mod_share.cpp
+               src/net/mod_download.cpp src/net/mod_share_protocol.cpp
+               src/net/piece_window.cpp)
+target_include_directories(test_mod_share PRIVATE src/net)
+target_link_libraries(test_mod_share PRIVATE x2_mods)
+add_test(NAME mod_share
+         COMMAND test_mod_share ${CMAKE_CURRENT_BINARY_DIR}/test-mod-share)
 
 add_executable(test_x2_log tests/test_x2_log.cpp)
 target_link_libraries(test_x2_log PRIVATE x2_runtime_services)
@@ -2581,10 +2590,15 @@ set(X2_NATIVE_SOURCES
     src/native/campaign_snapshot.cpp
     src/native/lan_session.cpp
     src/native/lan_session_director.cpp
+    src/native/friend_mods.cpp
     src/native/lan_coordinator.cpp
     src/native/online_requests.cpp
     src/native/opensu_link.cpp
+    src/net/mod_download.cpp
+    src/net/mod_share.cpp
+    src/net/mod_share_protocol.cpp
     src/net/online_play.cpp
+    src/net/piece_window.cpp
     src/native/retail_net_session.cpp
     src/net/friends.cpp
     src/net/lan_broadcast.cpp

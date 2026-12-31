@@ -23,6 +23,7 @@ constexpr const char *kFiles = "files";
 constexpr const char *kHeroes = "heroes.xmlb";
 constexpr const char *kOff = "off";
 constexpr const char *kRemoved = "removed";
+constexpr const char *kFrom = "from";
 /* Folders of the library that are no mod start with this. */
 constexpr char kOwn = '.';
 constexpr const char *kUnpacked = ".unpacked";
@@ -159,17 +160,7 @@ std::string name_for(const fs::path &source, Kind kind,
     });
     name = alone ? top : "Mod";
   }
-  std::ranges::replace_if(
-      name,
-      [](char c) {
-        return static_cast<unsigned char>(c) < 0x20u ||
-               std::string_view("<>:\"/\\|?*_").find(c) !=
-                   std::string_view::npos;
-      },
-      ' ');
-  const std::size_t from = name.find_first_not_of(" .");
-  const std::size_t to = name.find_last_not_of(" .");
-  return from == std::string::npos ? "Mod" : name.substr(from, to - from + 1u);
+  return mod_folder_name(std::move(name));
 }
 
 } // namespace
@@ -182,7 +173,10 @@ std::vector<Mod> ModLibrary::list() const {
     std::string name = text_of(at->path().filename());
     if (at->is_directory(failed) && !name.starts_with(kOwn) &&
         !marked(at->path(), kRemoved)) {
-      mods.push_back({std::move(name), !marked(at->path(), kOff)});
+      const std::vector<char> from = content_of(at->path() / kFrom);
+      mods.push_back({std::move(name),
+                      !marked(at->path(), kOff),
+                      {from.begin(), from.end()}});
     }
   }
   std::ranges::sort(mods, {}, &Mod::name);
@@ -302,12 +296,20 @@ void ModLibrary::prepare() {
 }
 
 LoadedMods ModLibrary::load() const {
-  LoadedMods loaded;
-  for (const Mod &mod : list()) {
-    if (!mod.on) {
-      continue;
+  std::vector<std::string> names;
+  for (Mod &mod : list()) {
+    if (mod.on) {
+      names.push_back(std::move(mod.name));
     }
-    const fs::path folder = root_ / path_of(mod.name);
+  }
+  return load(names);
+}
+
+LoadedMods ModLibrary::load(const std::vector<std::string> &names) const {
+  LoadedMods loaded;
+  loaded.names = names;
+  for (const std::string &name : names) {
+    const fs::path folder = root_ / path_of(name);
     for (const std::string &file : files_under(folder / kFiles)) {
       loaded.files[file] = text_of(folder / kFiles / path_of(file));
     }
@@ -318,9 +320,71 @@ LoadedMods ModLibrary::load() const {
         std::ranges::copy(heroes->children, std::back_inserter(loaded.heroes));
       }
     }
-    x2_log_info("MODS: \"%s\" is on.\n", mod.name.c_str());
+    x2_log_info("MODS: \"%s\" is on.\n", name.c_str());
   }
   return loaded;
+}
+
+std::optional<Manifest> ModLibrary::manifest(const std::string &name) const {
+  const fs::path folder = root_ / path_of(name);
+  std::vector<std::string> places;
+  for (const std::string &file : files_under(folder / kFiles)) {
+    places.push_back(std::string(kFiles) + "/" + file);
+  }
+  if (marked(folder, kHeroes)) {
+    places.emplace_back(kHeroes);
+  }
+  std::ranges::sort(places);
+  Manifest manifest;
+  for (std::string &place : places) {
+    const fs::path path = folder / path_of(place);
+    std::string error;
+    std::error_code failed;
+    const std::uintmax_t size = fs::file_size(path, failed);
+    const auto digest = lucent::content::sha256_file(path, error);
+    if (failed || !digest) {
+      x2_log_error("MODS: \"%s\" cannot be read: %s\n", place.c_str(),
+                   failed ? failed.message().c_str() : error.c_str());
+      return std::nullopt;
+    }
+    manifest.push_back({std::move(place), size, *digest});
+  }
+  return manifest;
+}
+
+std::optional<std::string> ModLibrary::take(const Manifest &manifest,
+                                            const std::string &name,
+                                            const std::string &from,
+                                            const fs::path &things,
+                                            std::string &why) {
+  std::error_code failed;
+  const fs::path adding = root_ / kAdding;
+  fs::remove_all(adding, failed);
+  bool done = true;
+  for (const ManifestFile &file : manifest) {
+    const fs::path place = adding / path_of(file.place);
+    fs::create_directories(place.parent_path(), failed);
+    fs::copy_file(things / lucent::content::sha256_hex(file.digest), place,
+                  failed);
+    done = done && !failed;
+  }
+  done = done && mark(adding, kOff, true) &&
+         static_cast<bool>(std::ofstream(adding / kFrom) << from);
+  std::string got = mod_folder_name(name);
+  for (int number = 2; fs::exists(root_ / path_of(got), failed); ++number) {
+    got = mod_folder_name(name) + " " + std::to_string(number);
+  }
+  if (done) {
+    fs::rename(adding, root_ / path_of(got), failed);
+  }
+  if (!done || failed) {
+    fs::remove_all(adding, failed);
+    why = "Its files could not be put in place. The disk may be full.";
+    return std::nullopt;
+  }
+  x2_log_info("MODS: took \"%s\" from \"%s\", %zu file(s).\n", got.c_str(),
+              from.c_str(), manifest.size());
+  return got;
 }
 
 } // namespace x2::mods

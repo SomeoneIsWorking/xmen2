@@ -31,7 +31,7 @@ using x2::mods::ModLibrary;
 constexpr const char *kAbout =
     "Mods for the 2005 PC game add a hero or costumes, or change how the game "
     "looks. The installed game stays as it is.\n"
-    "In an online game, every player needs the same mods.";
+    "In an online game, everybody plays with the mods of the host.";
 /* This many pictures after a level's scene was opened, the level runs. */
 constexpr unsigned long kLevelRuns = 300u;
 
@@ -71,7 +71,8 @@ public:
     const std::lock_guard<std::mutex> hold(lock_);
     const std::vector<Mod> &mods = listed();
     return index < mods.size()
-               ? std::optional(ModRow{mods[index].name, mods[index].on})
+               ? std::optional(
+                     ModRow{mods[index].name, mods[index].from, mods[index].on})
                : std::nullopt;
   }
 
@@ -129,6 +130,11 @@ public:
     changed(count == 0u   ? "Every mod is on. Turn one off to remove it."
             : count == 1u ? "One mod is removed."
                           : std::to_string(count) + " mods are removed.");
+  }
+
+  void refresh() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    mods_.reset();
   }
 
   void answered(std::filesystem::path source) {
@@ -268,6 +274,8 @@ void mods_page_choose(std::string_view key, SDL_Window *window) {
 void mods_page_step(std::size_t index) { page().step(index); }
 
 void mods_page_add(const std::string &path) { page().answered(path); }
+
+void mods_page_refresh() { page().refresh(); }
 
 void mods_page_service() { page().service(); }
 

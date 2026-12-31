@@ -363,6 +363,8 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
               cycle(static_cast<unsigned>(s.extraction_revive), 3u, direction));
         } else if (key == "lan_games") {
           s.lan_games ^= 1u;
+        } else if (key == "mods_shared") {
+          s.mods_shared ^= 1u;
         } else if (key == "update_check") {
           s.update_check ^= 1u;
         } else if (key == "boot") {
@@ -424,7 +426,8 @@ bool port_option_shown(const PortOptionRow &row) {
 
 std::string port_option_label(const PortOptionRow &row) {
   if (const auto mod = listed_mod(row)) {
-    return mod->name;
+    return mod->from.empty() ? mod->name
+                             : mod->name + " (from " + mod->from + ")";
   }
   const auto device = listed_device(row);
   return device ? device_label(*device) : row.label;
@@ -541,6 +544,9 @@ std::string port_option_value(const PortOptionRow &row) {
   }
   if (key == "lan_games") {
     return s.lan_games ? "On" : "Off";
+  }
+  if (key == "mods_shared") {
+    return s.mods_shared ? "On" : "Off";
   }
   if (key == "update_check") {
     return s.update_check ? "On" : "Off";

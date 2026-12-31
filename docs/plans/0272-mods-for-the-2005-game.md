@@ -52,4 +52,3 @@ pause menu with the mod just added, turned off and turned on again. Turning off 
 - Not seen: his later powers, voice and costumes; the system's file window from the page; a phone.
 - A second added hero: somebody has to step aside, the player's choice.
 - Costume packs that are loose files without the game's folders.
-- A friend online without the same mods: the page asks for the same ones, nothing checks it (plan 286).

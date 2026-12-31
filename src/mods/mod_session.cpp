@@ -54,13 +54,23 @@ public:
 
   void change() { changed_ = true; }
   bool changed() const { return changed_; }
+  void play(std::optional<std::vector<std::string>> names) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    chosen_ = std::move(names);
+    changed_ = true;
+  }
   /* True when the list of heroes is another one now, which it is only made with
      `heroes_too`. */
   bool refresh(bool heroes_too) {
     if (!changed_) {
       return false;
     }
-    auto now = std::make_unique<LoadedMods>(library_.load());
+    const auto chosen = [this] {
+      const std::lock_guard<std::mutex> hold(lock_);
+      return chosen_;
+    }();
+    auto now = std::make_unique<LoadedMods>(chosen ? library_.load(*chosen)
+                                                   : library_.load());
     const bool other_heroes = !same_heroes(*now, loaded());
     if (other_heroes && !heroes_too) {
       return false;
@@ -119,6 +129,8 @@ private:
   /* What was in play before and, last, what is. */
   std::vector<std::unique_ptr<LoadedMods>> in_play_ = first();
   std::atomic<bool> changed_{false};
+  /* A friend's mods, in place of the ones that are on. */
+  std::optional<std::vector<std::string>> chosen_;
   std::atomic<unsigned> number_{0u};
   std::set<int> ids_;
   std::string trouble_;
@@ -177,6 +189,12 @@ const char *mod_file(const std::string &place,
 }
 
 void mods_changed() { session().change(); }
+void mods_play(std::optional<std::vector<std::string>> names) {
+  session().play(std::move(names));
+}
+std::vector<std::string> mods_names_in_play() {
+  return session().loaded().names;
+}
 bool mods_wait() { return session().changed(); }
 bool mods_game_begins() { return session().refresh(true); }
 void mods_level_loads() { session().refresh(false); }

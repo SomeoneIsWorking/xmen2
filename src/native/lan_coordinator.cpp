@@ -66,6 +66,7 @@ const char *phase_name(presence::Phase phase) {
 Coordinator::Coordinator()
     : friends_([this](uint16_t port) {
         return (port == presence::kPort && presence_open_) ||
+               (port == net::mod_share::kPort && mods_.running()) ||
                native::winsock_datagram_port_open(port) != 0;
       }),
       presence_(random_instance()), name_(machine_name()) {}
@@ -93,6 +94,7 @@ void Coordinator::start_presence() {
     return;
   }
   presence_open_ = true;
+  mods_.start(friends_.route());
   x2_log_info("lan: presence on UDP %u as \"%s\"", presence::kPort,
               name_.c_str());
 }
@@ -207,6 +209,10 @@ const presence::Peer *Coordinator::joinable_peer() const {
 }
 
 void Coordinator::join_chosen() {
+  if (pending_ && mods_.step() == FriendMods::Step::Working) {
+    mods_.stop();
+    return;
+  }
   const presence::Peer *peer = joinable_peer();
   if (!peer) {
     x2_log_info("lan: Join chosen, but no LAN game is announced any more");
@@ -222,6 +228,7 @@ void Coordinator::ask_to_join(const presence::Peer &peer) {
   pending_asks_ = true;
   pending_since_ = now_;
   next_request_ = now_;
+  mods_.begin(peer.instance, peer.announce.name, now_);
   x2_log_info("lan: joining \"%s\" (%s)", pending_->name.c_str(),
               phase_name(peer.announce.phase));
 }
@@ -305,6 +312,16 @@ void Coordinator::follow_pending_join(double now) {
   if (!pending_) {
     return;
   }
+  if (mods_.step() == FriendMods::Step::Refused) {
+    game_problem_ = mods_.problem();
+    mods_.forget();
+    pending_.reset();
+    return;
+  }
+  if (mods_.step() == FriendMods::Step::Working) {
+    pending_since_ = now;
+    return;
+  }
   const presence::Peer *host = presence_.peers().find(pending_->instance);
   if (host && host->announce.phase == presence::Phase::Lobby) {
     if (session_director().request(SessionDirector::Role::Join)) {
@@ -331,7 +348,10 @@ void Coordinator::follow_pending_join(double now) {
 
 void Coordinator::refresh_label(const CPU &cpu) {
   if (pending_) {
-    label_ = "Joining " + pending_->name + "...";
+    label_ = mods_.words();
+    if (label_.empty()) {
+      label_ = "Joining " + pending_->name + "...";
+    }
   } else if (const presence::Peer *peer = joinable_peer()) {
     label_ = "Join " + peer->announce.name;
   } else if (met_friend_) {
@@ -382,7 +402,14 @@ void Coordinator::poll(const CPU &cpu, double now) {
   nat_.poll(cpu, now, heard.rendezvous, presence_);
   answer_join_requests(heard.join_requesters, facts, local);
   follow_friend(facts);
+  mods_.poll(cpu, now, playing_);
   follow_pending_join(now);
+  /* What held when this poll began: the director takes up a join asked for
+     above on its next one. */
+  if (!playing_ && !pending_ && !facts.directing &&
+      facts.session_players == 0u) {
+    mods_.end();
+  }
   refresh_label(cpu);
   set_status(describe(facts, local));
 }
