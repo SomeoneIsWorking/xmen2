@@ -36,13 +36,13 @@ Looked at by an agent in hidden runs on 2027-01-01, not yet by the user or a pla
 question box, Options and the Buttons or Keys page, with an Xbox, a PlayStation 5 and 4, a Switch Pro and a Steam Deck
 controller's identity and with the keyboard. Outlined is set in the user's copy on the PC.
 
-Left: Outlined in the user's other copies (the Ally, phone and tablet), two controllers of different makes at once, and the
+Left: Outlined in the user's other copies (the Ally and the tablet; the phone has no copy), two controllers of different makes at once, and the
 prompts on a bright background.
 
 ## Asked for by the user (2027-01-01, PC)
 
 The controller drawn on the Buttons page is to be that of the make in use as well: a PlayStation controller beside PlayStation
-buttons, not the Xbox-shaped one with other buttons on it. Built; it goes out with release 0.5.48.
+buttons, not the Xbox-shaped one with other buttons on it. Built, and out in 0.5.48.
 
 ## What it touches
 
