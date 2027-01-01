@@ -38,6 +38,11 @@ controller's identity and with the keyboard. Outlined is set in the user's copy 
 Left: Outlined in the user's other copies (the Ally, phone and tablet), two controllers of different makes at once, and the
 prompts on a bright background.
 
+## Asked for by the user (2027-01-01, PC)
+
+The controller drawn on the Buttons page is to be that of the make in use as well: a PlayStation controller beside PlayStation
+buttons, not the Xbox-shaped one with other buttons on it. Release 0.5.48 waits for it.
+
 ## What it touches
 
 - `assets/buttons/glyphs.json` names one set of 24 pad pictures; `kenney-xbox` and `kenney-playstation` have all of them
