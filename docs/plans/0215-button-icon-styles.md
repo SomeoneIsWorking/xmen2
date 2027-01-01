@@ -5,7 +5,7 @@ status: planned
 state_items: [S007]
 tags: input,prompts,glyphs,contribution
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2027-01-01
 ---
 
 # 0215 — Button icon styles
@@ -31,3 +31,10 @@ runtime only uploads other pixels.
 After plan 214, move the PlayStation and Nintendo sets into `port-assets` (credited to Tiago)
 and take the setting, atlas switch and per-player style from the PR with Tiago as author. Show
 each style in a menu footer with a pad of each family.
+
+## Asked for by a player (2027-01-01)
+
+GitHub issue 24 (Madmick2963): with a PlayStation controller the prompts read "[Btn 3] Back" and the like, with no square,
+triangle, circle or cross. Passing the pad off as an Xbox one with DS4Windows did not bring the Xbox pictures either, which is
+not explained yet. The PlayStation pictures come with [plan 306](0306-button-pictures-drawn-by-people.md), chosen by the
+controller's family.
