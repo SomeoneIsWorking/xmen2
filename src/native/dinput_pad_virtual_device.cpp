@@ -31,11 +31,10 @@ void virtual_attach(void) {
   }
   SDL_INIT_INTERFACE(&desc);
   desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-  /* A deterministic Xbox 360 identity makes the synthetic device exercise
-     the same prompt-family path as the hardware it models. */
-  desc.vendor_id = 0x045e;
-  desc.product_id = 0x028e;
-  desc.name = "X2 Virtual Xbox 360 Pad";
+  /* An Xbox 360 pad's identity unless X2_VIRTUAL_PAD_DEVICE names another. */
+  desc.vendor_id = g_virtual_vendor;
+  desc.product_id = g_virtual_product;
+  desc.name = "X2 Virtual Pad";
   desc.naxes = 6;
   desc.nbuttons = 11;
   desc.nhats = 1;

@@ -18,6 +18,7 @@
 #include "../input/menu_touch_gaps.hpp"
 #include "../input/options_screen_layout.hpp"
 #include "../input/touch_runtime.h"
+#include "button_look.h"
 #include "controller_picture.h"
 #include "game_update.hpp"
 #include "guest_body.h"
@@ -880,6 +881,7 @@ private:
       }
       line(parts.label, label_text(call, row), 0u, with);
       if (glyph != 0u) {
+        const x2::native::ButtonMakeScope look(x2::native::port_option_make());
         draw_glyph(call, screen, parts.value, glyph, kRowGlyph * screen.text,
                    with);
       } else if (!row.bar) {
@@ -944,6 +946,7 @@ private:
             ? x2::native::pad_glyph_code(
                   x2::native::port_option_pad_code(*focused->option))
             : std::uint8_t{0u});
+    const x2::native::ButtonMakeScope look(x2::native::port_option_make());
     draw_glyph(
         call, screen, area, static_cast<std::uint8_t>(X2_PAD_GLYPH_GAMEPAD),
         area.width(),

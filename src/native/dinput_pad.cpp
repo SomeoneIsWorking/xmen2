@@ -56,7 +56,7 @@ typedef struct {
   char name[128];
   char persistent_id[64];
   int buttons;
-  int xbox_glyphs;
+  x2::native::PadMake make;
 } Pad;
 
 static Pad g_pad[DINPUT_PAD_MAX];
@@ -131,8 +131,9 @@ static void pad_open(SDL_JoystickID id) {
       p->persistent_id, sizeof p->persistent_id);
   /* The DirectInput button order is the fixed 360 mapping below. */
   p->buttons = DINPUT_PAD_BUTTONS;
-  p->xbox_glyphs =
-      dinput_pad_type_uses_xbox_glyphs((int)SDL_GetGamepadType(gp));
+  p->make = dinput_pad_type_make((int)SDL_GetGamepadType(gp),
+                                SDL_GetGamepadVendorForID(id),
+                                SDL_GetGamepadProductForID(id));
   g_opens++;
   g_generation++;
   x2_log_error("DINPUT-PAD: pad %d connected -- \"%s\" (vendor 0x%04x "
@@ -314,9 +315,9 @@ int dinput_pad_button_count(int pad) {
   return p ? p->buttons : 0;
 }
 
-int dinput_pad_uses_xbox_glyphs(int pad) {
+x2::native::PadMake dinput_pad_make(int pad) {
   Pad *p = pad_at(pad);
-  return p ? p->xbox_glyphs : 0;
+  return p ? p->make : x2::native::PadMake::Xbox;
 }
 
 void dinput_pad_device_counts(unsigned long *opens, unsigned long *closes) {
@@ -325,12 +326,12 @@ void dinput_pad_device_counts(unsigned long *opens, unsigned long *closes) {
 }
 
 int dinput_pad_describe(int slot, const char **name, int *buttons,
-                        int *xbox_glyphs) {
+                        x2::native::PadMake *make) {
   if (slot < 0 || slot >= DINPUT_PAD_MAX || !g_pad[slot].used) {
     return 0;
   }
   *name = g_pad[slot].name;
   *buttons = g_pad[slot].buttons;
-  *xbox_glyphs = g_pad[slot].xbox_glyphs;
+  *make = g_pad[slot].make;
   return 1;
 }

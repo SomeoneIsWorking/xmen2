@@ -1,6 +1,7 @@
 #ifndef X2_PORT_OPTION_ROWS_HPP
 #define X2_PORT_OPTION_ROWS_HPP
 
+#include "pad_make.h"
 #include "port_option_catalog.hpp"
 #include "x86rt.h"
 
@@ -33,6 +34,8 @@ float port_option_level(const PortOptionRow &row);
 std::string port_option_drawn_value(const PortOptionRow &row);
 /* The font's glyph of the button `row` shows; 0 for its value in words. */
 std::uint8_t port_option_glyph(const PortOptionRow &row);
+/* Whose marks the buttons of the shown seat's page carry. */
+PadMake port_option_make();
 /* The pad code `row`'s action has on the shown seat's controller; 0 for any
    other row. */
 std::uint32_t port_option_pad_code(const PortOptionRow &row);

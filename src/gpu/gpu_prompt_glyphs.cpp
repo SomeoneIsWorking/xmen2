@@ -13,18 +13,23 @@
 #include "gpu_prompt_glyphs.h"
 #include "../native/x2_log.h"
 
+#include "button_look.h"
 #include "gpu_controller_picture.h"
 #include "gpu_device.h"
 #include "gpu_draw.h"
 #include "gpu_outline_text.h"
+#include "gpu_png_sheet.h"
 #include "keycap_labels.h"
 #include "outline_glyph_atlas.hpp"
+#include "pad_glyph_codes.h"
 #include "prompt_glyph_atlas.h"
 #include "prompt_glyph_quads.h"
+#include "settings_store.h"
 
 #include <array>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 
 namespace x2::gpu {
 
@@ -65,18 +70,27 @@ static void release_resources(void) {
   g_labels_uploaded = 0;
 }
 
+static GpuTexture atlas_create(void) {
+  const std::vector<std::uint8_t> sheet =
+      gpu_png_sheet("prompt_atlas.png", X2_PROMPT_ATLAS_W, X2_PROMPT_ATLAS_H);
+  if (sheet.empty())
+    return 0;
+  const GpuTexture atlas = gpu_texture_create(
+      X2_PROMPT_ATLAS_W, X2_PROMPT_ATLAS_H, GPU_FMT_RGBA8, 1);
+  if (atlas &&
+      !gpu_texture_upload(atlas, 0, sheet.data(), (uint32_t)sheet.size())) {
+    gpu_texture_destroy(atlas);
+    return 0;
+  }
+  return atlas;
+}
+
 static int ensure_resources(void) {
   if (g_atlas && g_labels && g_picture && g_vertices)
     return 1;
   if (!gpu_device_ready())
     return 0;
-  g_atlas = gpu_texture_create(X2_PROMPT_ATLAS_W, X2_PROMPT_ATLAS_H,
-                               GPU_FMT_RGBA8, 1);
-  if (g_atlas &&
-      !gpu_texture_upload(g_atlas, 0, x2_prompt_atlas, X2_PROMPT_ATLAS_BYTES)) {
-    gpu_texture_destroy(g_atlas);
-    g_atlas = 0;
-  }
+  g_atlas = atlas_create();
   g_labels =
       gpu_texture_create(x2::native::kKeycapLabelSheetW,
                          x2::native::kKeycapLabelSheetH, GPU_FMT_RGBA8, 1);
@@ -163,6 +177,7 @@ static void write_quad(struct PromptVertex *v,
 
 void gpu_prompt_glyphs_frame_begin(void) {
   x2::native::prompt_quads_reset();
+  x2::native::button_look_set_art(x2::config::settings_store()->button_art);
   gpu_outline_text_frame_begin();
   if (ensure_resources())
     g_frames_ready++;
@@ -172,10 +187,11 @@ int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
                              unsigned count, const float mvp[16]) {
   /* Outline text first, page by page, then prompt art, then key letters
      over their caps, then the controller picture. */
-  constexpr unsigned kAtlasGroup = x2::native::kOutlinePagesMax;
+  /* The controller picture lies under the buttons drawn on it. */
+  constexpr unsigned kPictureGroup = x2::native::kOutlinePagesMax;
+  constexpr unsigned kAtlasGroup = kPictureGroup + 1u;
   constexpr unsigned kLabelGroup = kAtlasGroup + 1u;
-  constexpr unsigned kPictureGroup = kLabelGroup + 1u;
-  constexpr unsigned kGroups = kPictureGroup + 1u;
+  constexpr unsigned kGroups = kLabelGroup + 1u;
   std::array<unsigned, kGroups> first{}, counts{};
   unsigned i, kept = 0, labels = 0;
 
@@ -253,7 +269,9 @@ int gpu_prompt_glyphs_selftest(void) {
       2.0f / 96.0f, 0.0f,          0.0f, 0.0f, 0.0f,  1.0f, 0.0f, 0.0f,
       0.0f,         -2.0f / 64.0f, 0.0f, 0.0f, -1.0f, 1.0f, 0.5f, 1.0f,
   };
-  const struct x2_prompt_cell *cell = &x2_prompt_cells[1]; /* red face B */
+  /* Red face B. */
+  const struct x2_button_picture *cell =
+      x2::native::button_picture(X2_PAD_GLYPH_FACE_B);
   struct x2::native::PromptQuad full = {
       4.0f, 12.0f, 44.0f, 52.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0xffffffffu, 0x81u,
   };

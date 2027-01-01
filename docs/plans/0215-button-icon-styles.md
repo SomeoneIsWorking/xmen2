@@ -1,7 +1,7 @@
 ---
 id: 215
 title: a per-player Button Icons setting with Xbox, PlayStation and Nintendo prompt art
-status: planned
+status: in-progress
 state_items: [S007]
 tags: input,prompts,glyphs,contribution
 created: 2026-12-15
@@ -36,5 +36,16 @@ each style in a menu footer with a pad of each family.
 
 GitHub issue 24 (Madmick2963): with a PlayStation controller the prompts read "[Btn 3] Back" and the like, with no square,
 triangle, circle or cross. Passing the pad off as an Xbox one with DS4Windows did not bring the Xbox pictures either, which is
-not explained yet. The PlayStation pictures come with [plan 306](0306-button-pictures-drawn-by-people.md), chosen by the
+explained below. The PlayStation pictures come with [plan 306](0306-button-pictures-drawn-by-people.md), chosen by the
 controller's family.
+
+Cause of the "[Btn N]" texts: `pad_glyphs.cpp:x2_override_006281f0` drew pictures only for pads SDL types as Xbox 360 or Xbox
+One, and left every other pad the game's own name for a button. Now every pad has pictures; one of an unknown make has the
+Xbox marks.
+
+DS4Windows, read from the code and not reproduced: SDL types its emulated pad (045e/028e) as an Xbox 360 one, so that pad
+alone had pictures before too. Unless it is hidden, the real controller is seen beside it, and player 1 goes to the pad that
+came first or was saved (`PlayerSeats::refresh`). Player 1 was then most likely on the real one. It has PlayStation pictures
+now.
+
+The family is chosen by the controller, with no setting of its own for each player.

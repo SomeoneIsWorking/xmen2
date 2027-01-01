@@ -89,13 +89,17 @@ int main(void) {
   test_no_pad();
   generation = dinput_pad_generation();
 
-  /* Prompt selection follows SDL's physical-family classification, not the
-     Xbox-shaped DirectInput layout we intentionally present for every pad. */
-  CHECK(dinput_pad_type_uses_xbox_glyphs(SDL_GAMEPAD_TYPE_XBOX360) == 1);
-  CHECK(dinput_pad_type_uses_xbox_glyphs(SDL_GAMEPAD_TYPE_XBOXONE) == 1);
-  CHECK(dinput_pad_type_uses_xbox_glyphs(SDL_GAMEPAD_TYPE_PS5) == 0);
-  CHECK(dinput_pad_type_uses_xbox_glyphs(SDL_GAMEPAD_TYPE_STANDARD) == 0);
-  printf("prompt family: Xbox 360/One positive, PS5/standard negative: ok\n");
+  /* A prompt shows the marks printed on the controller in hand, not those of
+     the Xbox-shaped layout every pad is presented in. */
+  using x2::native::PadMake;
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_XBOXONE, 0, 0) == PadMake::Xbox);
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_PS3, 0, 0) == PadMake::PlayStation);
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_PS5, 0, 0) == PadMake::PlayStation);
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO, 0, 0) ==
+        PadMake::Nintendo);
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_STANDARD, 0x28de, 0x1205) ==
+        PadMake::SteamDeck);
+  CHECK(dinput_pad_type_make(SDL_GAMEPAD_TYPE_STANDARD, 0, 0) == PadMake::Xbox);
 
   SDL_INIT_INTERFACE(&desc);
   desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -126,7 +130,7 @@ int main(void) {
   generation = dinput_pad_generation();
   CHECK(dinput_pad_count() == 1);
   CHECK(dinput_pad_name(0) != NULL);
-  CHECK(dinput_pad_uses_xbox_glyphs(0) == 1);
+  CHECK(dinput_pad_make(0) == PadMake::Xbox);
   /* The identity the game keys its player slots on has to exist and the two
      GUIDs must differ -- an instance GUID equal to the product GUID would
      make two identical pads the same device. */

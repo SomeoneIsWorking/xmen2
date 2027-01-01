@@ -67,6 +67,10 @@ green A icon beside `CONTINUE...`. Both runs were headless, silent, and used
 the unbounded scheduler. Issue #121 preserves why retaining a collapsed retail
 emitter call is required for this one-glyph case.
 
+Which marks a prompt carries is chosen when it is drawn (`src/native/button_look.h`): the make of the pad the name was asked
+for (`dinput_pad_make`) and the chosen set. `X2_VIRTUAL_PAD_DEVICE=054c/0ce6` gives the in-process test pad another USB identity,
+so a hidden run can show any make; `SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT` has to name the same one.
+
 ## Historical investigation: asset substitution
 
 The sections below preserve the evidence that established the label-selection,

@@ -22,6 +22,8 @@ SDL_JoystickID g_virt_id;
 SDL_Joystick *g_virt_js; /* opened so its axes/buttons can be set */
 int g_virt_detach_at = -1;
 char g_virtual_persistent_id[64];
+unsigned short g_virtual_vendor = 0x045e;
+unsigned short g_virtual_product = 0x028e;
 unsigned long g_vbtn_clears;
 unsigned long g_vpad_presses, g_vpad_axis_sets;
 const char *const g_vaxis_name[6] = {"leftx",  "lefty",       "rightx",
@@ -101,6 +103,24 @@ void dinput_pad_virtual_from_env(void) {
                    "SYNTHETIC: this identity comes from the "
                    "environment, not from hardware.\n",
                    eid);
+    }
+  }
+  /* X2_VIRTUAL_PAD_DEVICE=vvvv/pppp, in hex: the USB identity, which decides
+     whose button pictures the prompts show. */
+  {
+    const char *device = lucent_cvar_text("virtual_pad_device");
+    unsigned vendor = 0;
+    unsigned product = 0;
+    if (device && *device) {
+      if (sscanf(device, "%4x/%4x", &vendor, &product) == 2) {
+        x2::native::g_virtual_vendor = (unsigned short)vendor;
+        x2::native::g_virtual_product = (unsigned short)product;
+      } else {
+        x2_log_error("DINPUT-PAD: X2_VIRTUAL_PAD_DEVICE=\"%s\" is not "
+                     "vvvv/pppp in hex. NO pad is attached.\n",
+                     device);
+        return;
+      }
     }
   }
   /*

@@ -11,6 +11,7 @@
  * the guest stack ABI, batch-colour pre-read and collapse-plus-super path
  * untested.
  */
+#include "button_look.h"
 #include "controller_picture.h"
 #include "environment.h"
 #include "guest_memory.h"
@@ -28,6 +29,7 @@
 #include "x86rt_native.h"
 
 #include "platform_mman.h"
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -384,6 +386,24 @@ int main(void) {
       fail("the controller picture did not light one button inside itself");
     else
       ok("the controller picture lights each of its 24 buttons");
+
+    /* Another make's four face buttons lie over the Xbox ones. */
+    const x2::native::ButtonMakeScope make(x2::native::PadMake::PlayStation);
+    x2::native::prompt_quads_reset();
+    const uint32_t start = text_vertex();
+    call_glyph_loop(&cpu, guest_wide(picture, 1));
+    const unsigned count =
+        x2::native::prompt_quads_take_range(TEXT_ARRAY, start, 6u, quads);
+    int faces = count == 5u;
+    for (unsigned i = 1; faces && i < count; i++) {
+      const auto *art = x2::native::button_picture(quads[i].codepoint);
+      faces = art && quads[i].sheet == X2_KEYCAP_SHEET_ATLAS &&
+              quads[i].u0 == art->u0 && quads[i].v0 == art->v0;
+    }
+    if (!faces)
+      fail("a PlayStation pad's picture kept the Xbox face buttons");
+    else
+      ok("a PlayStation pad's picture has its own face buttons");
   }
 
   {
@@ -445,6 +465,33 @@ int main(void) {
            "shared ESC label centred on it");
     else
       ok("the key is one shared-art frame over its span, ESC centred on it");
+  }
+
+  {
+    /* "Y Back" with one of Kenney's keys: one square picture, as tall as the
+       key's place, in the middle of its codepoint and two digits. */
+    char text[x2::native::kKeyPictureText];
+    x2::native::key_picture_text(x2::native::key_picture("Y", 21u), text);
+    const uint16_t key[] = {(uint8_t)text[0], (uint8_t)text[1],
+                            (uint8_t)text[2], ' ', 'B'};
+    struct x2::native::PromptQuad quads[x2::native::kPromptQuadsMax];
+    CPU cpu;
+    const unsigned long before = g_emitter_calls;
+    x2::native::prompt_quads_reset();
+    const uint32_t start = text_vertex();
+    call_glyph_loop(&cpu, guest_wide(key, 5));
+    const unsigned count =
+        x2::native::prompt_quads_take_range(TEXT_ARRAY, start, 6u * 4u, quads);
+    unsigned collapsed = 0;
+    for (unsigned i = 0; i < 3u; i++)
+      collapsed += (unsigned)rect_collapsed((unsigned)before + i);
+    if (count != 1u || collapsed != 3u ||
+        !rect_has_area((unsigned)before + 3u) ||
+        quads[0].x0 + quads[0].x1 != 10.0f + 68.0f ||
+        fabsf(quads[0].x1 - quads[0].x0) != fabsf(quads[0].y1 - quads[0].y0))
+      fail("a whole key is not one square picture over its three characters");
+    else
+      ok("a whole key is one square picture over its three characters");
   }
 
   {

@@ -1,5 +1,6 @@
 #include "keycap_run.h"
 
+#include "button_look.h"
 #include "pad_glyph_codes.h"
 #include "prompt_glyph_atlas.h"
 #include "prompt_glyph_quads.h"
@@ -50,6 +51,15 @@ static struct x2::native::PromptQuad art_quad(const struct x2_keycap_art *art,
   return q;
 }
 
+uint32_t inked(uint32_t color, uint32_t ink) {
+  uint32_t out = color & 0xff000000u;
+  for (unsigned shift = 0; shift < 24u; shift += 8u) {
+    out |= (((color >> shift) & 0xffu) * ((ink >> shift) & 0xffu) / 255u)
+           << shift;
+  }
+  return out;
+}
+
 void keycap_quads(const float left[4], const float right[4],
                   const struct x2_keycap_art *label, uint32_t color,
                   struct x2::native::PromptQuad out[kKeycapQuads]) {
@@ -60,19 +70,34 @@ void keycap_quads(const float left[4], const float right[4],
   const float fit = fmaxf(span - 2.0f * LABEL_MARGIN_DESIGN * unit, 0.0f);
   const float text = fminf(label->design_w * unit, fit);
   const float centre = 0.5f * (x0 + x1);
-  float edge = x2_keycap_frame[X2_KEYCAP_FRAME_LEFT].design_w * unit;
+  const auto frame = keycap_frame();
+  float edge = frame[X2_KEYCAP_FRAME_LEFT].design_w * unit;
 
   if (2.0f * edge > span) {
     edge = 0.5f * span;
   }
-  out[0] = art_quad(&x2_keycap_frame[X2_KEYCAP_FRAME_LEFT], x0, x0 + dir * edge,
-                    y0, y1, color);
-  out[1] = art_quad(&x2_keycap_frame[X2_KEYCAP_FRAME_MIDDLE], x0 + dir * edge,
+  out[0] = art_quad(&frame[X2_KEYCAP_FRAME_LEFT], x0, x0 + dir * edge, y0, y1,
+                    color);
+  out[1] = art_quad(&frame[X2_KEYCAP_FRAME_MIDDLE], x0 + dir * edge,
                     x1 - dir * edge, y0, y1, color);
-  out[2] = art_quad(&x2_keycap_frame[X2_KEYCAP_FRAME_RIGHT], x1 - dir * edge,
-                    x1, y0, y1, color);
-  out[3] = art_quad(label, centre - dir * 0.5f * text,
-                    centre + dir * 0.5f * text, y0, y1, color);
+  out[2] = art_quad(&frame[X2_KEYCAP_FRAME_RIGHT], x1 - dir * edge, x1, y0, y1,
+                    color);
+  out[3] =
+      art_quad(label, centre - dir * 0.5f * text, centre + dir * 0.5f * text,
+               y0, y1, inked(color, keycap_ink()));
+}
+
+struct x2::native::PromptQuad key_picture_quad(const float first[4],
+                                               const float last[4], int picture,
+                                               uint32_t color) {
+  const x2_button_picture &art = key_picture_art(picture);
+  const x2_keycap_art square = {art.u0, art.v0, art.u1,
+                                art.v1, 0.0f,   X2_KEYCAP_SHEET_ATLAS};
+  const float centre = 0.5f * (first[0] + last[2]);
+  const float half =
+      0.5f * fabsf(first[3] - first[1]) * (last[2] >= first[0] ? 1.0f : -1.0f);
+  return art_quad(&square, centre - half, centre + half, first[1], first[3],
+                  color);
 }
 
 } // namespace x2::native

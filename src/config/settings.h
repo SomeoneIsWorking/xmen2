@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "boot_mode.h"
+#include "button_art.h"
 #include "hud_settings.h"
 
 namespace x2::config {
@@ -84,6 +85,8 @@ struct Settings {
      textures, by colouring every sample. Nothing without anti-aliasing. */
   uint8_t smooth_textures;
   uint8_t brightness;
+  /* input.button_art */
+  ButtonArt button_art;
   /* Multiplier on every glyph the engine loads. 0 means AUTO: hold the
      share of the screen the text has at 800x600. See ui_text_scale.cpp. */
   float text_scale;

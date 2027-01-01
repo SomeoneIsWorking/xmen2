@@ -189,6 +189,7 @@ int main(int argc, char **argv) {
   saved.anti_aliasing = 8;
   saved.smooth_textures = 1;
   saved.brightness = 130;
+  saved.button_art = x2::config::ButtonArt::Outlined;
   saved.touch_controls = x2::config::kTouchControlsAlways;
   saved.boot_mode = x2::config::BootMode::Continue;
   saved.keyboard_player[0] = x2::config::kSettingsUnassigned;

@@ -78,11 +78,12 @@ void dinput_pad_report(void) {
       n, opens, closes);
   for (i = 0; i < DINPUT_PAD_MAX; i++) {
     const char *name = NULL;
-    int buttons = 0, xbox_glyphs = 0;
-    if (!dinput_pad_describe(i, &name, &buttons, &xbox_glyphs))
+    int buttons = 0;
+    auto make = x2::native::PadMake::Xbox;
+    if (!dinput_pad_describe(i, &name, &buttons, &make))
       continue;
     x2_log_info("         pad %d  \"%s\"  %d button(s), presented as an "
                 "Xbox 360 DirectInput pad; prompts: %s\n",
-                i, name, buttons, xbox_glyphs ? "Xbox glyphs" : "game text");
+                i, name, buttons, dinput_pad_make_name(make));
   }
 }

@@ -23,6 +23,7 @@
  */
 #include "prompt_glyph_draw.h"
 
+#include "button_look.h"
 #include "controller_picture.h"
 #include "keycap_labels.h"
 #include "keycap_run.h"
@@ -86,13 +87,15 @@ static unsigned long g_intercepted, g_emitted_seen, g_predicted, g_desync;
 static unsigned long g_unavailable_refused, g_color_refused, g_queue_refused;
 static unsigned long g_sink_refused;
 static unsigned long g_emitted_seen_before;
-/* The keycap run the cursor is inside: its left edge's rectangle and where
-   its name starts. */
+/* The keycap run the cursor is inside: its first character's rectangle and
+   where its name starts. `picture` is the whole key it draws, -1 for a
+   lettered one. */
 static struct {
   int open;
+  int picture;
   float left[4];
   unsigned name_at;
-} g_cap;
+} g_cap = {0, -1, {}, 0u};
 static unsigned long g_keys_drawn;
 /* The outline font of the armed string and its plane scale; null for none. */
 static const x2::native::OutlineFont *g_font;
@@ -258,10 +261,16 @@ static void intercept_glyph(CPU *C, uint16_t c) {
     collapse(C);
     return;
   }
-  q.u0 = cell->u0;
-  q.v0 = cell->v0;
-  q.u1 = cell->u1;
-  q.v1 = cell->v1;
+  const struct x2_button_picture *art = x2::native::button_picture(c);
+  if (!art) {
+    x2_log_error("PROMPT DRAW: codepoint 0x%02x has a cell and no picture.\n",
+                 c);
+    abort();
+  }
+  q.u0 = art->u0;
+  q.v0 = art->v0;
+  q.u1 = art->u1;
+  q.v1 = art->v1;
   q.codepoint = c;
   /* Keep the engine coordinates exactly as FUN_005ee400 receives them. The
      stock sink stores (x, 0, y), then the text batch's world/view/projection
@@ -283,9 +292,35 @@ static void intercept_glyph(CPU *C, uint16_t c) {
    already proved the run is well formed and its name has art. */
 static void intercept_keycap(CPU *C, uint16_t c) {
   close_outline_run();
+  if (c == X2_KEYCAP_GLYPH_PICTURE) {
+    uint16_t text[3];
+    for (unsigned i = 0; i < 3u; i++)
+      text[i] = RD16(g_cursor_string + (g_cursor_index - 1u + i) * 2u);
+    read_corners(C, g_cap.left);
+    g_cap.open = 1;
+    g_cap.picture = x2::native::key_picture_at(text, 3u, 0u);
+    g_cap.name_at = g_cursor_index;
+    collapse(C);
+    return;
+  }
+  if (g_cap.picture >= 0) {
+    if (g_cursor_index - g_cap.name_at == 2u) {
+      float last[4];
+      read_corners(C, last);
+      const struct x2::native::PromptQuad key = x2::native::key_picture_quad(
+          g_cap.left, last, g_cap.picture, g_cursor_color);
+      retain(&key, 1u);
+      g_cap.open = 0;
+      g_cap.picture = -1;
+      g_keys_drawn++;
+    }
+    collapse(C);
+    return;
+  }
   if (c == X2_KEYCAP_GLYPH_LEFT) {
     read_corners(C, g_cap.left);
     g_cap.open = 1;
+    g_cap.picture = -1;
     g_cap.name_at = g_cursor_index;
   } else if (c == X2_KEYCAP_GLYPH_RIGHT) {
     uint16_t name[x2::native::kKeycapNameMax];
@@ -318,7 +353,8 @@ void x2_override_005ee400(CPU *C) {
     uint16_t c = cursor_take();
     g_emitted_seen++;
     read_key(C);
-    if (c == X2_KEYCAP_GLYPH_LEFT || g_cap.open) {
+    if (c == X2_KEYCAP_GLYPH_LEFT || c == X2_KEYCAP_GLYPH_PICTURE ||
+        g_cap.open) {
       intercept_keycap(C, c);
     } else {
       intercept_glyph(C, c);
@@ -340,7 +376,7 @@ plan_string(uint32_t s, const x2::native::OutlineFont *font) {
   uint16_t wide[x2::native::kPromptWalkMax];
   /* The open key's edges: its name's letters are the key's, not outline text.
    */
-  unsigned i, n, key_start = UINT_MAX, key_end = UINT_MAX;
+  unsigned i, n, key_start = UINT_MAX, key_end = UINT_MAX, cap_end = UINT_MAX;
   for (n = 0; n < x2::native::kPromptWalkMax; n++) {
     wide[n] = RD16(s + (uint32_t)n * 2u);
     if (!wide[n])
@@ -367,10 +403,19 @@ plan_string(uint32_t s, const x2::native::OutlineFont *font) {
         continue;
       }
       key_start = i;
-      key_end = i + run - 1u;
+      key_end = cap_end = i + run - 1u;
       plan.native += x2::native::kKeycapQuads;
+    } else if (c == X2_KEYCAP_GLYPH_PICTURE) {
+      if (x2::native::key_picture_at(wide, n, i) < 0 ||
+          !x2::native::prompt_glyph_cell(c)) {
+        plan.unavailable = 1;
+        continue;
+      }
+      key_start = i;
+      key_end = i + 3u;
+      plan.native++;
     } else if (c == X2_KEYCAP_GLYPH_RIGHT) {
-      if (i != key_end)
+      if (i != cap_end)
         plan.unavailable = 1; /* an edge that closes no key */
     } else if (!x2::native::prompt_glyph_cell(c)) {
       plan.unavailable = 1;
@@ -491,6 +536,7 @@ void x2_override_005ee780(CPU *C) {
     g_cursor_string = 0;
     g_font = NULL;
     g_cap.open = 0;
+    g_cap.picture = -1;
     if (g_emitted_seen - g_emitted_seen_before != plan.emitted) {
       g_desync++;
       x2_log_error("PROMPT DRAW: quad/wchar DESYNC -- predicted %u "

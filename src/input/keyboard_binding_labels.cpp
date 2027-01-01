@@ -45,6 +45,19 @@ std::string keyboard_binding_label(const x2::config::KeyboardProfile &profile,
   return device_code_label(kind, code);
 }
 
+uint32_t keyboard_binding_key(const x2::config::KeyboardProfile &profile,
+                              unsigned row) {
+  uint32_t kind = 0;
+  uint32_t code = 0;
+  if (profile.keyboard_set[row] != 0u) {
+    return profile.keyboard[row];
+  }
+  return player_input_game_keyboard_binding(row, &kind, &code) != 0 &&
+                 kind == kKeyboardKind
+             ? code
+             : 0u;
+}
+
 bool keyboard_bindings_game_known() {
   uint32_t kind = 0;
   uint32_t code = 0;

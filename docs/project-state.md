@@ -592,6 +592,10 @@ selection. The native pixels themselves are covered by S004. Each trigger is a
 button of its own, so a light pull registers and both can be held, a deliberate
 delta from retail ([issue 219](issues/0219-controller-buttons-could-not-be-rebound.md)).
 
+The pictures are the marks of the controller in use, Xbox, PlayStation, Nintendo or Steam Deck, in Kenney's set or the Outlined
+one (`input.button_art`, [plan 306](plans/0306-button-pictures-drawn-by-people.md)). Of two players on one screen with
+controllers of two makes, both see the marks of the one named last.
+
 LB uses the energy pack and LT calls the allies, a second delta the user chose ([plan 222](plans/0222-dpad-chords-for-potions-and-call-allies.md)).
 
 Gap: the entire preset and source policy also retain S006's physical-hardware gap.

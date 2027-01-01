@@ -16,6 +16,8 @@
 #ifndef DINPUT_PAD_H
 #define DINPUT_PAD_H
 
+#include "pad_make.h"
+
 #include <stdint.h>
 
 #define DINPUT_PAD_MAX 8
@@ -122,12 +124,14 @@ int dinput_pad_button_count(int pad);
    combined Z axis so a native Alchemy controller keeps the richer state. */
 float dinput_pad_trigger_pressure(int pad, int trigger);
 
-/* Prompt-family selection follows the connected device, not the DirectInput
-   layout we present to the 2005 game. SDL classifies Xbox 360/One mappings;
-   every other family keeps the game's text names. The type predicate is
-   exposed so the negative class is testable without owning two controllers. */
-int dinput_pad_type_uses_xbox_glyphs(int sdl_gamepad_type);
-int dinput_pad_uses_xbox_glyphs(int pad);
+/* The make whose marks a pad's prompts have: the connected device's, not that
+   of the DirectInput layout we present to the 2005 game. A pad SDL names no
+   make for has the Xbox marks. By type too, so each is testable without owning
+   the controller. */
+x2::native::PadMake dinput_pad_type_make(int sdl_gamepad_type,
+                                         uint16_t vendor, uint16_t product);
+x2::native::PadMake dinput_pad_make(int pad);
+const char *dinput_pad_make_name(x2::native::PadMake make);
 /* The d-pad as a DirectInput POV: hundredths of a degree clockwise from north,
    or 0xFFFFFFFF for centred, which is what DIJOYSTATE2's rgdwPOV holds. */
 uint32_t dinput_pad_pov(int pad);
@@ -183,6 +187,6 @@ struct X2PadPollCounts;
 void dinput_pad_poll_counts(struct X2PadPollCounts *out);
 void dinput_pad_device_counts(unsigned long *opens, unsigned long *closes);
 int dinput_pad_describe(int slot, const char **name, int *buttons,
-                        int *xbox_glyphs);
+                        x2::native::PadMake *make);
 
 #endif /* DINPUT_PAD_H */

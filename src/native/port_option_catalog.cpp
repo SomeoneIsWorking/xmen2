@@ -200,6 +200,9 @@ private:
     port(on, "touch_controls", "Touch Controls",
          "Automatic shows them when a finger is playing");
     rows_.back().group = "Every Player";
+    port(on, "button_art", "Button Art",
+         "Kenney: pictures by Kenney, kenney.nl. Outlined: dark, with a rim");
+    rows_.back().group = "Every Player";
 
     on = PortPage::Devices;
     for (unsigned i = 1; i <= kDeviceRows; ++i) {

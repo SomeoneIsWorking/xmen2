@@ -5,6 +5,8 @@
 #include "../input/pad_binding_rows.hpp"
 #include "../input/player_seats.hpp"
 #include "binding_rows.h"
+#include "button_look.h"
+#include "dinput_pad.h"
 #include "display_geometry.h"
 #include "game_update.hpp"
 #include "gpu_brightness.h"
@@ -32,6 +34,7 @@
 namespace x2::native {
 namespace {
 
+using x2::config::ButtonArt;
 using x2::config::Settings;
 
 /* A cyclic choice of `count` values stepped by `direction`. */
@@ -56,10 +59,10 @@ std::string percent(unsigned value) { return std::to_string(value) + "%"; }
 
 /* The player the seat's pages show; not saved. */
 std::atomic<unsigned> g_seat{0u};
+std::atomic<unsigned> g_first_mod{0u};
 
 using x2::input::Kind;
 using x2::input::player_seats;
-std::atomic<unsigned> g_first_mod{0u};
 using x2::input::SeatDevice;
 
 std::string device_label(const SeatDevice &device) {
@@ -271,6 +274,15 @@ bool apply(const PortOptionRow &row, int direction, SDL_Window *window,
     return anti_aliasing(settings, key == "smooth_textures", direction, why,
                          whyn);
   }
+  if (key == "button_art") {
+    return stored(
+        settings,
+        [](Settings &s) {
+          s.button_art = s.button_art == ButtonArt::Kenney ? ButtonArt::Outlined
+                                                           : ButtonArt::Kenney;
+        },
+        why, whyn);
+  }
   if (key == "shadows" || key == "shadow_quality") {
     return shadows(settings, key == "shadow_quality", direction, why, whyn);
   }
@@ -399,6 +411,11 @@ std::uint32_t port_option_pad_code(const PortOptionRow &row) {
                      static_cast<unsigned>(n));
 }
 
+PadMake port_option_make() {
+  const auto pad = player_seats().device(g_seat, Kind::gamepad);
+  return pad && pad->pad >= 0 ? dinput_pad_make(pad->pad) : button_look_make();
+}
+
 std::uint8_t port_option_glyph(const PortOptionRow &row) {
   const int n = port_row_number(row.key, kPadBindingRowKey);
   if (n < 0 || !prompt_glyphs_enabled() ||
@@ -414,7 +431,22 @@ std::string port_option_drawn_value(const PortOptionRow &row) {
   const int n = port_row_number(row.key, kKeyBindingRowKey);
   if (n >= 0 && prompt_glyphs_enabled() &&
       !waits_for(x2::input::CaptureDevice::Keyboard, n)) {
-    const std::string label = "[" + cap_name(value) + "]";
+    std::string name = cap_name(value);
+    const auto profile = seat_keyboard(g_seat);
+    const int picture =
+        profile
+            ? key_picture(
+                  value.c_str(),
+                  x2::input::keyboard_binding_key(
+                      x2::config::settings_store()->keyboard_profile[*profile],
+                      static_cast<unsigned>(n)))
+            : -1;
+    if (picture >= 0) {
+      char text[kKeyPictureText];
+      key_picture_text(picture, text);
+      name = text;
+    }
+    const std::string label = "[" + name + "]";
     std::uint8_t cap[64];
     if (prompt_label_rewrite(
             reinterpret_cast<const std::uint8_t *>(label.c_str()), cap,
@@ -519,6 +551,9 @@ std::string port_option_value(const PortOptionRow &row) {
     const unsigned samples =
         x2::gpu::gpu_multisample_supported(s.anti_aliasing);
     return samples != 0 ? std::to_string(samples) + "x" : "Off";
+  }
+  if (key == "button_art") {
+    return s.button_art == ButtonArt::Kenney ? "Kenney" : "Outlined";
   }
   if (key == "smooth_textures") {
     return s.smooth_textures ? "On" : "Off";

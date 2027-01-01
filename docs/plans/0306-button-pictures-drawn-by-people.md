@@ -1,7 +1,7 @@
 ---
 id: 306
 title: Button pictures drawn by people
-status: planned
+status: in-progress
 created: 2026-12-31
 ---
 
@@ -17,6 +17,26 @@ for it.
   `keyboard`). It acts at once, in the menus, the prompts of the game and the Buttons page.
 - The user's own copies are set to Outlined.
 - Kenney is credited in the setting, the README and the licences in the packages.
+
+## Built
+
+- Both looks for Xbox, PlayStation, Nintendo and Steam Deck, chosen by the controller in use (plan 215's choice by family). Every
+  look lies in one sheet, `prompt_atlas.png`, built from `assets/buttons/glyphs.json` by `tools/render_prompt_glyphs.py`.
+- "Button Art" in Options > Controls, `input.button_art`, for all players, acting at the next frame.
+- Whole keys from `kenney-keyboard` where the picture can be read at the size of a line of text: letters, digits, signs, F1 to
+  F12, arrows, Esc, Tab and End. Kenney writes the longer words (Enter, Space, Backspace) small into a square; those and every
+  other key have their name on the pack's wide cap.
+- Kenney's licence is built into the program, and the setting names the author.
+- Kenney is credited in the README.
+- The controller on the Buttons page is the Xbox-shaped `gamepad-picture` for every make, since only that one has its buttons as
+  layers to light; another make's four face buttons are drawn over its own (`src/native/controller_picture.cpp`).
+
+Looked at by an agent in hidden runs on 2027-01-01, not yet by the user or a player: the pause menu, the team and hero pages, a
+question box, Options and the Buttons or Keys page, with an Xbox, a PlayStation 5 and 4, a Switch Pro and a Steam Deck
+controller's identity and with the keyboard. Outlined is set in the user's copy on the PC.
+
+Left: Outlined in the user's other copies (the Ally, phone and tablet), two controllers of different makes at once, and the
+prompts on a bright background.
 
 ## What it touches
 

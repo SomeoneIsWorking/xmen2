@@ -12,13 +12,15 @@ namespace x2::native {
 /* The glyph code of the button lit from now on, 0 for none. */
 void controller_picture_light(std::uint8_t glyph);
 
-inline constexpr unsigned kControllerPictureQuads = 2u;
+inline constexpr unsigned kControllerPictureQuads = 6u;
 
-/* How many quads the picture takes with its button lit or none. */
+/* How many quads the picture takes as it is now. */
 unsigned controller_picture_quad_count();
 
 /* The picture across the width of the glyph's square cell `corners`, in the
-   middle of its height, and the lit button over it. */
+   middle of its height, the lit button over it, and the four face buttons of
+   the make in hand (button_look.h) where they are not the Xbox ones the
+   picture has. */
 unsigned controller_picture_quads(const float corners[4], std::uint32_t color,
                                   PromptQuad out[kControllerPictureQuads]);
 

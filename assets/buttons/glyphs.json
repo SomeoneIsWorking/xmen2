@@ -1,5 +1,10 @@
 {
-  "set": "gamepad-xbox360",
+  "arts": {
+    "kenney": {"xbox": "kenney-xbox", "playstation": "kenney-playstation", "nintendo": "kenney-nintendo",
+               "steam_deck": "kenney-steamdeck"},
+    "outlined": {"xbox": "gamepad-xbox360", "playstation": "gamepad-playstation", "nintendo": "gamepad-nintendo",
+                 "steam_deck": "gamepad-steamdeck"}
+  },
   "keyboard_set": "keyboard",
   "keyboard_source": "cap_extra_wide",
   "first_codepoint": 128,
@@ -12,5 +17,19 @@
   ],
   "art": {"back": "view", "start": "menu"},
   "picture": {"set": "gamepad-picture", "name": "gamepad"},
-  "keycap_parts": ["left", "right"]
+  "keycap_parts": ["left", "right", "picture"],
+  "key_pictures": {
+    "set": "kenney-keyboard",
+    "by_name": {
+      "'": "key_apostrophe", "*": "key_asterisk", "\\": "key_backslash", "[": "key_bracket_open",
+      "]": "key_bracket_close", ",": "key_comma", "=": "key_equals", "-": "key_minus", ".": "key_period",
+      "+": "key_plus", ";": "key_semicolon", "/": "key_slash"
+    },
+    "by_key": {
+      "key_esc": 1, "key_tab": 15,
+      "key_f1": 59, "key_f2": 60, "key_f3": 61, "key_f4": 62, "key_f5": 63, "key_f6": 64, "key_f7": 65,
+      "key_f8": 66, "key_f9": 67, "key_f10": 68, "key_f11": 87, "key_f12": 88,
+      "arrow_up": 200, "arrow_left": 203, "arrow_right": 205, "key_end": 207, "arrow_down": 208
+    }
+  }
 }

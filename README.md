@@ -70,7 +70,9 @@ have the same one. Setup refuses another version of the game and shows its CRC32
   playing and leave when a controller or keyboard is.
 - **Controllers that just work**: plug one in at any time, up to four players on one screen. Press Start
   on it during play to join or to go on as player 1, or choose who plays with what in Options > Controls >
-  Devices. Triggers act as two separate buttons, LT calls the allies, and Xbox controllers get their own button pictures.
+  Devices. Triggers act as two separate buttons, LT calls the allies, and the button
+  pictures are those of the controller in use: Xbox, PlayStation, Nintendo or Steam Deck. Button Art in Options > Controls chooses
+  between two sets of them.
 - **Shadows** cast by the characters and the level.
 - **A brightness slider** in Options > Video.
 - **Anti-aliasing**, 2x to 8x, for models and for leaves and fences, and Smooth Textures for the lines painted in
@@ -140,6 +142,8 @@ Contributors whose changes are in this port:
 - [TheRyanMonty](https://github.com/TheRyanMonty) — binary file opens on Windows
   (#10); native Win32 condition variables and a wider frame-limiter spin margin
   on Windows (#11).
+
+Button pictures: [Kenney](https://kenney.nl)'s Input Prompts (CC0). The Outlined set is this project's own.
 
 Built with AI assistance (Claude and other LLMs).
 

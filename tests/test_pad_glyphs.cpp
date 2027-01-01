@@ -1,3 +1,5 @@
+#include "button_look.h"
+#include "dinput_pad.h"
 #include "environment.h"
 #include "guest_memory.h"
 #include "pad_glyph_codes.h"
@@ -15,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 
 #define SIZE 0x00700000u
 #define BUFFER_RVA 0x0066aec8u
@@ -49,7 +52,10 @@ int dinput8_controller_host_pad_for_slot(int controller_slot) {
              : -1;
 }
 } // namespace x2::native
-int dinput_pad_uses_xbox_glyphs(int pad) { return pad == 1; }
+x2::native::PadMake dinput_pad_make(int pad) {
+  return pad == 1 ? x2::native::PadMake::Xbox
+                  : x2::native::PadMake::PlayStation;
+}
 namespace x2::input {
 int player_input_pad_is_active_source(int pad) { return pad == active_pad; }
 } // namespace x2::input
@@ -57,8 +63,15 @@ static uint32_t menu_up;
 uint32_t x2::retail::FrontEnd::active_menu_object(const CPU &) {
   return menu_up;
 }
+/* What the original answers for a key, when the test has named one. */
+static uint32_t g_key_name;
 static void guest_body_006281f0(CPU *c) {
   real_calls++;
+  if (g_key_name) {
+    c->reg[kX86pEax] = g_key_name;
+    c->reg[kX86pEsp] += 12u;
+    return;
+  }
   c->reg[kX86pEax] = 0x12345678u;
   c->reg[kX86pEsp] += 12u;
 }
@@ -128,6 +141,25 @@ static const char *label_after(const char *name) {
   c.reg[kX86pEsp] = stack;
   x2::native::override_00619e30(&c);
   return guest_memory_as<const char>(c.reg[kX86pEax]);
+}
+
+/* The prompt of key `code`, which the keyboard's layout names `name`. */
+static const char *key_label(const char *name, uint32_t code) {
+  static char named[64];
+  CPU c = {0};
+  const uint32_t stack = mapped_base + 0x1000u;
+  g_key_name = mapped_base + 0x4200u;
+  for (uint32_t i = 0; i <= strlen(name); i++)
+    WR8(g_key_name + i, (uint8_t)name[i]);
+  WR32(stack, 0xfeedfaceu);
+  WR32(stack + 4u, 1u);
+  WR32(stack + 8u, code);
+  c.reg[kX86pEsp] = stack;
+  x2_override_006281f0(&c);
+  g_key_name = 0;
+  snprintf(named, sizeof named, "%s",
+           guest_memory_as<const char>(c.reg[kX86pEax]));
+  return label_after(named);
 }
 
 /* Write a binding straight into the guest table, using the ABI
@@ -227,8 +259,8 @@ int main(int argc, char **argv) {
        check_call(3, 10, X2_PAD_GLYPH_RS_UP, 0) &&
        check_call(3, 0x1d, X2_PAD_GLYPH_LS, 0) &&
        check_call(3, 0x1e, X2_PAD_GLYPH_RS, 0) &&
-       check_call(4, 0x15, 0, 1) && /* generic host pad */
-       check_call(5, 0x15, 0, 1);   /* unresolved guest slot */
+       check_call(4, 0x15, 0x80, 0) && /* another make's */
+       check_call(5, 0x15, 0, 1);      /* unresolved guest slot */
   if (!ok) {
     fprintf(stderr, "pad glyph shipping-wrapper checks FAILED\n");
     return 1;
@@ -341,10 +373,15 @@ int main(int argc, char **argv) {
        which physical family and active source each guest kind names. */
     host_pad_for_slot[0] = 0;
     host_pad_for_slot[1] = 1;
-    if (!check_call(3, 0x15, 0, 1) ||
-        !check_call(4, 0x15, X2_PAD_GLYPH_FACE_A, 0)) {
-      fprintf(stderr, "pad glyph label: live slot reorder did not "
-                      "retarget glyph family\n");
+    const x2_button_picture *look[2];
+    for (int slot = 0; slot < 2; slot++) {
+      if (!check_call(3u + slot, 0x15, X2_PAD_GLYPH_FACE_A, 0))
+        return 1;
+      look[slot] = x2::native::button_picture(X2_PAD_GLYPH_FACE_A);
+    }
+    if (look[0] == look[1]) {
+      fprintf(stderr, "pad glyph label: a PlayStation controller's prompt has "
+                      "the Xbox marks\n");
       return 1;
     }
   }
@@ -403,6 +440,28 @@ int main(int argc, char **argv) {
                       "composed into a key\n");
       return 1;
     }
+    /* Kenney's whole keys: a key that types goes by the layout's name for it,
+       any other by its code; the rest stay lettered, as every key is with the
+       outlined pictures. */
+    char esc[16], z[16], y[16];
+    snprintf(esc, sizeof esc, "%s", key_label("Escape", 1u));
+    snprintf(z, sizeof z, "%s", key_label("Z", 21u));
+    snprintf(y, sizeof y, "%s", key_label("Y", 21u));
+    const std::string left(1, (char)X2_KEYCAP_GLYPH_LEFT);
+    const std::string right(1, (char)X2_KEYCAP_GLYPH_RIGHT);
+    const std::string shift = left + "LShift" + right;
+    if ((uint8_t)esc[0] != X2_KEYCAP_GLYPH_PICTURE ||
+        (uint8_t)z[0] != X2_KEYCAP_GLYPH_PICTURE || strcmp(z, y) == 0 ||
+        strlen(esc) != 3u || key_label("LShift", 42u) != shift) {
+      fprintf(stderr, "prompt keycap: a whole key is not the key named\n");
+      return 1;
+    }
+    x2::native::button_look_set_art(x2::config::ButtonArt::Outlined);
+    if (key_label("Z", 21u) != left + "Z" + right) {
+      fprintf(stderr, "prompt keycap: an outlined key is one of Kenney's\n");
+      return 1;
+    }
+    x2::native::button_look_set_art(x2::config::ButtonArt::Kenney);
     if (strcmp(label_after("???"), "[???]") != 0) {
       fprintf(stderr,
               "pad glyph brackets: the unmapped label changed "

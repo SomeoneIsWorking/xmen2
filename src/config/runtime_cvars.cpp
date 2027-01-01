@@ -317,6 +317,7 @@ lucent::cvar::Var<long> g_quantum{"quantum", 20000};
 lucent::cvar::Var<long> g_physical_memory_mb{"phys_mb", 512};
 lucent::cvar::Var<std::string> g_movie_spin{"spin", ""};
 lucent::cvar::Var<std::string> g_virtual_pad{"virtual_pad", ""};
+lucent::cvar::Var<std::string> g_virtual_pad_device{"virtual_pad_device", ""};
 lucent::cvar::Var<std::string> g_virtual_pad_id{"virtual_pad_id", ""};
 
 /*
@@ -454,6 +455,7 @@ void runtime_config_init(int argc, char **argv) {
   lucent::cvar::register_var(g_physical_memory_mb);
   lucent::cvar::register_var(g_movie_spin);
   lucent::cvar::register_var(g_virtual_pad);
+  lucent::cvar::register_var(g_virtual_pad_device);
   lucent::cvar::register_var(g_virtual_pad_id);
   lucent::cvar::register_var(g_guest_watch);
   lucent::cvar::register_var(g_write_watch);

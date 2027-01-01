@@ -121,6 +121,7 @@ void settings_defaults(Settings *settings) {
   settings->shadow_resolution = 2048;
   settings->anti_aliasing = 0;
   settings->smooth_textures = 0;
+  settings->button_art = ButtonArt::Kenney;
   settings->brightness = kBrightnessDefault;
   settings->text_scale = 0.0f; /* auto */
   settings->boot_mode = BootMode::Normal;
@@ -291,6 +292,13 @@ int parse_line(ParseState *state, char *line) {
     settings->smooth_textures = (uint8_t)on;
     return 1;
   }
+  if (strcmp(key, "input.button_art") == 0) {
+    unsigned art;
+    if (!number(value, 0, kButtonArts - 1u, &art))
+      return 0;
+    settings->button_art = (ButtonArt)art;
+    return 1;
+  }
   if (strcmp(key, "video.brightness") == 0) {
     unsigned percent;
     if (!number(value, kBrightnessMin, kBrightnessMax, &percent))
@@ -408,6 +416,7 @@ int settings_valid(const Settings *settings) {
       settings->touch_controls > kTouchControlsAlways ||
       settings->lan_games > 1 || settings->mods_shared > 1 ||
       settings->update_check > 1 ||
+      (unsigned)settings->button_art >= kButtonArts ||
       (unsigned)settings->extraction_revive > (unsigned)ExtractionRevive::Paid)
     return 0;
   if (settings->dynamic_shadows > 1 || (settings->shadow_resolution != 512 &&
@@ -603,6 +612,7 @@ int settings_save(const Settings *settings, const char *path, char *why,
           settings->mods_shared);
   fprintf(file, "update.check=%u\n", settings->update_check);
   fprintf(file, "input.touch_controls=%u\n", settings->touch_controls);
+  fprintf(file, "input.button_art=%u\n", (unsigned)settings->button_art);
   fprintf(file, "input.assignment_version=2\n");
   for (profile = 0; profile < kSettingsKeyboardProfiles; profile++) {
     int owner = settings->keyboard_player[profile];

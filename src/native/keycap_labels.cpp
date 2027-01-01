@@ -92,7 +92,8 @@ static long measure(const uint16_t *name, unsigned length) {
   return pen;
 }
 
-/* Composite one rendered glyph's coverage into the sheet in the set's ink. */
+/* Composite one rendered glyph's coverage into the sheet, in white: the cap it
+   is drawn on gives the ink (keycap_run.cpp). */
 static void blit(const FT_Bitmap *bitmap, long x, long y) {
   unsigned row, col;
   for (row = 0; row < bitmap->rows; row++) {
@@ -105,9 +106,7 @@ static void blit(const FT_Bitmap *bitmap, long x, long y) {
         continue;
       }
       out = &g_sheet[((size_t)py * kKeycapLabelSheetW + (size_t)px) * 4u];
-      out[0] = (uint8_t)(X2_KEYCAP_INK >> 16);
-      out[1] = (uint8_t)(X2_KEYCAP_INK >> 8);
-      out[2] = (uint8_t)X2_KEYCAP_INK;
+      out[0] = out[1] = out[2] = 0xffu;
       if (coverage > out[3]) {
         out[3] = coverage;
       }

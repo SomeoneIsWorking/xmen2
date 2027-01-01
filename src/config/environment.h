@@ -67,6 +67,7 @@ enum class ConfigOverride {
   Unpaced,
   Verbose,
   VirtualPad,
+  VirtualPadDevice,
   VirtualPadId,
   VulkanDriverFiles,
   VulkanIcdFilenames,

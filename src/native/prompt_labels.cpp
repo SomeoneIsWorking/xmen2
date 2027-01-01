@@ -1,7 +1,8 @@
 /* Presentation for the action labels produced by XMen2.exe FUN_00619e30.
  *
  * The retail function returns "[NAME]". A pad name is already a complete
- * picture and loses the brackets. A keyboard name becomes a keycap run
+ * picture and loses the brackets, as does a key that is one (button_look.h).
+ * Any other keyboard name becomes a keycap run
  * (keycap_run.h): layout-only edges around the retail name, over which the
  * drawer paints the whole key from shared art. A rebind changes the prompt
  * immediately, and the keyboard costs two codepoints. A name that cannot be
@@ -15,6 +16,7 @@
 #include "retail_front_end.hpp"
 #include "x2_log.h"
 
+#include "button_look.h"
 #include "guest_heap.h"
 #include "keycap_labels.h"
 #include "keycap_run.h"
@@ -102,6 +104,14 @@ PromptLabelStyle prompt_label_rewrite(const uint8_t *input, uint8_t *output,
     output[0] = input[1];
     output[1] = 0;
     return PromptLabelStyle::PadGlyph;
+  }
+  if (length == kKeyPictureText + 1u && input[0] == '[' &&
+      input[1] == X2_KEYCAP_GLYPH_PICTURE && input[length - 1u] == ']') {
+    if (capacity < kKeyPictureText || !prompt_glyph_available(input[1]))
+      return PromptLabelStyle::Unchanged;
+    memcpy(output, input + 1u, length - 2u);
+    output[length - 2u] = 0;
+    return PromptLabelStyle::Keycap;
   }
   if (length < 3u || input[0] != '[' || input[length - 1u] != ']')
     return PromptLabelStyle::Unchanged;

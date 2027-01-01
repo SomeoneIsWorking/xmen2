@@ -1,6 +1,6 @@
 #include "../config/environment.h"
 #include "x2_log.h"
-/* Xbox prompt delivery at the game's own physical-input naming boundary.
+/* Prompt pictures at the game's own physical-input naming boundary.
  *
  * XMen2.exe FUN_00619e30 selects an action binding and asks FUN_006281f0 to
  * name its (device kind, physical code), then formats that name as "[%s]".
@@ -15,10 +15,10 @@
  *   codes 0x11..0x14  POV directions -- X+ X- Y+ Y-, i.e. right, left,
  *                       down, up, and each gets its OWN glyph
  *
- * This port replaces only those names for a live Xbox-family SDL device and
- * only when native prompt rendering is active. Every other case super-calls
- * the original guest path, keeping keyboard, PlayStation, generic-pad,
- * stick-click and unknown-code names faithful.
+ * This port replaces a pad's names while its own prompts are on, with the
+ * marks of that pad's make (button_look.h), and those of the keys that are
+ * whole pictures. Every other name stays the original's: the other keys are
+ * lettered with it (prompt_labels.cpp).
  *
  * WHICH BINDING THE LABEL DESCRIBES is the other half, and without it the
  * naming override above can be perfectly correct and never fire on screen.
@@ -26,8 +26,8 @@
  * the first with a non-zero device kind. Slot 2 of the set it reads is where
  * FUN_0061b030 puts its own hardcoded menu keys -- row 4 slot 2 is DIK Return
  * -- so the keyboard always wins and a dialog reads "[ENTER]" with a pad in
- * hand. So a second override sits on FUN_006294b0: while an Xbox-family pad is
- * the assigned pad is the player's active source, a row that HAS its binding
+ * hand. So a second override sits on FUN_006294b0: while the assigned pad is
+ * the player's active source, a row that HAS its binding
  * is named by it whatever slot it sits in; keyboard-active hotswap super-calls.
  *
  * That is a deliberate change of behaviour rather than a faithful one, and it
@@ -38,6 +38,7 @@
  */
 #include "pad_glyphs.h"
 
+#include "button_look.h"
 #include "dinput8_controller_slots.h"
 #include "dinput_pad.h"
 #include "guest_modules.h"
@@ -56,7 +57,7 @@
 #include "guest_body.h"
 #include "input_bindings.h"
 
-static unsigned long g_mapped, g_deferred;
+static unsigned long g_mapped, g_deferred, g_keys;
 static unsigned long g_rows_asked, g_rows_padded, g_rows_no_pad;
 
 /*
@@ -153,6 +154,29 @@ static int host_pad_for_kind(uint32_t kind) {
   return x2::native::dinput8_controller_host_pad_for_slot((int)kind - 3);
 }
 
+#define KEYBOARD_KIND 1u
+
+/* The original has just named key `code`: a key that is a whole picture is
+   named by that instead. */
+static void name_key_picture(CPU *C, uint32_t code) {
+  char name[2] = {(char)RD8(C->reg[kX86pEax]), 0};
+  char text[x2::native::kKeyPictureText];
+  const uint32_t out = name_buffer();
+  if (!out || !name[0])
+    return;
+  /* Longer names all count the same: such a key goes by its code. */
+  const int picture = x2::native::key_picture(
+      RD8(C->reg[kX86pEax] + 1u) ? "longer" : name, code);
+  if (picture < 0 || !x2::native::prompt_glyphs_enabled() ||
+      !x2::native::prompt_glyph_available(X2_KEYCAP_GLYPH_PICTURE))
+    return;
+  x2::native::key_picture_text(picture, text);
+  for (unsigned i = 0; i < sizeof text; i++)
+    WR8(out + i, (uint8_t)text[i]);
+  C->reg[kX86pEax] = out;
+  g_keys++;
+}
+
 void x2_override_006281f0(CPU *C) {
   uint32_t kind = RD32(C->reg[kX86pEsp] + 4u);
   uint32_t code = RD32(C->reg[kX86pEsp] + 8u);
@@ -163,12 +187,14 @@ void x2_override_006281f0(CPU *C) {
   glyph = x2::native::pad_glyph_code(code);
   host_pad = host_pad_for_kind(kind);
   if (!x2::native::prompt_glyphs_enabled() || host_pad < 0 || !glyph ||
-      !x2::native::prompt_glyph_available(glyph) ||
-      !dinput_pad_uses_xbox_glyphs(host_pad) || !(out = name_buffer())) {
+      !x2::native::prompt_glyph_available(glyph) || !(out = name_buffer())) {
     g_deferred++;
     x86_guest_body(C, "XMen2.exe", 0x006281f0u);
+    if (kind == KEYBOARD_KIND && C->reg[kX86pEax])
+      name_key_picture(C, code);
     return;
   }
+  x2::native::button_look_set_make(dinput_pad_make(host_pad));
 
   /* The original returns one of its own static buffers. Reusing that guest
      buffer preserves the pointer lifetime and keeps the pointer 32-bit; a
@@ -240,7 +266,7 @@ void x2_override_006294b0(CPU *C) {
   g_rows_padded++;
 }
 
-/* Register the Xbox-prompt name and label-selection boundaries. */
+/* Register the prompt name and label-selection boundaries. */
 __attribute__((constructor)) static void
 x2_pad_glyphs_register_overrides(void) {
   x86_register_override("XMen2.exe", 0x006281f0, x2_override_006281f0);
@@ -255,14 +281,14 @@ void pad_glyphs_report(void) {
   static int done;
   if (done++)
     return;
-  x2_log_info("  Xbox prompt names: %lu glyph(s), %lu original name(s); native "
-              "prompt rendering %s\n",
-              g_mapped, g_deferred,
+  x2_log_info("  Prompt names: %lu pad picture(s), %lu whole key(s) among %lu "
+              "original name(s); native prompt rendering %s\n",
+              g_mapped, g_keys, g_deferred,
               x2::native::prompt_glyphs_enabled() ? "enabled" : "disabled");
   /* With the denominator, because "0 glyphs" means one thing when the label
      was never built at all and another when it was built 900 times and every
      row named the keyboard. */
-  x2_log_info("  Xbox prompt rows: %lu label read(s) -- %lu answered with the "
+  x2_log_info("  Prompt rows: %lu label read(s) -- %lu answered with the "
               "row's pad binding, %lu had none and used the game's own slot "
               "order\n",
               g_rows_asked, g_rows_padded, g_rows_no_pad);

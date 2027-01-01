@@ -1,15 +1,9 @@
 #include "gpu_controller_picture.h"
 
-#include "../native/x2_log.h"
-#include "../ui/ui_resources.h"
+#include "gpu_png_sheet.h"
 #include "prompt_glyph_atlas.h"
 
-#ifdef X2_WITH_SDL
-#include <SDL3/SDL_surface.h>
-#endif
-
 #include <cstddef>
-#include <cstring>
 
 namespace x2::gpu {
 
@@ -41,45 +35,10 @@ std::vector<std::uint8_t> half_image(const std::vector<std::uint8_t> &rgba,
   return out;
 }
 
-#ifdef X2_WITH_SDL
-namespace {
-
-std::vector<std::uint8_t> read_sheet(const char *name) {
-  std::vector<std::uint8_t> out;
-  const x2::ui::UiResource sheet = x2::ui::ui_resource(name);
-  SDL_Surface *file =
-      SDL_LoadPNG_IO(SDL_IOFromConstMem(sheet.data, sheet.size), true);
-  SDL_Surface *image = file != nullptr
-                           ? SDL_ConvertSurface(file, SDL_PIXELFORMAT_RGBA32)
-                           : nullptr;
-  if (image == nullptr) {
-    x2_log_error("controller picture: %s: %s\n", name, SDL_GetError());
-  } else if (image->w != static_cast<int>(X2_PICTURE_SHEET_W) ||
-             image->h != static_cast<int>(X2_PICTURE_SHEET_H)) {
-    x2_log_error("controller picture: %s is %dx%d, not this build's %ux%u\n",
-                 name, image->w, image->h, X2_PICTURE_SHEET_W,
-                 X2_PICTURE_SHEET_H);
-  } else {
-    const std::size_t row = std::size_t{4u} * X2_PICTURE_SHEET_W;
-    out.resize(row * X2_PICTURE_SHEET_H);
-    for (std::size_t y = 0; y < X2_PICTURE_SHEET_H; ++y) {
-      std::memcpy(&out[y * row],
-                  static_cast<const std::uint8_t *>(image->pixels) +
-                      y * static_cast<std::size_t>(image->pitch),
-                  row);
-    }
-  }
-  SDL_DestroySurface(image);
-  SDL_DestroySurface(file);
-  return out;
-}
-
-} // namespace
-#endif
-
 GpuTexture gpu_controller_picture_create() {
 #ifdef X2_WITH_SDL
-  std::vector<std::uint8_t> level = read_sheet("controller_picture.png");
+  std::vector<std::uint8_t> level = gpu_png_sheet(
+      "controller_picture.png", X2_PICTURE_SHEET_W, X2_PICTURE_SHEET_H);
   if (level.empty()) {
     return 0;
   }

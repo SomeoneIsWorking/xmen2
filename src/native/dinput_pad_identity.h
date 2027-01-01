@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pad_make.h"
+
 #include <cstdint>
 
 namespace x2::native {

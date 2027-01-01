@@ -97,6 +97,7 @@ const char *const k_override_names[] = {
     "X2_UNPACED",
     "X2_VERBOSE",
     "X2_VIRTUAL_PAD",
+    "X2_VIRTUAL_PAD_DEVICE",
     "X2_VIRTUAL_PAD_ID",
     "VK_DRIVER_FILES",
     "VK_ICD_FILENAMES",

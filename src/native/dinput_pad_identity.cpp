@@ -1,4 +1,5 @@
 #include "dinput_pad_identity.h"
+#include "dinput_pad.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -8,13 +9,44 @@
 #include <SDL3/SDL.h>
 #endif
 
-int dinput_pad_type_uses_xbox_glyphs(int type) {
+x2::native::PadMake dinput_pad_type_make(int type, uint16_t vendor,
+                                         uint16_t product) {
+  /* SDL has no type for the Steam Deck's own controls. */
+  if (vendor == 0x28de && product == 0x1205) {
+    return x2::native::PadMake::SteamDeck;
+  }
 #ifdef X2_WITH_SDL
-  return type == SDL_GAMEPAD_TYPE_XBOX360 || type == SDL_GAMEPAD_TYPE_XBOXONE;
+  switch (type) {
+  case SDL_GAMEPAD_TYPE_PS3:
+  case SDL_GAMEPAD_TYPE_PS4:
+  case SDL_GAMEPAD_TYPE_PS5:
+    return x2::native::PadMake::PlayStation;
+  case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+  case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+  case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+  case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+    return x2::native::PadMake::Nintendo;
+  default:
+    break;
+  }
 #else
   (void)type;
-  return 0;
 #endif
+  return x2::native::PadMake::Xbox;
+}
+
+const char *dinput_pad_make_name(x2::native::PadMake make) {
+  switch (make) {
+  case x2::native::PadMake::PlayStation:
+    return "PlayStation";
+  case x2::native::PadMake::Nintendo:
+    return "Nintendo";
+  case x2::native::PadMake::SteamDeck:
+    return "Steam Deck";
+  case x2::native::PadMake::Xbox:
+    break;
+  }
+  return "Xbox";
 }
 
 namespace x2::native {

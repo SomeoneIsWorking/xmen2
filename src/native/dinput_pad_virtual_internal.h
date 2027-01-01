@@ -12,6 +12,8 @@ extern SDL_JoystickID g_virt_id;
 extern SDL_Joystick *g_virt_js;
 extern int g_virt_detach_at;
 extern char g_virtual_persistent_id[64];
+extern unsigned short g_virtual_vendor;
+extern unsigned short g_virtual_product;
 extern unsigned long g_vbtn_clears;
 extern unsigned long g_vpad_presses;
 extern unsigned long g_vpad_axis_sets;

@@ -1214,14 +1214,24 @@ if(NOT X2_KEY_FONT_RESULT EQUAL 0 OR NOT EXISTS "${X2_KEY_FONT}")
         "${X2_KEY_FONT_ERROR}")
 endif()
 
+execute_process(
+    COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_SOURCE_DIR}/tools/pad_glyph_manifest.py" --print-licence
+    OUTPUT_VARIABLE X2_BUTTON_LICENCE
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY)
+
 set(X2_PROMPT_GLYPH_ATLAS_HEADER
     "${CMAKE_SOURCE_DIR}/src/gen/prompt_glyph_atlas.h")
+set(X2_PROMPT_ATLAS "${CMAKE_BINARY_DIR}/ui_resources/prompt_atlas.png")
 set(X2_CONTROLLER_PICTURE "${CMAKE_BINARY_DIR}/ui_resources/controller_picture.png")
 add_custom_command(
-    OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_CONTROLLER_PICTURE}"
+    OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_PROMPT_ATLAS}"
+           "${X2_CONTROLLER_PICTURE}"
     COMMAND ${Python3_EXECUTABLE}
             "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
-            "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_CONTROLLER_PICTURE}"
+            "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_PROMPT_ATLAS}"
+            "${X2_CONTROLLER_PICTURE}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
             "${CMAKE_SOURCE_DIR}/tools/pad_glyph_manifest.py"
             "${CMAKE_SOURCE_DIR}/tools/shared_dir.py"
@@ -1231,7 +1241,7 @@ add_custom_command(
     VERBATIM)
 add_custom_target(x2_prompt_glyph_atlas
                   DEPENDS "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
-                          "${X2_CONTROLLER_PICTURE}")
+                          "${X2_PROMPT_ATLAS}" "${X2_CONTROLLER_PICTURE}")
 
 # The gamepad inventory, against an SDL virtual pad. dinput_pad.cpp depends on
 # nothing in the guest runtime -- it is SDL on one side and plain values on the
@@ -1266,7 +1276,7 @@ add_executable(test_pad_glyphs tests/test_pad_glyphs.cpp
                src/native/prompt_glyphs.cpp
                src/native/prompt_labels.cpp src/native/input_binding_sets.cpp
                src/native/keycap_run.cpp src/native/keycap_labels.cpp
-               src/native/prompt_glyph_atlas.cpp
+               src/native/button_look.cpp src/native/prompt_glyph_atlas.cpp
                src/native/input_bindings.cpp
                src/native/guest_memory.cpp src/native/guest_memory_arena.cpp
                tests/native_stubs.cpp)
@@ -1290,7 +1300,7 @@ add_executable(test_prompt_glyph_draw tests/test_prompt_glyph_draw.cpp
                src/native/prompt_glyph_metrics.cpp
                src/native/text_put.cpp
                src/native/prompt_glyph_quads.cpp
-               src/native/keycap_run.cpp
+               src/native/button_look.cpp src/native/keycap_run.cpp
                src/native/keycap_labels.cpp
                src/native/outline_text.cpp src/native/outline_glyph_atlas.cpp
                src/native/outline_kerning.cpp
@@ -2120,6 +2130,9 @@ configure_file("${X2_KEY_FONT}"
                COPYONLY)
 configure_file("${CMAKE_SOURCE_DIR}/packaging/xmen2-port.svg"
                "${CMAKE_BINARY_DIR}/ui_resources/app_icon.svg" COPYONLY)
+configure_file("${X2_BUTTON_LICENCE}"
+               "${CMAKE_BINARY_DIR}/ui_resources/Kenney-Input-Prompts-LICENSE.txt"
+               COPYONLY)
 set(X2_UI_FILES
     "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf"
     "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Bold.ttf"
@@ -2127,6 +2140,9 @@ set(X2_UI_FILES
     "${CMAKE_BINARY_DIR}/ui_resources/NotoSans-Bold-keys.ttf"
     # The icon of the windows the port opens.
     "${CMAKE_BINARY_DIR}/ui_resources/app_icon.svg"
+    # The pictures of buttons and keys, and Kenney's licence for the pack.
+    "${X2_PROMPT_ATLAS}"
+    "${CMAKE_BINARY_DIR}/ui_resources/Kenney-Input-Prompts-LICENSE.txt"
     # The controller of Options' Buttons page.
     "${X2_CONTROLLER_PICTURE}"
     # The outline faces the game's text is drawn in, with their licences.
@@ -2362,6 +2378,7 @@ set(X2_NATIVE_SOURCES
     src/native/prompt_glyph_batch.cpp
     src/native/prompt_glyph_metrics.cpp
     src/native/prompt_glyph_quads.cpp
+    src/native/button_look.cpp
     src/native/keycap_run.cpp
     src/native/keycap_labels.cpp
     src/native/outline_text.cpp
@@ -2785,6 +2802,7 @@ set(X2_NATIVE_SOURCES
     src/gpu/gpu_present_selftest.cpp
     src/gpu/gpu_prompt_glyphs.cpp
     src/gpu/gpu_controller_picture.cpp
+    src/gpu/gpu_png_sheet.cpp
     src/gpu/gpu_outline_text.cpp
     src/gpu/gpu_viewport.cpp
     src/gpu/gpu_host_selftest.cpp
