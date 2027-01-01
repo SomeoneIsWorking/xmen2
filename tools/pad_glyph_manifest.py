@@ -99,12 +99,17 @@ def load() -> tuple[int, dict[str, dict[str, str]], list[str], dict[str, str],
     # The controller of Options' Buttons page (#218), and a layer of the same
     # name as each icon that shows the icon's button lit on it.
     if not isinstance(picture, dict):
-        raise ValueError("glyphs.json needs a picture with a set and a name")
-    drawn = set(port_assets.names(picture["set"]))
-    absent = [name for name in [picture["name"], *icons] if name not in drawn]
-    if absent:
-        raise ValueError(f"the shared set {picture['set']!r} has no layer(s) "
-                         f"{absent!r}")
+        raise ValueError("glyphs.json needs a picture with a name and sets")
+    if list(picture["sets"]) != MAKES:
+        raise ValueError(f"the picture needs a set for each of {MAKES!r}, in "
+                         "that order")
+    for set_name in picture["sets"].values():
+        drawn = set(port_assets.names(set_name))
+        absent = [name for name in [picture["name"], *icons]
+                  if name not in drawn]
+        if absent:
+            raise ValueError(f"the shared set {set_name!r} has no layer(s) "
+                             f"{absent!r}")
     keyboard_available = set(port_assets.names(keyboard_set))
     if keyboard_source not in keyboard_available:
         raise ValueError(f"the shared set {keyboard_set!r} has no glyph "
@@ -182,9 +187,9 @@ def key_picture_paths() -> list[Path]:
             for glyph, _, _ in KEY_PICTURES]
 
 
-def picture_paths() -> list[Path]:
-    """The picture, then the lit layer of each icon in codepoint order."""
-    return [port_assets.path(PICTURE["set"], name)
+def picture_paths(make: str) -> list[Path]:
+    """A make's picture, then the lit layer of each icon in codepoint order."""
+    return [port_assets.path(PICTURE["sets"][make], name)
             for name in [PICTURE["name"], *PAD_ICONS]]
 
 
@@ -227,10 +232,11 @@ def shared_source_paths() -> list[Path]:
           for art, make in looks()),
         port_assets.set_dir(KEY_PICTURE_SET) / "set.json",
         port_assets.set_dir(KEYBOARD_SET) / "set.json",
-        port_assets.set_dir(PICTURE["set"]) / "set.json",
+        *(port_assets.set_dir(name) / "set.json"
+          for name in PICTURE["sets"].values()),
         *(path for look in looks() for path in svg_paths(*look)),
         *key_picture_paths(),
-        *picture_paths(),
+        *(path for make in MAKES for path in picture_paths(make)),
         keycap_svg_path(),
         keyboard_tool_path(),
     ]
@@ -285,7 +291,8 @@ def main() -> int:
     parser.add_argument("--print-key-font", action="store_true",
                         help="print the shared key typeface's path")
     parser.add_argument("--print-licence", action="store_true",
-                        help="print the path of the button pack's licence")
+                        help="print the paths of the licences of the button pack "
+                             "and the controller drawings")
     args = parser.parse_args()
     if args.selftest:
         shared_source_paths()
@@ -302,6 +309,8 @@ def main() -> int:
         return 0
     if args.print_licence:
         print((port_assets.set_dir(KEY_PICTURE_SET) / "LICENSE.txt").resolve())
+        print((port_assets.set_dir(KEYBOARD_SET).parent.parent / "tools" /
+               "controllers" / "LICENSE").resolve())
         return 0
     if args.print_key_font:
         print(key_font_path().resolve())

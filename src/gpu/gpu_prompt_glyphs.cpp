@@ -43,7 +43,11 @@ static_assert(x2::native::kOutlineTextSheet > X2_PICTURE_SHEET);
 
 static GpuTexture g_atlas;
 static GpuTexture g_labels;
+/* The controller picture of one make, loaded at the frame after the one that
+   first asks for it: most runs never show it. */
 static GpuTexture g_picture;
+static int g_picture_make = -1;
+static int g_picture_wanted = -1;
 static std::array<PromptVertex, x2::native::kPromptQuadsMax * 6u> g_staged;
 /* Each quad's sheet, outline glyphs resolved to their page. */
 static std::array<x2::native::PromptQuad, x2::native::kPromptQuadsMax>
@@ -65,6 +69,7 @@ static void release_resources(void) {
   gpu_outline_text_shutdown();
   g_vertices = 0;
   g_picture = 0;
+  g_picture_make = -1;
   g_labels = 0;
   g_atlas = 0;
   g_labels_uploaded = 0;
@@ -86,7 +91,7 @@ static GpuTexture atlas_create(void) {
 }
 
 static int ensure_resources(void) {
-  if (g_atlas && g_labels && g_picture && g_vertices)
+  if (g_atlas && g_labels && g_vertices)
     return 1;
   if (!gpu_device_ready())
     return 0;
@@ -94,18 +99,26 @@ static int ensure_resources(void) {
   g_labels =
       gpu_texture_create(x2::native::kKeycapLabelSheetW,
                          x2::native::kKeycapLabelSheetH, GPU_FMT_RGBA8, 1);
-  g_picture = gpu_controller_picture_create();
   g_vertices = gpu_buffer_create(GPU_BUF_VERTEX,
                                  x2::native::kPromptQuadsMax * 6u *
                                      (uint32_t)sizeof(struct PromptVertex));
-  if (!g_atlas || !g_labels || !g_picture || !g_vertices) {
+  if (!g_atlas || !g_labels || !g_vertices) {
     release_resources();
-    x2_log_error("prompt GPU: atlas, label sheet, controller picture or "
-                 "vertex-buffer creation "
+    x2_log_error("prompt GPU: atlas, label sheet or vertex-buffer creation "
                  "failed; native prompt batches will be refused.\n");
     return 0;
   }
   return 1;
+}
+
+/* One that fails to load is logged and not tried again. */
+static void load_wanted_picture(void) {
+  if (g_picture_wanted == g_picture_make)
+    return;
+  if (g_picture)
+    gpu_texture_destroy(g_picture);
+  g_picture_make = g_picture_wanted;
+  g_picture = gpu_controller_picture_create((unsigned)g_picture_make);
 }
 
 /* Upload the key label sheet if a label was lettered since the last one. */
@@ -179,19 +192,20 @@ void gpu_prompt_glyphs_frame_begin(void) {
   x2::native::prompt_quads_reset();
   x2::native::button_look_set_art(x2::config::settings_store()->button_art);
   gpu_outline_text_frame_begin();
-  if (ensure_resources())
+  if (ensure_resources()) {
+    load_wanted_picture();
     g_frames_ready++;
+  }
 }
 
 int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
                              unsigned count, const float mvp[16]) {
   /* Outline text first, page by page, then prompt art, then key letters
      over their caps, then the controller picture. */
-  /* The controller picture lies under the buttons drawn on it. */
-  constexpr unsigned kPictureGroup = x2::native::kOutlinePagesMax;
-  constexpr unsigned kAtlasGroup = kPictureGroup + 1u;
+  constexpr unsigned kAtlasGroup = x2::native::kOutlinePagesMax;
   constexpr unsigned kLabelGroup = kAtlasGroup + 1u;
-  constexpr unsigned kGroups = kLabelGroup + 1u;
+  constexpr unsigned kPictureGroup = kLabelGroup + 1u;
+  constexpr unsigned kGroups = kPictureGroup + 1u;
   std::array<unsigned, kGroups> first{}, counts{};
   unsigned i, kept = 0, labels = 0;
 
@@ -208,6 +222,10 @@ int gpu_prompt_glyphs_render(const struct x2::native::PromptQuad *quads,
     if (quads[i].sheet == x2::native::kOutlineTextSheet) {
       if (!gpu_outline_text_place(quads[i], mvp, &g_resolved[kept], &group))
         continue;
+    } else if (quads[i].sheet == X2_PICTURE_SHEET &&
+               (!g_picture || quads[i].face != g_picture_make)) {
+      g_picture_wanted = quads[i].face;
+      continue;
     } else {
       g_resolved[kept] = quads[i];
       group = quads[i].sheet == X2_KEYCAP_SHEET_LABELS ? kLabelGroup

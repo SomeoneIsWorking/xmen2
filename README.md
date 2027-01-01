@@ -143,7 +143,9 @@ Contributors whose changes are in this port:
   (#10); native Win32 condition variables and a wider frame-limiter spin margin
   on Windows (#11).
 
-Button pictures: [Kenney](https://kenney.nl)'s Input Prompts (CC0). The Outlined set is this project's own.
+Button pictures: [Kenney](https://kenney.nl)'s Input Prompts (CC0). The Outlined set is this project's own. The PlayStation
+and Switch Pro controllers in Options are made from Joey Yakimowich-Payne's drawings in
+[switch-pico](https://github.com/jyapayne/switch-pico) (MIT).
 
 Built with AI assistance (Claude and other LLMs).
 

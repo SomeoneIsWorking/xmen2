@@ -20,7 +20,7 @@ struct PromptQuad {
   std::uint16_t codepoint;
   std::uint8_t sheet; /* X2_KEYCAP_SHEET_*, X2_PICTURE_SHEET or
                           kOutlineTextSheet */
-  std::uint8_t face;
+  std::uint8_t face;  /* or the make of the controller, on X2_PICTURE_SHEET */
 };
 
 /* Where the engine wrote the collapsed glyph a quad replaces: the text

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rasterise the shared prompt SVGs into a PORT-OWNED atlas header.
 
-    python3 tools/render_prompt_glyphs.py <out-header> <out-atlas-png> <out-picture-png>
+    python3 tools/render_prompt_glyphs.py <out-header> <out-atlas-png> <out-picture-folder>
     python3 tools/render_prompt_glyphs.py --selftest
 
 This is the build-time half of the renderer-side prompt feature: the game's
@@ -202,11 +202,26 @@ def aligned(value: int) -> int:
     return -(-value // PICTURE_TEXEL) * PICTURE_TEXEL
 
 
-def build_picture() -> tuple[Image.Image, list[dict]]:
-    """The picture's sheet and its pieces: the picture, then each icon's
+def build_pictures() -> dict[str, tuple[Image.Image, list[dict]]]:
+    """Each make's sheet and pieces, every sheet as high as the highest."""
+    built = {make: build_picture(make) for make in MAKES}
+    tallest = max(sheet.height for sheet, _ in built.values())
+    for make, (sheet, pieces) in built.items():
+        filled = Image.new("RGBA", (sheet.width, tallest))
+        filled.paste(sheet)
+        built[make] = (filled, pieces)
+    return built
+
+
+def picture_file(make: str) -> str:
+    return f"controller_picture_{make}.png"
+
+
+def build_picture(make: str) -> tuple[Image.Image, list[dict]]:
+    """A make's picture's sheet and its pieces: the picture, then each icon's
     lit layer cut to the pixels it covers. `at` is where a piece lies on the
     picture, as shares of it from its top left."""
-    paths = picture_paths()
+    paths = picture_paths(make)
     box = ElementTree.parse(paths[0]).getroot().get("viewBox", "").split()
     width = PICTURE_W
     height = round(width * float(box[3]) / float(box[2]))
@@ -415,14 +430,16 @@ def with_gaps(entries: list[dict]) -> list[dict]:
             for code in range(first, last + 1)]
 
 
-def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int, int]:
-    """Write the production header and both sheets; the atlas summary."""
+def emit_header(out: Path, atlas_png: Path, pictures_dir: Path) -> tuple[int, int, int]:
+    """Write the production header and every sheet; the atlas summary."""
     w, h, atlas, entries, extras = build()
     entries = with_gaps(entries)
-    sheet, picture = build_picture()
+    pictures = build_pictures()
+    sheet, picture = pictures[MAKES[0]]
     picture_w, picture_h = sheet.size
-    picture_png.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(picture_png, optimize=True)
+    pictures_dir.mkdir(parents=True, exist_ok=True)
+    for make, (sheet, _) in pictures.items():
+        sheet.save(pictures_dir / picture_file(make), optimize=True)
     Image.frombytes("RGBA", (w, h), atlas).save(atlas_png, optimize=True)
     keyboard = draw_keyboard()
 
@@ -493,9 +510,12 @@ def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int
         + ", ".join("0x%su" % (KENNEY_GROUND if art == KENNEY else keyboard.INK)
                     .lstrip("#") for art in ARTS) + " }",
         "",
-        "/* The controller picture's own sheet, the UI resource",
-        "   controller_picture.png, and the mip levels its layout allows. Piece 0 is the picture; piece 1 + n is the layer that shows",
-        "   the button of glyph n, in the codes' order, lit on it. */",
+        "/* Each make's controller picture has a sheet of its own, all of one",
+        "   size, and the mip levels their layout allows. Piece 0 is the",
+        "   picture; piece 1 + n is the layer that shows the button of glyph n,",
+        "   in the codes' order, lit on it. */",
+        "#define X2_PICTURE_SHEETS { "
+        + ", ".join(f'"{picture_file(make)}"' for make in MAKES) + " }",
         f"#define X2_PICTURE_SHEET_W {picture_w}u",
         f"#define X2_PICTURE_SHEET_H {picture_h}u",
         f"#define X2_PICTURE_SHEET_LEVELS {PICTURE_LEVELS}u",
@@ -562,9 +582,13 @@ def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int
                         e["name"]))
     lines.append("};")
     lines.append("extern const struct x2_picture_piece "
-                 "x2_picture_pieces[X2_PICTURE_PIECES] = {")
-    for e, code in zip(picture, [ICON_CODEPOINTS[-1], *ICON_CODEPOINTS],
-                       strict=False):
+                 "x2_picture_pieces[X2_BUTTON_MAKES][X2_PICTURE_PIECES] = {")
+    codes = [ICON_CODEPOINTS[-1], *ICON_CODEPOINTS]
+    for at, e in enumerate(piece for _, pieces in pictures.values()
+                           for piece in pieces):
+        code = codes[at % len(picture)]
+        if at % len(picture) == 0:
+            lines.append("  {")
         lines.append(
             "    { 0x%02x, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, %.6ff, "
             "%.6ff }, /* %s */"
@@ -572,6 +596,8 @@ def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int
                1.0 - (e["y"] + e["h"]) / picture_h,
                (e["x"] + e["w"]) / picture_w, 1.0 - e["y"] / picture_h,
                *e["at"], e["name"]))
+        if (at + 1) % len(picture) == 0:
+            lines.append("  },")
     lines.append("};")
     lines.extend([
         "#else",
@@ -583,7 +609,7 @@ def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int
         "extern const struct x2_keycap_art "
         "x2_keycap_frames[X2_BUTTON_ARTS][X2_KEYCAP_FRAME_COUNT];",
         "extern const struct x2_picture_piece "
-        "x2_picture_pieces[X2_PICTURE_PIECES];",
+        "x2_picture_pieces[X2_BUTTON_MAKES][X2_PICTURE_PIECES];",
         "#endif",
         "",
         "#endif /* X2_PROMPT_GLYPH_ATLAS_H */",
@@ -596,6 +622,18 @@ def emit_header(out: Path, atlas_png: Path, picture_png: Path) -> tuple[int, int
     return w, h, len(entries)
 
 
+def check_picture(make: str, sheet: Image.Image, pieces: list[dict]) -> None:
+    if any(edge % PICTURE_TEXEL for piece in pieces
+           for edge in (*sheet.size, piece["x"], piece["y"], piece["w"],
+                        piece["h"])):
+        raise SystemExit(f"pad glyph atlas selftest: a piece of {make}'s "
+                         "sheet shares a texel of the coarsest level")
+    for piece in pieces[1:]:
+        if piece["w"] * piece["h"] > pieces[0]["w"] * pieces[0]["h"] // 8:
+            raise SystemExit(f"pad glyph atlas selftest: {piece['name']} lights "
+                             "more of the picture than a button")
+
+
 def selftest(compiler: str | None) -> int:
     """Exercise rasterisation and the generated header's two-TU C contract."""
     frames = keycap_frames()
@@ -604,16 +642,8 @@ def selftest(compiler: str | None) -> int:
     w, h, atlas, entries, extras = build()
     if not any(atlas[i * 4 + 3] for i in range(len(atlas) // 4)):
         raise SystemExit("pad glyph atlas selftest: atlas has no ink")
-    sheet, pieces = build_picture()
-    if any(edge % PICTURE_TEXEL for piece in pieces
-           for edge in (*sheet.size, piece["x"], piece["y"], piece["w"],
-                        piece["h"])):
-        raise SystemExit("pad glyph atlas selftest: a piece of the picture's "
-                         "sheet shares a texel of the coarsest level")
-    for piece in pieces[1:]:
-        if piece["w"] * piece["h"] > pieces[0]["w"] * pieces[0]["h"] // 8:
-            raise SystemExit(f"pad glyph atlas selftest: {piece['name']} lights "
-                             "more of the picture than a button")
+    for make, (sheet, pieces) in build_pictures().items():
+        check_picture(make, sheet, pieces)
     by_name = {e["name"]: e for e in entries}
     for at, art in enumerate(ARTS):
         slices = extras["frames"][at * len(KEYCAP_FRAME):][:len(KEYCAP_FRAME)]
@@ -676,7 +706,7 @@ def selftest(compiler: str | None) -> int:
             )
         header = work / "prompt_glyph_atlas.h"
         generated_w, generated_h, generated_count = emit_header(
-            header, work / "prompt_atlas.png", work / "controller_picture.png")
+            header, work / "prompt_atlas.png", work)
         cells = with_gaps(entries)
         if (generated_w, generated_h, generated_count) != (w, h, len(cells)):
             raise SystemExit("pad glyph atlas selftest: emitted summary changed")

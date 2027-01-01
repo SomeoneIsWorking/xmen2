@@ -28,8 +28,9 @@ for it.
   other key have their name on the pack's wide cap.
 - Kenney's licence is built into the program, and the setting names the author.
 - Kenney is credited in the README.
-- The controller on the Buttons page is the Xbox-shaped `gamepad-picture` for every make, since only that one has its buttons as
-  layers to light; another make's four face buttons are drawn over its own (`src/native/controller_picture.cpp`).
+- The controller on the Buttons page is that of the make in use, whole, with the chosen button lit: `gamepad-picture` and its
+  `-playstation`, `-nintendo` and `-steamdeck` sisters in `port-assets`. Each has a sheet of its own, and only the one shown
+  is loaded (`src/gpu/gpu_prompt_glyphs.cpp`).
 
 Looked at by an agent in hidden runs on 2027-01-01, not yet by the user or a player: the pause menu, the team and hero pages, a
 question box, Options and the Buttons or Keys page, with an Xbox, a PlayStation 5 and 4, a Switch Pro and a Steam Deck
@@ -41,7 +42,7 @@ prompts on a bright background.
 ## Asked for by the user (2027-01-01, PC)
 
 The controller drawn on the Buttons page is to be that of the make in use as well: a PlayStation controller beside PlayStation
-buttons, not the Xbox-shaped one with other buttons on it. Release 0.5.48 waits for it.
+buttons, not the Xbox-shaped one with other buttons on it. Built; it goes out with release 0.5.48.
 
 ## What it touches
 

@@ -51,7 +51,9 @@ static struct x2::native::PromptQuad art_quad(const struct x2_keycap_art *art,
   return q;
 }
 
-uint32_t inked(uint32_t color, uint32_t ink) {
+/* The text's colour, a D3DCOLOR, in the letters' own: it fades with the text
+   and darkens with it. */
+static uint32_t inked(uint32_t color, uint32_t ink) {
   uint32_t out = color & 0xff000000u;
   for (unsigned shift = 0; shift < 24u; shift += 8u) {
     out |= (((color >> shift) & 0xffu) * ((ink >> shift) & 0xffu) / 255u)

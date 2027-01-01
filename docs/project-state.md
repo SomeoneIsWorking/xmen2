@@ -594,7 +594,8 @@ delta from retail ([issue 219](issues/0219-controller-buttons-could-not-be-rebou
 
 The pictures are the marks of the controller in use, Xbox, PlayStation, Nintendo or Steam Deck, in Kenney's set or the Outlined
 one (`input.button_art`, [plan 306](plans/0306-button-pictures-drawn-by-people.md)). Of two players on one screen with
-controllers of two makes, both see the marks of the one named last.
+controllers of two makes, both see the marks of the one named last. The Buttons page draws that make's
+whole controller and lights the chosen button on it.
 
 LB uses the energy pack and LT calls the allies, a second delta the user chose ([plan 222](plans/0222-dpad-chords-for-potions-and-call-allies.md)).
 

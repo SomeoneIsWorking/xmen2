@@ -45,8 +45,4 @@ void keycap_quads(const float left[4], const float right[4],
 PromptQuad key_picture_quad(const float first[4], const float last[4],
                             int picture, uint32_t color);
 
-/* The text's colour, a D3DCOLOR, in `ink`, an RGB: it fades with the text and
-   darkens with it. */
-uint32_t inked(uint32_t color, uint32_t ink);
-
 } // namespace x2::native

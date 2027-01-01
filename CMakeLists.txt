@@ -1217,21 +1217,28 @@ endif()
 execute_process(
     COMMAND ${Python3_EXECUTABLE}
             "${CMAKE_SOURCE_DIR}/tools/pad_glyph_manifest.py" --print-licence
-    OUTPUT_VARIABLE X2_BUTTON_LICENCE
+    OUTPUT_VARIABLE X2_BUTTON_LICENCES
     OUTPUT_STRIP_TRAILING_WHITESPACE
     COMMAND_ERROR_IS_FATAL ANY)
+string(REPLACE "\n" ";" X2_BUTTON_LICENCES "${X2_BUTTON_LICENCES}")
+list(GET X2_BUTTON_LICENCES 0 X2_BUTTON_LICENCE)
+list(GET X2_BUTTON_LICENCES 1 X2_CONTROLLER_LICENCE)
 
 set(X2_PROMPT_GLYPH_ATLAS_HEADER
     "${CMAKE_SOURCE_DIR}/src/gen/prompt_glyph_atlas.h")
 set(X2_PROMPT_ATLAS "${CMAKE_BINARY_DIR}/ui_resources/prompt_atlas.png")
-set(X2_CONTROLLER_PICTURE "${CMAKE_BINARY_DIR}/ui_resources/controller_picture.png")
+set(X2_CONTROLLER_PICTURES)
+foreach(make xbox playstation nintendo steam_deck)
+    list(APPEND X2_CONTROLLER_PICTURES
+         "${CMAKE_BINARY_DIR}/ui_resources/controller_picture_${make}.png")
+endforeach()
 add_custom_command(
     OUTPUT "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_PROMPT_ATLAS}"
-           "${X2_CONTROLLER_PICTURE}"
+           ${X2_CONTROLLER_PICTURES}
     COMMAND ${Python3_EXECUTABLE}
             "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
             "${X2_PROMPT_GLYPH_ATLAS_HEADER}" "${X2_PROMPT_ATLAS}"
-            "${X2_CONTROLLER_PICTURE}"
+            "${CMAKE_BINARY_DIR}/ui_resources"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/render_prompt_glyphs.py"
             "${CMAKE_SOURCE_DIR}/tools/pad_glyph_manifest.py"
             "${CMAKE_SOURCE_DIR}/tools/shared_dir.py"
@@ -1241,7 +1248,7 @@ add_custom_command(
     VERBATIM)
 add_custom_target(x2_prompt_glyph_atlas
                   DEPENDS "${X2_PROMPT_GLYPH_ATLAS_HEADER}"
-                          "${X2_PROMPT_ATLAS}" "${X2_CONTROLLER_PICTURE}")
+                          "${X2_PROMPT_ATLAS}" ${X2_CONTROLLER_PICTURES})
 
 # The gamepad inventory, against an SDL virtual pad. dinput_pad.cpp depends on
 # nothing in the guest runtime -- it is SDL on one side and plain values on the
@@ -2133,6 +2140,9 @@ configure_file("${CMAKE_SOURCE_DIR}/packaging/xmen2-port.svg"
 configure_file("${X2_BUTTON_LICENCE}"
                "${CMAKE_BINARY_DIR}/ui_resources/Kenney-Input-Prompts-LICENSE.txt"
                COPYONLY)
+configure_file("${X2_CONTROLLER_LICENCE}"
+               "${CMAKE_BINARY_DIR}/ui_resources/Controller-Drawings-LICENSE.txt"
+               COPYONLY)
 set(X2_UI_FILES
     "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf"
     "${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Bold.ttf"
@@ -2143,8 +2153,9 @@ set(X2_UI_FILES
     # The pictures of buttons and keys, and Kenney's licence for the pack.
     "${X2_PROMPT_ATLAS}"
     "${CMAKE_BINARY_DIR}/ui_resources/Kenney-Input-Prompts-LICENSE.txt"
-    # The controller of Options' Buttons page.
-    "${X2_CONTROLLER_PICTURE}"
+    # The controllers of Options' Buttons page, and the licence of two of them.
+    ${X2_CONTROLLER_PICTURES}
+    "${CMAKE_BINARY_DIR}/ui_resources/Controller-Drawings-LICENSE.txt"
     # The outline faces the game's text is drawn in, with their licences.
     "${CMAKE_SOURCE_DIR}/assets/fonts/Barlow-BlackItalic.ttf"
     "${CMAKE_SOURCE_DIR}/assets/fonts/Barlow-Black.ttf"

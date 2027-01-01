@@ -387,23 +387,17 @@ int main(void) {
     else
       ok("the controller picture lights each of its 24 buttons");
 
-    /* Another make's four face buttons lie over the Xbox ones. */
+    /* It is the controller in hand that is drawn. */
     const x2::native::ButtonMakeScope make(x2::native::PadMake::PlayStation);
     x2::native::prompt_quads_reset();
     const uint32_t start = text_vertex();
     call_glyph_loop(&cpu, guest_wide(picture, 1));
-    const unsigned count =
-        x2::native::prompt_quads_take_range(TEXT_ARRAY, start, 6u, quads);
-    int faces = count == 5u;
-    for (unsigned i = 1; faces && i < count; i++) {
-      const auto *art = x2::native::button_picture(quads[i].codepoint);
-      faces = art && quads[i].sheet == X2_KEYCAP_SHEET_ATLAS &&
-              quads[i].u0 == art->u0 && quads[i].v0 == art->v0;
-    }
-    if (!faces)
-      fail("a PlayStation pad's picture kept the Xbox face buttons");
+    if (x2::native::prompt_quads_take_range(TEXT_ARRAY, start, 6u, quads) !=
+            1u ||
+        quads[0].face != (uint8_t)x2::native::PadMake::PlayStation)
+      fail("a PlayStation pad was shown as another make's controller");
     else
-      ok("a PlayStation pad's picture has its own face buttons");
+      ok("a PlayStation pad is shown as a PlayStation controller");
   }
 
   {

@@ -35,10 +35,11 @@ std::vector<std::uint8_t> half_image(const std::vector<std::uint8_t> &rgba,
   return out;
 }
 
-GpuTexture gpu_controller_picture_create() {
+GpuTexture gpu_controller_picture_create(unsigned make) {
 #ifdef X2_WITH_SDL
-  std::vector<std::uint8_t> level = gpu_png_sheet(
-      "controller_picture.png", X2_PICTURE_SHEET_W, X2_PICTURE_SHEET_H);
+  static constexpr const char *kSheets[X2_BUTTON_MAKES] = X2_PICTURE_SHEETS;
+  std::vector<std::uint8_t> level =
+      gpu_png_sheet(kSheets[make], X2_PICTURE_SHEET_W, X2_PICTURE_SHEET_H);
   if (level.empty()) {
     return 0;
   }

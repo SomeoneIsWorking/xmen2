@@ -16,7 +16,13 @@
     "rs_right"
   ],
   "art": {"back": "view", "start": "menu"},
-  "picture": {"set": "gamepad-picture", "name": "gamepad"},
+  "picture": {
+    "name": "gamepad",
+    "sets": {
+      "xbox": "gamepad-picture", "playstation": "gamepad-picture-playstation",
+      "nintendo": "gamepad-picture-nintendo", "steam_deck": "gamepad-picture-steamdeck"
+    }
+  },
   "keycap_parts": ["left", "right", "picture"],
   "key_pictures": {
     "set": "kenney-keyboard",
